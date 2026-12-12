@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shot Director — panel preview</title>
+    <link rel="stylesheet" href="shot-director.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #3a4652;
+        font-family: system-ui, sans-serif;
+      }
+      .preview-controls button {
+        margin: 0 6px 6px 0;
+      }
+      .preview-window {
+        width: 560px;
+        height: 720px;
+        margin-top: 8px;
+        overflow: hidden;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="preview-controls" class="preview-controls"></div>
+    <div class="preview-window"><div id="sd-mount" class="sd-mount"></div></div>
+    <script src="preview.js"></script>
+  </body>
+</html>

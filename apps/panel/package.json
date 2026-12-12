@@ -1,0 +1,22 @@
+{
+  "name": "@shot-director/panel",
+  "license": "GPL-3.0-only",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Shot Director toolbar panel (Coherent GT, MSFS 2020/2024).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "dev": "node build.ts --serve",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shot-director/take-format": "workspace:*",
+    "preact": "10.29.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/preact": "3.2.6",
+    "jsdom": "31.2.0"
+  }
+}

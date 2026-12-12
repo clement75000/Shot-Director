@@ -1,0 +1,56 @@
+{
+  "name": "shot-director",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "description": "Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the in-game toolbar.",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "golden": "node packages/take-format/scripts/golden.ts",
+    "golden:check": "node packages/take-format/scripts/golden.ts --check",
+    "package": "node scripts/assemble-package.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "licenses:check": "node scripts/licenses.mjs licenses --prod",
+    "prepare": "husky",
+    "licenses:report": "node scripts/licenses.mjs report out/THIRD-PARTY-LICENSES.txt --prod"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "acorn": "8.19.2",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "fflate": "0.8.4",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "prettier": "3.10.2",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --max-warnings 0 --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css}": [
+      "prettier --write"
+    ]
+  }
+}

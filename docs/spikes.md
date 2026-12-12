@@ -1,0 +1,178 @@
+# Phase 0 spikes
+
+The spikes answer the questions that decide how Phase 1 is built. Each one has steps to run in the
+simulator, the result that confirms the plan, and the fallback to use if it fails. Record the
+outcome in the table at the end, and write an ADR for each fallback taken.
+
+## Before you start
+
+1. Download the `shot-director-<version>` zip from the latest CI run (Actions → CI → artifact), or
+   from the `dev-build` prerelease.
+2. Unzip it into the Community folder, so you get `Community/shot-director/manifest.json`.
+3. Watch the logs:
+   - **Developer Mode → Debug → Console** shows lines starting `[Shot Director]`;
+   - `shot-director.log` sits in the package's work folder:
+     `…\LocalState\packages\shot-director\work\` (MS Store) or
+     `…\Microsoft Flight Simulator\packages\shot-director\work\` (Steam).
+4. Until the `.spb` is built (S10), there is no toolbar button. Do S10 first.
+
+## S10: the toolbar `.spb` (do this first)
+
+**Steps.** Follow `package/README.md`: build the `.spb` with the MSFS 2020 SDK, copy it, run
+`pnpm package --record-spb`, and commit.
+
+**Pass.** A local `pnpm package` puts `InGamePanels/InGamePanel_ShotDirector.spb` in the zip.
+With it installed, the toolbar shows a camera icon named "Shot Director".
+
+**Fallback.** None needed: this is the documented route. If the package tool fails, try Project
+Editor → Build All in Developer Mode.
+
+## S1: placing the camera from the module
+
+**Steps (2020).**
+
+1. Load a flight at a gate with the A32NX.
+2. Open the panel and play **Gate orbit**.
+
+**Pass.**
+
+- The camera orbits smoothly around the aircraft for 20 s, then the cockpit view comes back.
+- The log shows no `CameraSetRelative6DOF failed`.
+- The module loaded at all: the log has `Shot Director … starting`. If
+  `SimConnect_CameraSetRelative6DOF` isn't available to WASM, the module fails to load instead.
+
+**Steps (2024).** The same, with the same package.
+
+**Fallback.**
+
+- 2024: a 2024-only build with the SU5 Camera API.
+- 2020: relay through an external companion exe (as Remote Cockpit does).
+
+## S2: CommBus between the panel and the module
+
+**Pass.**
+
+- The panel header shows the module version and the aircraft title within a second of opening.
+- Play and Stop answer at once. Errors come back as notices (for example, play **Air flyby**
+  while parked: "Only in flight.").
+
+**Fallback.** L:vars or client data polled from the panel.
+
+## S3: panel lifecycle
+
+**Steps.** Start **High orbit** in flight, then:
+
+1. close the panel;
+2. reopen it;
+3. undock it (or move it to another monitor);
+4. press Stop.
+
+**Pass.**
+
+- The take keeps playing while the panel is closed.
+- The reopened panel shows it playing, with the right elapsed time.
+- Stop works from the undocked panel.
+- Note the window size you like: `defaultWidth`/`defaultHeight` in
+  `InGamePanel_ShotDirector.xml` are a first guess.
+
+**Fallback.** None needed: all state is already in the module.
+
+## S4: eyepoint and size
+
+The module assumes the A32NX eyepoint `[0, 2.5, 15]` and reads `WING SPAN`.
+
+**Steps.** Play **Walk-around** on the A32NX, then on a small aircraft (for example the C172).
+
+**Pass.**
+
+- On the A32NX, the camera walks at eye height around the aircraft and doesn't sit in the fuselage.
+- On the C172, the panel shows a scale of about ×0.31, and the walk-around stays around the
+  aircraft.
+- Write down where the camera ends up wrong. For a DevMode check, these SimVars may give the
+  eyepoint: `EYEPOINT POSITION` (if it exists in your SDK), `STATIC CG TO GROUND`.
+
+**Fallback.** A per-aircraft calibration wizard (20 s), saved in an aircraft fit profile.
+
+## S5: field of view in 6DOF
+
+**Steps.** During a 6DOF take, zoom (default `=`/`-`), or set `CAMERA GAMEPLAY PITCH YAW`/zoom
+SimVars from DevMode → SimVar watcher.
+
+**Pass.** Zoom changes stay applied while the module keeps placing the camera, and can be written.
+
+**Fallback.** No FOV keys in v1.
+
+## S6: reading the free camera's pose
+
+**Steps.** In drone mode, watch `CAMERA REQUEST ACTION`, `CAMERA GAMEPLAY PITCH YAW:0/1` and any
+camera position SimVars in the watcher while you move it.
+
+**Pass.** Position and orientation can be read relative to the aircraft. This would make a
+"capture this view as a keyframe" button possible.
+
+**Fallback.** Capture only from Shot Director's own camera, whose pose we always know.
+
+## S7: hotkeys and controller buttons
+
+**Steps.** No code yet: in DevMode, look at whether the input events (2024) or a
+`MapInputEventToClientEvent` mapping (2020) can reach the module.
+
+**Pass.** One bindable key could stop a take with the panel closed (the kill switch).
+
+**Fallback.** Panel buttons only.
+
+## S8: pasting a share code
+
+**Steps.**
+
+1. Copy a share code to the clipboard. Make one in the browser preview: `pnpm --filter
+@shot-director/panel dev` → export, or use any `SD1.` code.
+2. Paste it into the Import field (Ctrl+V).
+
+**Pass.** The code appears in the field, Import adds the take, and typing in the field doesn't
+move the aircraft or the camera (the panel asks the simulator to stop reading keys while the
+field has focus).
+
+**Fallback.** Files only, through the work folder.
+
+## S9: CI toolchain (checked by CI)
+
+**Pass.** The `Build package` job downloads the SDK through cargo-msfs, compiles with clang 17,
+and the zip contains `modules/shot-director.wasm`.
+
+**Fallback.** A self-hosted Windows runner on the development PC, private repository only.
+
+## S11: one package for both simulators
+
+**Pass.** S1 to S3 pass in MSFS 2024 with the package built against the 2020 SDK.
+
+**Fallback.** Two package variants from the same CI.
+
+## S12: living with other camera add-ons
+
+**Steps.** With ChasePlane (or CineCam) running, play a take, then use their camera.
+
+**Pass.**
+
+- Shot Director either plays, or ends cleanly with "viewPicked" or "notShown".
+- The other add-on keeps working afterwards.
+- Nothing fights over the camera frame by frame.
+
+**Fallback.** Detect the other add-on, warn in the panel, and document it.
+
+## Results
+
+| Spike                    | 2020               | 2024 | Notes |
+| ------------------------ | ------------------ | ---- | ----- |
+| S1 6DOF from WASM        |                    |      |       |
+| S2 CommBus               |                    |      |       |
+| S3 panel lifecycle       |                    |      |       |
+| S4 eyepoint / size       |                    |      |       |
+| S5 FOV                   |                    |      |       |
+| S6 camera pose           |                    |      |       |
+| S7 hotkeys               |                    |      |       |
+| S8 paste                 |                    |      |       |
+| S9 CI toolchain          | ✓ when CI is green |      |       |
+| S10 `.spb`               |                    |      |       |
+| S11 one package          |                    |      |       |
+| S12 other camera add-ons |                    |      |       |

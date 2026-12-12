@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shot Director</title>
+    <link rel="stylesheet" href="/SCSS/common.css" />
+    <link rel="stylesheet" href="shot-director.css" />
+
+    <script type="text/javascript" src="/JS/coherent.js"></script>
+    <script type="text/javascript" src="/JS/common.js"></script>
+    <script type="text/javascript" src="/JS/dataStorage.js"></script>
+    <script type="text/javascript" src="/JS/buttons.js"></script>
+    <script type="text/javascript" src="/JS/Services/ToolBarPanels.js"></script>
+    <script type="text/javascript" src="/JS/Services/CommBus.js"></script>
+
+    <!-- The window's own title bar (close, minimise, pin) is made of these templates. -->
+    <link rel="import" href="/templates/NewPushButton/NewPushButton.html" />
+    <link rel="import" href="/templates/ingameUi/ingameUi.html" />
+    <link rel="import" href="/templates/ingameUiHeader/ingameUiHeader.html" />
+  </head>
+  <body class="border-box">
+    <!-- panel-id must match the id in package/PackageSources/InGamePanels/InGamePanel_ShotDirector.xml -->
+    <ingamepanel-shot-director>
+      <ingame-ui
+        id="ShotDirectorPanel"
+        panel-id="PANEL_SHOT_DIRECTOR"
+        title="Shot Director"
+        class="ingameUiFrame"
+        content-fit="true"
+        min-width="30"
+        min-height="40"
+      >
+        <div id="sd-mount" class="sd-mount"></div>
+      </ingame-ui>
+    </ingamepanel-shot-director>
+    <script type="text/javascript" src="shot-director.js"></script>
+  </body>
+</html>

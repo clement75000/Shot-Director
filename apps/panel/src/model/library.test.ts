@@ -1,0 +1,112 @@
+import { PRESETS, PRESET_BY_ID, type Take } from '@shot-director/take-format';
+import { describe, expect, it } from 'vitest';
+import type { Status } from '../protocol.ts';
+import {
+  availability,
+  endMessage,
+  entry,
+  fitLabel,
+  formatSeconds,
+  groupEntries,
+  groupOf,
+  mergeImported,
+  takeLength,
+} from './library.ts';
+
+const status = (aircraft: Status['aircraft'], connected = true): Status => ({
+  v: 1,
+  module: '0.1.0',
+  sim: { connected },
+  aircraft,
+  playing: null,
+  last: null,
+});
+const parked = status({ title: 'A320', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 });
+const flying = status({ title: 'A320', onGround: false, groundSpeedKt: 250, wingspanM: 35.8 });
+const preset = (id: string): Take => PRESET_BY_ID.get(id)!;
+
+describe('availability', () => {
+  it('waits for the module, the simulator and a flight', () => {
+    expect(availability(preset('gate-orbit'), null)).toEqual({
+      playable: false,
+      reason: 'Waiting for the Shot Director module.',
+    });
+    expect(availability(preset('gate-orbit'), status(null, false))).toEqual({
+      playable: false,
+      reason: 'Waiting for the simulator.',
+    });
+    expect(availability(preset('gate-orbit'), status(null))).toEqual({
+      playable: false,
+      reason: 'Load a flight first.',
+    });
+  });
+
+  it('follows what the aircraft is doing', () => {
+    expect(availability(preset('gate-orbit'), parked)).toEqual({ playable: true });
+    expect(availability(preset('gate-orbit'), flying)).toEqual({
+      playable: false,
+      reason: 'Only on the ground.',
+    });
+  });
+});
+
+describe('groups', () => {
+  it('sorts takes by where they work, keeping only playable ones when asked', () => {
+    expect(groupOf(preset('gate-orbit'))).toBe('ground');
+    expect(groupOf(preset('high-orbit'))).toBe('air');
+    expect(groupOf(preset('seats-and-windows'))).toBe('anywhere');
+    const entries = PRESETS.map((t) => entry('preset', t));
+    const all = groupEntries(entries, parked, false);
+    expect(all.map((g) => g.group)).toEqual(['ground', 'air', 'anywhere']);
+    const now = groupEntries(entries, flying, true);
+    expect(now.map((g) => g.group)).toEqual(['air', 'anywhere']);
+  });
+});
+
+describe('mergeImported', () => {
+  it('adds takes and replaces one imported again, never a preset', () => {
+    const base = [entry('preset', preset('gate-orbit'))];
+    const once = mergeImported(base, [{ ...preset('gate-orbit'), title: 'Mine' }]);
+    expect(once.map((e) => e.key)).toEqual(['preset:gate-orbit', 'imported:gate-orbit']);
+    const twice = mergeImported(once, [{ ...preset('gate-orbit'), title: 'Mine v2' }]);
+    expect(twice).toHaveLength(2);
+    expect(twice[1]?.take.title).toBe('Mine v2');
+  });
+});
+
+describe('formatting', () => {
+  it('formats lengths', () => {
+    expect(formatSeconds(0)).toBe('0:00');
+    expect(formatSeconds(24)).toBe('0:24');
+    expect(formatSeconds(65.4)).toBe('1:05');
+    expect(formatSeconds(-3)).toBe('0:00');
+    expect(takeLength(preset('fixed-cuts'), 3)).toBe('0:21');
+  });
+
+  it('shows the scale only when the take adapts noticeably', () => {
+    expect(fitLabel(preset('gate-orbit'), parked)).toBeNull();
+    expect(
+      fitLabel(
+        preset('gate-orbit'),
+        status({ title: 'C172', onGround: true, groundSpeedKt: 0, wingspanM: 11 }),
+      ),
+    ).toBe('×0.31');
+    expect(
+      fitLabel(
+        preset('gate-orbit'),
+        status({ title: '?', onGround: true, groundSpeedKt: 0, wingspanM: 0 }),
+      ),
+    ).toBeNull();
+    expect(fitLabel(preset('gate-orbit'), null)).toBeNull();
+  });
+
+  it('explains only the endings that need it', () => {
+    expect(endMessage('finished')).toBeNull();
+    expect(endMessage('stopped')).toBeNull();
+    expect(endMessage('replaced')).toBeNull();
+    expect(endMessage('viewPicked')).toBe('Stopped: you picked another view.');
+    expect(endMessage('notShown')).toContain('menu or the replay');
+    expect(endMessage('error', 'Boom')).toBe('Boom');
+    expect(endMessage('error')).toContain('went wrong');
+  });
+});

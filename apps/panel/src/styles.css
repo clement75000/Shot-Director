@@ -1,0 +1,373 @@
+/*
+ * Shot Director panel. Written for the sim's browser (Coherent GT): flexbox only (no grid), and
+ * spacing with margins (it ignores `gap`). All colours live in the variables below; text pairs
+ * keep at least 4.5:1 contrast. Touch targets are at least 44 px: the panel can be undocked to a
+ * second screen or a touch monitor.
+ */
+:root {
+  --sd-bg: #0e141b;
+  --sd-surface: #16202a;
+  --sd-surface-2: #1d2a36;
+  --sd-line: #2a3846;
+  --sd-text: #eef3f7;
+  --sd-muted: #9fb0be;
+  --sd-accent: #5cb2ff;
+  --sd-accent-text: #04121f;
+  --sd-ok: #4fd17f;
+  --sd-wait: #f5b13d;
+  --sd-bad: #ff7a7a;
+  --sd-stop: #c43c3c;
+  --sd-stop-text: #ffffff;
+  --sd-focus: #ffd166;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+ingamepanel-shot-director,
+ingame-ui,
+.sd-mount {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--sd-focus);
+  outline-offset: 2px;
+}
+
+.sd-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  background: var(--sd-bg);
+  color: var(--sd-text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.sd-muted {
+  color: var(--sd-muted);
+  font-size: 13px;
+}
+
+.sd-label {
+  color: var(--sd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---- header */
+.sd-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.sd-header-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.sd-dot--ok {
+  background: var(--sd-ok);
+}
+.sd-dot--wait {
+  background: var(--sd-wait);
+}
+.sd-dot--bad {
+  background: var(--sd-bad);
+}
+
+/* ---- now playing */
+.sd-now {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--sd-accent);
+  border-radius: 8px;
+  background: var(--sd-surface-2);
+}
+.sd-now-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 12px;
+}
+.sd-kicker {
+  color: var(--sd-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sd-now-title {
+  margin: 2px 0 8px;
+  font-size: 18px;
+}
+.sd-progress {
+  height: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sd-line);
+}
+.sd-progress-fill {
+  height: 100%;
+  background: var(--sd-accent);
+}
+
+/* ---- notes */
+.sd-note {
+  flex: 0 0 auto;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--sd-surface);
+  font-size: 14px;
+}
+.sd-note--ok {
+  border-left: 3px solid var(--sd-ok);
+}
+.sd-note--bad {
+  border-left: 3px solid var(--sd-bad);
+}
+
+/* ---- library bar */
+.sd-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.sd-segmented {
+  display: flex;
+  border: 1px solid var(--sd-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sd-seg {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--sd-muted);
+  cursor: pointer;
+}
+.sd-seg--on {
+  background: var(--sd-surface-2);
+  color: var(--sd-text);
+  font-weight: 600;
+}
+.sd-count {
+  margin-left: 4px;
+  color: var(--sd-muted);
+}
+.sd-hold {
+  display: flex;
+  align-items: center;
+}
+.sd-hold .sd-label {
+  margin-right: 8px;
+}
+.sd-hold-value {
+  min-width: 40px;
+  text-align: center;
+}
+
+/* ---- buttons */
+.sd-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.sd-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.sd-btn--play {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  margin-right: 12px;
+  background: var(--sd-accent);
+  color: var(--sd-accent-text);
+}
+.sd-btn--stop {
+  flex: 0 0 auto;
+  min-width: 96px;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--sd-stop);
+  color: var(--sd-stop-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.sd-btn--secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--sd-surface-2);
+  border: 1px solid var(--sd-line);
+}
+.sd-btn--step {
+  width: 40px;
+  height: 40px;
+  background: var(--sd-surface-2);
+  border: 1px solid var(--sd-line);
+  font-size: 18px;
+}
+.sd-icon-play {
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 15px solid currentColor;
+}
+.sd-icon-stop {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  background: currentColor;
+}
+
+/* ---- list */
+.sd-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sd-group {
+  margin-bottom: 10px;
+}
+.sd-group-title {
+  margin: 0 0 6px;
+  color: var(--sd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sd-takes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-take {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--sd-surface);
+}
+.sd-take--active {
+  border-color: var(--sd-accent);
+}
+.sd-take-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.sd-take-head {
+  display: flex;
+  align-items: center;
+}
+.sd-take-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-take-length {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  color: var(--sd-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sd-take-desc {
+  margin-top: 2px;
+}
+.sd-take-reason {
+  margin-top: 2px;
+  color: var(--sd-wait);
+  font-size: 13px;
+}
+.sd-take--off .sd-take-title {
+  color: var(--sd-muted);
+}
+.sd-chip {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--sd-line);
+  border-radius: 10px;
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+.sd-empty {
+  flex: 1 1 auto;
+  margin: 16px 4px;
+  color: var(--sd-muted);
+}
+
+/* ---- import */
+.sd-import {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sd-line);
+}
+.sd-import-row {
+  display: flex;
+  margin-top: 4px;
+}
+.sd-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--sd-line);
+  border-radius: 8px;
+  background: var(--sd-surface);
+}
+.sd-import .sd-note {
+  margin: 6px 0 0;
+}

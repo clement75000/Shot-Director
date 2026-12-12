@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+out/
+build/
+*.log
+.env
+.env.*
+# Native and WASM build output
+wasm/build/
+# The MSFS SDK is downloaded, never committed (licence)
+.sdk/
+# fspackagetool output (only the .spb is kept, copied to package/InGamePanels)
+package/spb-project/Packages/
+package/spb-project/_PackageInt/

@@ -1,0 +1,73 @@
+# Product specification
+
+Shot Director lets MSFS 2020 and 2024 players **create, play and share camera moves** from the
+in-game toolbar, for any aircraft. Why this positioning: [market-analysis.md](market-analysis.md).
+
+Ease of use comes first. A first take should play within two clicks of opening the panel, and
+nothing should need a manual.
+
+## Three tiers, one library
+
+| Tier        | Who          | What they do                                                                                                                                     |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Play**    | everyone     | Pick a preset or a shared take and press ▶. Takes that don't fit right now are greyed out, with the reason.                                      |
+| **Shape**   | most players | A template (Orbit, Flyby, Chase, Reveal, Roadside, Walk-around, Fixed cuts) with 3–4 sliders and a live preview in the simulator.                |
+| **Compose** | creators     | Keyframe editor: fly the camera, add a key, edit on a timeline with easing, and scrub (the simulator's camera follows). Also a live-record mode. |
+
+## Concepts
+
+- **Take**: one camera move, made of shots (see [take-format.md](take-format.md)). Version 1 has
+  orbit, path, fixed-in-the-world and the aircraft's own views. Later versions add more anchors:
+  - _aircraft-rigid_, where the camera rolls with the aircraft (wing cam, cockpit shake);
+  - _world_, at a lat/lon/alt, for airport spots such as a tower cam or a threshold cam, shared
+    per ICAO.
+- **Look**: at a point of the aircraft (optionally leading it along the track), or in a fixed
+  direction. Later: follow the path tangent, roll and FOV keys (if spike S5 allows).
+- **Sequence** (Phase 4): takes and views in order, joined by cuts or blends, each with a hold
+  time.
+- **Director** (Phase 4): a sequence armed on flight events such as rotation, gear up, passing an
+  AGL height, touchdown, vacating the runway or parking brake set. Off by default, and one kill
+  key always gives the view back. Unlike Remote Cockpit, which is used while flying, here the
+  player is filming, so armed triggers are an opt-in feature.
+- **Aircraft fit**: each take records the size of the aircraft it was made on. On another
+  aircraft it scales by wingspan or length (0.25–4×). Named points of interest (nose, tail,
+  wingtips, engines, gear) come from SimVars where possible, otherwise from a 20-second
+  calibration wizard. Fit profiles can be shared.
+- **Guards**, shown live in the editor:
+  - the LOD ring (55 m by default; set per aircraft);
+  - the ground floor (1.5 m);
+  - keys inside the aircraft's box, since the 6DOF camera has no collision.
+
+## Sharing
+
+- **`.sdtake` and `.sdpack` files.** The format is versioned and records the author, the licence
+  (SPDX) and tags. Old files keep playing through migrations.
+- **Share codes** (`SD1.…`): a whole take or pack on one line, for chat and comments, imported by
+  pasting.
+- **The work folder.** Files go in the module's work folder (Inbox, Exports). App-Installer
+  offers "Open takes folder" and "Import file…".
+- **Remote Cockpit** imports the same files and asks the module to play them (Phase 5).
+- Later: a community gallery.
+
+## UX principles
+
+- **Compact and dockable** panel, which can be undocked to a second screen.
+- **Big primary actions** (▶ ■ ⊕), with targets of at least 44 px.
+- **Every action bindable** to a key or controller button, including a kill switch (spike S7).
+- **Nothing is lost**:
+  - undo and redo;
+  - drafts saved automatically;
+  - duplicate, mirror left/right, reverse, and stretch to N seconds.
+- **Vector previews** of each path (top and side views), because the panel can't take screenshots.
+- **Honest**: when the simulator refuses (a menu, the replay), the panel says why. It recommends
+  FXAA over TAA, because TAA makes textures shimmer while the camera moves.
+- **Safe**:
+  - Stop always gives back the view from before.
+  - Choosing a view yourself ends the take and keeps your view.
+- **English first, then French**.
+- **Accessible**: keyboard navigation, readable contrast, and no meaning carried by colour alone.
+
+## Out of scope for v1.0
+
+Replay recording and editing (the simulators and other add-ons do it), video capture, console,
+and a hosted gallery.

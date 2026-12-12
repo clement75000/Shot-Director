@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="Windows-1252"?>
+<!--
+  The toolbar button and window of Shot Director. The simulator reads this compiled to
+  InGamePanels/InGamePanel_ShotDirector.spb, which only the SDK's package tool can produce (it needs
+  the simulator): after changing this file, rebuild the .spb as package/README.md says and commit it.
+  CI refuses a .spb whose recorded source hash no longer matches this file.
+-->
+<SimBase.Document Type="InGamePanels" version="1,0">
+  <Filename>InGamePanel_ShotDirector.spb</Filename>
+  <InGamePanels.InGamePanelDefinition id="PANEL_SHOT_DIRECTOR" Name="Shot Director" url="html_ui/InGamePanels/ShotDirector/ShotDirector.html" resizeDirections="Both" minWidth="18" minHeight="30" defaultWidth="22" defaultHeight="60" defaultTop="15" defaultRight="2" icon="ICON_TOOLBAR_SHOT_DIRECTOR" buttonVisible="true">
+  </InGamePanels.InGamePanelDefinition>
+</SimBase.Document>

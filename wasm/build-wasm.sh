@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Builds the standalone WASM module against the MSFS 2020 SDK (it also runs in MSFS 2024).
+#
+#   MSFS_SDK=/path/to/sdk ./wasm/build-wasm.sh [version]
+#
+# MSFS_SDK is the SDK root (the folder holding WASM/ and "SimConnect SDK/"); in CI it comes from
+# Navigraph's cargo-msfs. CLANG / WASM_LD pick the compiler (clang 17: newer releases produce
+# modules MSFS refuses). The SDK is never committed or redistributed.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+version="${1:-0.0.0-dev}"
+sdk="${MSFS_SDK:?set MSFS_SDK to the MSFS SDK root}"
+clang="${CLANG:-clang-17}"
+wasm_ld="${WASM_LD:-wasm-ld-17}"
+out_dir="${OUT_DIR:-$here/build/wasm}"
+
+sysroot="$sdk/WASM/wasi-sysroot"
+for required in "$sdk/WASM/include" "$sysroot" "$sdk/SimConnect SDK/include"; do
+  if [[ ! -d "$required" ]]; then
+    echo "error: $required not found; the SDK root has:" >&2
+    ls -la "$sdk" >&2 || true
+    exit 1
+  fi
+done
+
+builtins="$(find "$sdk/WASM" -name 'libclang_rt.builtins-wasm32.a' | head -n 1)"
+if [[ -z "$builtins" ]]; then
+  echo "error: libclang_rt.builtins-wasm32.a not found under $sdk/WASM" >&2
+  exit 1
+fi
+
+mkdir -p "$out_dir/obj"
+
+cflags=(
+  --target=wasm32-unknown-wasi
+  "--sysroot=$sysroot"
+  -std=c++17 -O2
+  -D_MSFS_WASM=1 -D__wasi__ -D_LIBCPP_HAS_NO_THREADS -D_WINDLL
+  "-DSD_VERSION=\"$version\""
+  -fno-exceptions -fms-extensions -fvisibility=hidden
+  -ffunction-sections -fdata-sections -fno-stack-protector -mbulk-memory
+  -Wall -Wextra -Werror -Wno-unused-parameter
+  -I "$sdk/WASM/include"
+  -I "$sdk/SimConnect SDK/include"
+  -I "$here/src/core"
+)
+
+objects=()
+for src in "$here"/src/core/*.cpp "$here"/src/module/*.cpp; do
+  obj="$out_dir/obj/$(basename "${src%.cpp}").o"
+  echo "  CXX $(basename "$src")"
+  "$clang" "${cflags[@]}" -c "$src" -o "$obj"
+  objects+=("$obj")
+done
+
+echo "  LD  shot-director.wasm"
+"$wasm_ld" \
+  --no-entry --allow-undefined --export-dynamic --export-table \
+  --gc-sections --strip-debug -O2 \
+  -L "$sysroot/lib/wasm32-wasi" \
+  -lc++ -lc++abi -lc \
+  "${objects[@]}" "$builtins" \
+  -o "$out_dir/shot-director.wasm"
+
+ls -l "$out_dir/shot-director.wasm"

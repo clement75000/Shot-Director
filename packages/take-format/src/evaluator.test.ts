@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_MAX_DISTANCE_M,
+  MIN_ABOVE_GROUND_M,
+  createRun,
+  fitScale,
+  takeDurationSec,
+  takeMismatch,
+  type Frame,
+} from './evaluator.ts';
+import { length3, lookAt, spline, toAircraft, toWorld, wrap180, type Pose } from './geometry.ts';
+import { PRESETS, PRESET_BY_ID } from './presets.ts';
+import { FORMAT_VERSION, TAKE_FORMAT, type Take } from './schema.ts';
+
+const parked: Pose = {
+  latitude: 48.7,
+  longitude: 2.36,
+  altitude: 100,
+  altitudeAboveGround: 3,
+  heading: 90,
+  groundSpeedKt: 0,
+};
+
+const take = (shots: Take['shots'], extra: Partial<Take> = {}): Take => ({
+  format: TAKE_FORMAT,
+  version: FORMAT_VERSION,
+  id: 'test',
+  title: 'Test',
+  when: {},
+  fit: { wingspanM: 36, lengthM: 38, scaleBy: 'wingspan' },
+  shots,
+  ...extra,
+});
+
+const camera = (frame: Frame | null) => {
+  if (frame?.kind !== 'camera')
+    throw new Error(`expected a camera frame, got ${JSON.stringify(frame)}`);
+  return frame;
+};
+
+const preset = (id: string): Take => {
+  const found = PRESET_BY_ID.get(id);
+  if (!found) throw new Error(id);
+  return found;
+};
+
+describe('geometry', () => {
+  it('wraps headings into -180…180', () => {
+    expect(wrap180(190)).toBe(-170);
+    expect(wrap180(-190)).toBe(170);
+    expect(wrap180(540)).toBe(-180);
+  });
+
+  it('round-trips a point through the world', () => {
+    const p = toAircraft(parked, toWorld(parked, [12, 5, -30]));
+    expect(p[0]).toBeCloseTo(12, 6);
+    expect(p[1]).toBeCloseTo(5, 6);
+    expect(p[2]).toBeCloseTo(-30, 6);
+  });
+
+  it('looks up at a point above and to the right', () => {
+    const { pitch, heading } = lookAt([0, 0, 0], [10, 10, 0]);
+    expect(heading).toBeCloseTo(90);
+    expect(pitch).toBeCloseTo(Math.atan2(10, 10) * (180 / Math.PI));
+  });
+
+  it('passes the spline through its keys', () => {
+    const keys = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [10, 10, 0],
+    ] as const;
+    expect(spline(keys, 0)).toEqual([0, 0, 0]);
+    expect(spline(keys, 0.5)[0]).toBeCloseTo(10);
+    expect(spline(keys, 1)[1]).toBeCloseTo(10, 6);
+    expect(spline(keys, -1)).toEqual([0, 0, 0]);
+  });
+});
+
+describe('fitScale', () => {
+  const fit = { wingspanM: 36, lengthM: 38, scaleBy: 'wingspan' } as const;
+
+  it('is 1 when the aircraft is unknown or scaling is off', () => {
+    expect(fitScale(fit, null)).toBe(1);
+    expect(fitScale(fit, { wingspanM: 0 })).toBe(1);
+    expect(fitScale({ ...fit, scaleBy: 'none' }, { wingspanM: 11 })).toBe(1);
+  });
+
+  it('scales by wingspan, or by length when asked and known', () => {
+    expect(fitScale(fit, { wingspanM: 18 })).toBeCloseTo(0.5);
+    expect(fitScale({ ...fit, scaleBy: 'length' }, { wingspanM: 18, lengthM: 76 })).toBeCloseTo(2);
+    expect(fitScale({ ...fit, scaleBy: 'length' }, { wingspanM: 18 })).toBeCloseTo(0.5);
+  });
+
+  it('is clamped to 0.25…4', () => {
+    expect(fitScale(fit, { wingspanM: 1 })).toBe(0.25);
+    expect(fitScale(fit, { wingspanM: 500 })).toBe(4);
+  });
+});
+
+describe('takeMismatch', () => {
+  it('explains why a take does not fit now', () => {
+    expect(takeMismatch(preset('gate-orbit'), { onGround: false, groundSpeedKt: 250 })).toBe(
+      'Only on the ground.',
+    );
+    expect(takeMismatch(preset('high-orbit'), { onGround: true, groundSpeedKt: 0 })).toBe(
+      'Only in flight.',
+    );
+    expect(takeMismatch(preset('taxi-roadside'), { onGround: true, groundSpeedKt: 2 })).toBe(
+      'Above 6 kt only.',
+    );
+    expect(takeMismatch(preset('gate-orbit'), { onGround: true, groundSpeedKt: 10 })).toBe(
+      'Stopped only.',
+    );
+    expect(takeMismatch(preset('taxi-roadside'), { onGround: true, groundSpeedKt: 40 })).toBe(
+      'Taxi speed only.',
+    );
+    expect(takeMismatch(preset('gate-orbit'), { onGround: true, groundSpeedKt: 0 })).toBeNull();
+  });
+});
+
+describe('createRun', () => {
+  it('orbits at the given radius and height, looking at the aircraft', () => {
+    const run = createRun(
+      take([
+        {
+          kind: 'orbit',
+          durationSec: 10,
+          ease: 'linear',
+          radius: 20,
+          height: 5,
+          fromDeg: 90,
+          toDeg: 180,
+        },
+      ]),
+      { aircraft: { wingspanM: 36 } },
+    );
+    const f = camera(run.frame(0, parked));
+    expect(f.position[0]).toBeCloseTo(20);
+    expect(f.position[1]).toBeCloseTo(5);
+    expect(f.position[2]).toBeCloseTo(0);
+    expect(f.heading).toBeCloseTo(-90);
+    expect(f.pitch).toBeLessThan(0);
+    const mid = camera(run.frame(5, parked));
+    expect(Math.hypot(mid.position[0], mid.position[2])).toBeCloseTo(20);
+  });
+
+  it('ends after its length', () => {
+    const run = createRun(
+      take([{ kind: 'orbit', durationSec: 4, radius: 10, height: 2, fromDeg: 0, toDeg: 90 }]),
+    );
+    expect(run.durationSec).toBe(4);
+    expect(run.frame(4, parked)).toBeNull();
+    expect(run.frame(-1, parked)).toBeNull();
+  });
+
+  it('applies every ease', () => {
+    // The orbit's angle is linear in progress, so it shows the ease alone (degrees at 2.5 / 10 s).
+    const at = (ease: 'linear' | 'inOut' | 'in' | 'out') => {
+      const [x, , z] = camera(
+        createRun(
+          take([
+            { kind: 'orbit', durationSec: 10, ease, radius: 10, height: 0, fromDeg: 0, toDeg: 100 },
+          ]),
+        ).frame(2.5, parked),
+      ).position;
+      return (Math.atan2(x, z) * 180) / Math.PI;
+    };
+    expect(at('linear')).toBeCloseTo(25);
+    expect(at('in')).toBeLessThan(25);
+    expect(at('out')).toBeGreaterThan(25);
+    expect(at('inOut')).toBeLessThan(25);
+  });
+
+  it('never goes below the ground floor', () => {
+    const run = createRun(
+      take([
+        {
+          kind: 'path',
+          durationSec: 5,
+          keys: [
+            [0, -50, 10],
+            [0, -50, 20],
+          ],
+        },
+      ]),
+    );
+    const f = camera(run.frame(1, parked));
+    expect(f.position[1]).toBeCloseTo(-parked.altitudeAboveGround + MIN_ABOVE_GROUND_M);
+  });
+
+  it('takes walk-around heights from the ground, unscaled', () => {
+    const run = createRun(preset('walk-around'), { aircraft: { wingspanM: 11 } });
+    const f = camera(run.frame(0, parked));
+    // Eye height 1.7 m above the ground under the aircraft, whatever its size.
+    expect(f.position[1]).toBeCloseTo(1.7 - parked.altitudeAboveGround);
+    expect(Math.abs(f.position[0])).toBeLessThan(4 * (11 / 35.8) + 1e-9);
+  });
+
+  it('scales positions to the aircraft flown', () => {
+    const t = take([
+      { kind: 'orbit', durationSec: 10, radius: 36, height: 6, fromDeg: 90, toDeg: 90 },
+    ]);
+    const small = camera(createRun(t, { aircraft: { wingspanM: 18 } }).frame(1, parked));
+    expect(small.position[0]).toBeCloseTo(18);
+    expect(small.position[1]).toBeCloseTo(3);
+  });
+
+  it('lays out a fixed camera once and lets the aircraft go past it', () => {
+    const run = createRun(preset('taxi-roadside'), {});
+    const rolling = { ...parked, groundSpeedKt: 15 };
+    const first = camera(run.frame(0, rolling));
+    expect(first.position[0]).toBeCloseTo(20);
+    expect(first.position[2]).toBeCloseTo(40);
+    expect(first.position[1]).toBeCloseTo(1.6 - parked.altitudeAboveGround);
+    // 30 m further north (heading 90 = east, so the camera is now 30 m further behind… sideways).
+    const moved = toWorld(rolling, [0, 0, 30]);
+    const later = camera(
+      run.frame(5, { ...rolling, latitude: moved.latitude, longitude: moved.longitude }),
+    );
+    expect(later.position[2]).toBeCloseTo(10, 3);
+    // Far away: the shot ends.
+    const far = toWorld(rolling, [0, 0, 200]);
+    expect(
+      run.frame(6, { ...rolling, latitude: far.latitude, longitude: far.longitude }),
+    ).toBeNull();
+  });
+
+  it('places a fixed camera by time ahead at the current speed', () => {
+    const run = createRun(
+      take([
+        {
+          kind: 'fixed',
+          durationSec: 5,
+          anchor: { aheadSec: 2, side: 10, up: 4, aboveGround: false },
+        },
+      ]),
+      { maxDistanceM: 500 },
+    );
+    const f = camera(run.frame(0, { ...parked, groundSpeedKt: 100 }));
+    expect(f.position[2]).toBeCloseTo(100 * 0.514444 * 2, 3);
+    expect(f.position[1]).toBeCloseTo(4);
+  });
+
+  it('aims ahead with lead, or in a fixed direction', () => {
+    const lead = createRun(
+      take([
+        {
+          kind: 'path',
+          durationSec: 5,
+          keys: [
+            [0, 0, -20],
+            [0, 0, -20],
+          ],
+          look: { kind: 'target', point: [0, 0, 0], leadSec: 2 },
+        },
+      ]),
+    );
+    const f = camera(lead.frame(1, { ...parked, altitudeAboveGround: 100, groundSpeedKt: 100 }));
+    expect(f.heading).toBeCloseTo(0);
+    const dir = createRun(
+      take([
+        {
+          kind: 'path',
+          durationSec: 5,
+          keys: [
+            [5, 5, 5],
+            [5, 5, 5],
+          ],
+          look: { kind: 'direction', pitch: -12, heading: 135 },
+        },
+      ]),
+    );
+    const d = camera(dir.frame(1, parked));
+    expect(d.pitch).toBe(-12);
+    expect(d.heading).toBe(135);
+  });
+
+  it('holds each shot of a held take for the hold time, clamped', () => {
+    const cuts = preset('fixed-cuts');
+    expect(takeDurationSec(cuts)).toBe(42);
+    expect(takeDurationSec(cuts, 3)).toBe(21);
+    expect(takeDurationSec(cuts, 100)).toBe(7 * 30);
+    expect(takeDurationSec(preset('gate-orbit'), 3)).toBe(24);
+    const run = createRun(cuts, { holdSec: 3 });
+    expect(camera(run.frame(3.5, { ...parked, altitudeAboveGround: 500 })).shot).toBe(1);
+  });
+
+  it('plays the aircraft views of a view shot', () => {
+    const run = createRun(preset('seats-and-windows'), { holdSec: 2 });
+    expect(run.frame(0, parked)).toEqual({
+      kind: 'view',
+      shot: 0,
+      view: { type: 'pilot', index: 1 },
+    });
+    expect(run.frame(2.1, parked)).toEqual({
+      kind: 'view',
+      shot: 1,
+      view: { type: 'pilot', index: 4 },
+    });
+  });
+});
+
+describe('presets', () => {
+  it('have unique ids', () => {
+    expect(new Set(PRESETS.map((t) => t.id)).size).toBe(PRESETS.length);
+  });
+
+  it.each(PRESETS.filter((t) => t.shots.every((s) => s.kind !== 'view')).map((t) => [t.id, t]))(
+    '%s stays within the LOD distance and above the ground',
+    (_id, t) => {
+      const air = t.when.onGround === false || t.when.onGround === undefined;
+      const pose: Pose = air
+        ? { ...parked, altitudeAboveGround: 2000, groundSpeedKt: 250 }
+        : { ...parked, groundSpeedKt: t.when.minGroundSpeedKt ?? 0 };
+      for (const holdSec of [2, 30]) {
+        const run = createRun(t, { holdSec });
+        for (let s = 0; s < run.durationSec; s += 0.25) {
+          const f = run.frame(s, pose);
+          if (!f) continue;
+          const c = camera(f);
+          expect(length3(c.position)).toBeLessThanOrEqual(DEFAULT_MAX_DISTANCE_M + 1e-6);
+          expect(c.position[1]).toBeGreaterThanOrEqual(
+            -pose.altitudeAboveGround + MIN_ABOVE_GROUND_M - 1e-9,
+          );
+          expect(c.heading).toBeGreaterThanOrEqual(-180);
+          expect(c.heading).toBeLessThanOrEqual(180);
+        }
+      }
+    },
+  );
+});

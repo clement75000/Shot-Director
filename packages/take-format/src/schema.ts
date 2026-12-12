@@ -1,0 +1,186 @@
+import * as z from 'zod/mini';
+
+/**
+ * The take file format, version 1 (docs/take-format.md is the public specification). Files are
+ * UTF-8 JSON: a single take (`.sdtake`) or a pack of takes (`.sdpack`). Every limit below is part
+ * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
+ *
+ * Written with `zod/mini`: it tree-shakes, so the toolbar panel (which runs in the simulator's
+ * browser) carries only what it uses.
+ */
+export const TAKE_FORMAT = 'shot-director/take';
+export const PACK_FORMAT = 'shot-director/pack';
+export const FORMAT_VERSION = 1;
+
+/** Limits of the format (also enforced by the C++ runtime). */
+export const LIMITS = {
+  idLength: 64,
+  titleLength: 60,
+  descriptionLength: 280,
+  tags: 12,
+  tagLength: 24,
+  shotsPerTake: 64,
+  keysPerPath: 64,
+  takesPerPack: 200,
+  shotMinSec: 0.5,
+  shotMaxSec: 600,
+  /** Any coordinate, radius or anchor distance, in metres. */
+  maxCoordinateM: 2000,
+  holdMinSec: 2,
+  holdMaxSec: 30,
+} as const;
+
+const between = (lo: number, hi: number) => z.number().check(z.gte(lo), z.lte(hi));
+const metres = between(-LIMITS.maxCoordinateM, LIMITS.maxCoordinateM);
+export const vec3Schema = z.tuple([metres, metres, metres]);
+
+export const easeSchema = z.enum(['linear', 'inOut', 'in', 'out']);
+
+/** Where the camera looks. Default: the aircraft's reference point. */
+export const lookSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    /** A point in the aircraft frame (metres). */
+    kind: z.literal('target'),
+    point: vec3Schema,
+    /** Aims this many seconds ahead along the track, at the current ground speed. */
+    leadSec: z.optional(between(0, 30)),
+  }),
+  z.strictObject({
+    /** A fixed direction relative to the aircraft's heading (degrees). */
+    kind: z.literal('direction'),
+    pitch: between(-89, 89),
+    heading: between(-180, 180),
+  }),
+]);
+
+const duration = between(LIMITS.shotMinSec, LIMITS.shotMaxSec);
+const shotBase = {
+  durationSec: duration,
+  /** Default `inOut`. */
+  ease: z.optional(easeSchema),
+  look: z.optional(lookSchema),
+};
+
+export const cameraViewTypeSchema = z.enum([
+  'pilot',
+  'instrument',
+  'quickview',
+  'externalQuickview',
+  'fixed',
+]);
+
+export const shotSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    /** A circle around the aircraft: 0° = ahead of the nose, 90° = right wing, 180° = behind. */
+    kind: z.literal('orbit'),
+    ...shotBase,
+    radius: between(0, LIMITS.maxCoordinateM),
+    height: metres,
+    fromDeg: between(-1080, 1080),
+    toDeg: between(-1080, 1080),
+  }),
+  z.strictObject({
+    /** A smooth spline (Catmull-Rom) through keys that move with the aircraft, evenly timed. */
+    kind: z.literal('path'),
+    ...shotBase,
+    keys: z.array(vec3Schema).check(z.minLength(2), z.maxLength(LIMITS.keysPerPath)),
+    /** Heights (keys and target) are taken from the ground under the aircraft (a walk-around). */
+    fromGround: z.optional(z.boolean()),
+  }),
+  z.strictObject({
+    /**
+     * A camera fixed in the world, laid out when the shot starts: `ahead` metres (or `aheadSec` at
+     * the current ground speed), `side` (+ right), `up` from the ground under the aircraft, or
+     * from the aircraft without `aboveGround`. The aircraft rolls or flies past it.
+     */
+    kind: z.literal('fixed'),
+    ...shotBase,
+    anchor: z.strictObject({
+      ahead: z.optional(metres),
+      aheadSec: z.optional(between(0, 120)),
+      side: metres,
+      up: metres,
+      aboveGround: z.boolean(),
+    }),
+  }),
+  z.strictObject({
+    /** One of the aircraft's own views (seat, instrument, fixed camera…), held for the shot. */
+    kind: z.literal('view'),
+    durationSec: duration,
+    view: z.strictObject({
+      type: cameraViewTypeSchema,
+      index: z.int().check(z.gte(0), z.lte(99)),
+    }),
+  }),
+]);
+
+export const whenSchema = z.strictObject({
+  /** true: on the ground only; false: in flight only; absent: anywhere. */
+  onGround: z.optional(z.boolean()),
+  minGroundSpeedKt: z.optional(between(0, 1000)),
+  maxGroundSpeedKt: z.optional(between(0, 1000)),
+});
+
+/**
+ * The aircraft the take was made on, and how it adapts to another one. Positions scale by the
+ * ratio of wingspans (or lengths) unless `scaleBy` is `none`.
+ */
+export const fitSchema = z.strictObject({
+  wingspanM: between(1, 120),
+  lengthM: between(1, 120),
+  scaleBy: z.enum(['none', 'wingspan', 'length']),
+});
+
+const text = (max: number) => z.string().check(z.maxLength(max));
+const meta = {
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.titleLength)),
+  description: z.optional(text(LIMITS.descriptionLength)),
+  author: z.optional(text(LIMITS.titleLength)),
+  /** An SPDX identifier, e.g. `CC-BY-4.0`. */
+  license: z.optional(text(40)),
+};
+
+export const takeIdSchema = z
+  .string()
+  .check(
+    z.regex(
+      /^[a-z0-9][a-z0-9-]*$/,
+      'Use lowercase letters, digits and dashes, starting with a letter or digit.',
+    ),
+    z.maxLength(LIMITS.idLength),
+  );
+
+export const takeSchema = z.strictObject({
+  format: z.literal(TAKE_FORMAT),
+  version: z.literal(FORMAT_VERSION),
+  id: takeIdSchema,
+  ...meta,
+  tags: z.optional(
+    z
+      .array(z.string().check(z.minLength(1), z.maxLength(LIMITS.tagLength)))
+      .check(z.maxLength(LIMITS.tags)),
+  ),
+  when: whenSchema,
+  fit: fitSchema,
+  /** Held shots: every shot lasts the player's hold time instead of its own duration. */
+  holds: z.optional(z.boolean()),
+  shots: z.array(shotSchema).check(z.minLength(1), z.maxLength(LIMITS.shotsPerTake)),
+});
+
+export const packSchema = z.strictObject({
+  format: z.literal(PACK_FORMAT),
+  version: z.literal(FORMAT_VERSION),
+  ...meta,
+  takes: z.array(takeSchema).check(z.minLength(1), z.maxLength(LIMITS.takesPerPack)),
+});
+
+export type Ease = z.infer<typeof easeSchema>;
+export type Look = z.infer<typeof lookSchema>;
+export type Shot = z.infer<typeof shotSchema>;
+export type CameraShot = Exclude<Shot, { kind: 'view' }>;
+export type ViewShot = Extract<Shot, { kind: 'view' }>;
+export type CameraViewType = z.infer<typeof cameraViewTypeSchema>;
+export type TakeWhen = z.infer<typeof whenSchema>;
+export type TakeFit = z.infer<typeof fitSchema>;
+export type Take = z.infer<typeof takeSchema>;
+export type Pack = z.infer<typeof packSchema>;

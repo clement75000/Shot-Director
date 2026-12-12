@@ -1,0 +1,234 @@
+import {
+  createRun,
+  takeDurationSec,
+  type AircraftSize,
+  type Frame,
+  type RunOptions,
+} from './evaluator.ts';
+import { EARTH_RADIUS_M, KT, RAD, type Pose } from './geometry.ts';
+import { PRESETS } from './presets.ts';
+import { FORMAT_VERSION, TAKE_FORMAT, type Take } from './schema.ts';
+
+/**
+ * Golden vectors: takes played along scripted aircraft motions by this (reference) evaluator. The
+ * C++ runtime replays the same poses and must give the same frames (wasm/tests). Regenerate with
+ * `pnpm golden` after changing the evaluator or the presets; a test fails while they are stale.
+ */
+export interface GoldenSample {
+  readonly t: number;
+  readonly pose: Pose;
+  readonly frame: Frame | null;
+}
+
+export interface GoldenCase {
+  readonly name: string;
+  readonly take: Take;
+  readonly options: RunOptions;
+  readonly samples: readonly GoldenSample[];
+}
+
+export interface GoldenFile {
+  readonly comment: string;
+  /** Largest allowed difference, metres or degrees. */
+  readonly tolerance: number;
+  readonly cases: readonly GoldenCase[];
+}
+
+/** How the aircraft moves during a case. */
+interface Motion {
+  readonly groundSpeedKt: number;
+  readonly turnDegPerSec: number;
+  readonly agl: number;
+  readonly climbMps: number;
+}
+
+const START = { latitude: 37.6188, longitude: -122.375, altitude: 4, heading: 284 } as const;
+
+const MOTIONS = {
+  parked: { groundSpeedKt: 0, turnDegPerSec: 0, agl: 3.1, climbMps: 0 },
+  taxi: { groundSpeedKt: 15, turnDegPerSec: 2, agl: 3.1, climbMps: 0 },
+  takeoff: { groundSpeedKt: 120, turnDegPerSec: 0, agl: 3.1, climbMps: 0 },
+  cruise: { groundSpeedKt: 280, turnDegPerSec: 1.5, agl: 3000, climbMps: 5 },
+} as const satisfies Readonly<Record<string, Motion>>;
+
+/** The motion a take is tested with: what its `when` allows. */
+function motionFor(take: Take): Motion {
+  const { onGround, minGroundSpeedKt = 0, maxGroundSpeedKt = Infinity } = take.when;
+  if (onGround === false || onGround === undefined) return MOTIONS.cruise;
+  if (maxGroundSpeedKt <= 2) return MOTIONS.parked;
+  if (minGroundSpeedKt >= 30) return MOTIONS.takeoff;
+  return MOTIONS.taxi;
+}
+
+const round = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+/** The pose `t` seconds in, integrated in 10 ms steps (deterministic). */
+function poseStream(
+  motion: Motion,
+  times: readonly number[],
+): { readonly t: number; readonly pose: Pose }[] {
+  const poses: { readonly t: number; readonly pose: Pose }[] = [];
+  let lat = START.latitude;
+  let lon = START.longitude;
+  let heading = START.heading;
+  let elapsed = 0;
+  const step = 0.01;
+  const speed = motion.groundSpeedKt * KT;
+  for (const t of times) {
+    while (elapsed + step <= t + 1e-9) {
+      const h = heading * RAD;
+      lat += (speed * Math.cos(h) * step) / EARTH_RADIUS_M / RAD;
+      lon += (speed * Math.sin(h) * step) / (EARTH_RADIUS_M * Math.cos(lat * RAD)) / RAD;
+      heading = (heading + motion.turnDegPerSec * step + 360) % 360;
+      elapsed += step;
+    }
+    poses.push({
+      t,
+      pose: {
+        latitude: round(lat),
+        longitude: round(lon),
+        altitude: round(START.altitude + motion.agl + motion.climbMps * t),
+        altitudeAboveGround: round(motion.agl + motion.climbMps * t),
+        heading: round(heading),
+        groundSpeedKt: motion.groundSpeedKt,
+      },
+    });
+  }
+  return poses;
+}
+
+/** Sample times: every 0.37 s (off the shot boundaries), plus just past the end. */
+function sampleTimes(durationSec: number): number[] {
+  const times: number[] = [];
+  for (let t = 0; t < durationSec + 0.5; t += 0.37) times.push(round(t));
+  return times;
+}
+
+const roundFrame = (frame: Frame | null): Frame | null => {
+  if (!frame || frame.kind === 'view') return frame;
+  const [x, y, z] = frame.position;
+  return {
+    kind: 'camera',
+    shot: frame.shot,
+    position: [round(x), round(y), round(z)],
+    pitch: round(frame.pitch),
+    heading: round(frame.heading),
+  };
+};
+
+function goldenCase(
+  name: string,
+  take: Take,
+  options: RunOptions,
+  motion = motionFor(take),
+): GoldenCase {
+  const run = createRun(take, options);
+  const times = sampleTimes(takeDurationSec(take, options.holdSec));
+  const samples = poseStream(motion, times).map(({ t, pose }) => ({
+    t,
+    pose,
+    frame: roundFrame(run.frame(t, pose)),
+  }));
+  return { name, take, options, samples };
+}
+
+const crafted = (id: string, shots: Take['shots'], extra: Partial<Take> = {}): Take => ({
+  format: TAKE_FORMAT,
+  version: FORMAT_VERSION,
+  id,
+  title: id,
+  when: {},
+  fit: { wingspanM: 35.8, lengthM: 37.6, scaleBy: 'wingspan' },
+  shots,
+  ...extra,
+});
+
+const CESSNA: AircraftSize = { wingspanM: 11, lengthM: 8.3 };
+const B747: AircraftSize = { wingspanM: 68.4, lengthM: 76.3 };
+
+/** Every case: each preset as made, plus crafted ones for what presets don't exercise. */
+export function goldenCases(): GoldenCase[] {
+  const cases = PRESETS.map((take) => goldenCase(take.id, take, {}));
+  const walk = PRESETS.find((t) => t.id === 'walk-around');
+  const roadside = PRESETS.find((t) => t.id === 'taxi-roadside');
+  const cuts = PRESETS.find((t) => t.id === 'fixed-cuts');
+  if (walk) cases.push(goldenCase('walk-around on a Cessna', walk, { aircraft: CESSNA }));
+  if (roadside)
+    cases.push(goldenCase('roadside on a 747', roadside, { aircraft: B747, maxDistanceM: 90 }));
+  if (cuts) cases.push(goldenCase('fixed cuts held 3 s', cuts, { holdSec: 3 }));
+  cases.push(
+    goldenCase(
+      'eases, lead and direction',
+      crafted('eases', [
+        { kind: 'orbit', durationSec: 4, ease: 'in', radius: 30, height: 4, fromDeg: 0, toDeg: 90 },
+        {
+          kind: 'orbit',
+          durationSec: 4,
+          ease: 'out',
+          radius: 30,
+          height: 4,
+          fromDeg: 90,
+          toDeg: 180,
+          look: { kind: 'target', point: [0, 1, 10], leadSec: 2 },
+        },
+        {
+          kind: 'path',
+          durationSec: 3,
+          ease: 'linear',
+          keys: [
+            [5, 2, 5],
+            [6, 3, 0],
+          ],
+          look: { kind: 'direction', pitch: -10, heading: 170 },
+        },
+      ]),
+      {},
+      MOTIONS.taxi,
+    ),
+    goldenCase(
+      'scaled by length, under the ground floor',
+      crafted(
+        'length',
+        [
+          {
+            kind: 'path',
+            durationSec: 5,
+            keys: [
+              [10, -8, 10],
+              [12, -6, -10],
+              [10, 2, -20],
+            ],
+          },
+          {
+            kind: 'fixed',
+            durationSec: 5,
+            anchor: { aheadSec: 4, side: -15, up: 3, aboveGround: false },
+          },
+        ],
+        { fit: { wingspanM: 35.8, lengthM: 37.6, scaleBy: 'length' } },
+      ),
+      { aircraft: B747, minAboveGroundM: 2 },
+      MOTIONS.taxi,
+    ),
+    goldenCase(
+      'views and moves mixed',
+      crafted('mixed', [
+        { kind: 'view', durationSec: 2, view: { type: 'pilot', index: 1 } },
+        { kind: 'orbit', durationSec: 3, radius: 40, height: 6, fromDeg: -30, toDeg: 30 },
+        { kind: 'view', durationSec: 2, view: { type: 'externalQuickview', index: 3 } },
+      ]),
+      {},
+      MOTIONS.cruise,
+    ),
+  );
+  return cases;
+}
+
+export function goldenFile(): GoldenFile {
+  return {
+    comment:
+      'Generated by packages/take-format/scripts/golden.ts (pnpm golden). Do not edit by hand.',
+    tolerance: 1e-3,
+    cases: goldenCases(),
+  };
+}

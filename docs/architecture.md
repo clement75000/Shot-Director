@@ -1,0 +1,115 @@
+# Architecture
+
+```
+MSFS process
+ ├─ Toolbar panel   apps/panel → html_ui/InGamePanels/ShotDirector
+ │    Preact + TypeScript, bundled to ES2015 for Coherent GT. Library, import, status.
+ │    Uses @shot-director/take-format (schema, share codes, fit checks).
+ │        ⇅ CommBus: SD_CMD →, ← SD_REPLY, ← SD_STATUS (JSON, protocol v1)
+ └─ WASM module     wasm/ → modules/shot-director.wasm (standalone, always loaded)
+      module.cpp    SimConnect, CommBus, client data, log         (needs the SDK)
+      core/         JSON, take parsing, evaluator, director, controller (plain C++17, tested natively)
+External apps (Remote Cockpit) ──SimConnect client data──► "ShotDirector.Command" / ".Status"
+```
+
+## Why playback lives in the module
+
+The toolbar panel is a web page. It can be closed, undocked or throttled, and its timers are not
+frame-accurate. The module, by contrast, is loaded with the simulator, runs on every simulation
+frame, and costs nothing while idle: once a second it reads a few variables. A take therefore
+plays entirely in the module, timed by `SIMULATION TIME`. The panel only sends commands and
+shows the status it receives. (ADR-0003)
+
+## The two evaluators
+
+|           | TypeScript `packages/take-format`                                        | C++ `wasm/src/core`                               |
+| --------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
+| Role      | **Reference**: schema, migrations, share codes, previews, Remote Cockpit | Runtime in the simulator                          |
+| Tested by | Vitest                                                                   | `wasm/tests/tests.cpp` against the golden vectors |
+
+`pnpm golden` writes `wasm/tests/golden/vectors.json` from the TypeScript evaluator. CI then:
+
+- checks the committed file is up to date (`pnpm golden:check`);
+- runs the C++ tests against it with g++ (with sanitizers) and with clang 17.
+
+Any change to the evaluator therefore has to land in both places, or CI fails. (ADR-0002)
+
+## The module
+
+`wasm/src/module/module.cpp` is the only file that uses the SDK. It does four things:
+
+- **Reading the simulator.** A frame data definition holds position, altitude, AGL, true heading,
+  ground speed, simulation time, on-ground, camera state, view type and index, and wingspan. It
+  is requested once a second while idle and on every simulation frame while a take plays.
+  `TITLE` is read separately, when it changes.
+- **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
+  rewrites and stop timeouts.
+- **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
+  eyepoint. `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+- **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
+  `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
+  `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
+  change.
+
+`core/director` is the state machine. It carries over the camera rules Remote Cockpit found
+live (its ADR-0024):
+
+- Our 6DOF camera reads as a camera state outside 2–6 and 9.
+- When it doesn't show within 1.5 s (a menu, the replay), the take is dropped (`notShown`).
+- When the player picks a view, the take ends and that view is kept (`viewPicked`).
+- After a camera mode change, the view is written again 300 ms and 900 ms later.
+- Stop takes effect on the next frame, or after 0.5 s when paused, and gives back the view from
+  before the take. If that wasn't one of the simulator's views, the cockpit view comes back.
+
+## Protocol (version 1)
+
+The schemas are in `apps/panel/src/protocol.ts`; `wasm/src/core/controller.cpp` is the module's
+side. The messages are JSON text with a trailing NUL.
+
+Commands (`SD_CMD`, or written to `ShotDirector.Command`):
+
+```jsonc
+{ "v": 1, "id": 7, "op": "status" }
+{ "v": 1, "id": 8, "op": "play", "take": { /* a take */ }, "holdSec": 6, "maxDistanceM": 55 }
+{ "v": 1, "id": 9, "op": "stop" }
+```
+
+Reply (`SD_REPLY`; CommBus only):
+
+```jsonc
+{ "id": 8, "ok": false, "error": "Only in flight." }
+```
+
+Status (`SD_STATUS`, and `ShotDirector.Status`):
+
+```jsonc
+{
+  "v": 1, "module": "0.1.0",
+  "sim": { "connected": true },
+  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8 } | null,
+  "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error" } | null
+}
+```
+
+The panel shows "module not running" when no status arrives for 4 s.
+
+### Client data API (external apps)
+
+Two areas of 8192 bytes, created by the module:
+
+- `ShotDirector.Command`: the app writes one command, a NUL-terminated JSON string.
+- `ShotDirector.Status`: the module writes the status, NUL-terminated.
+
+Replies go only to the CommBus; an app reads the effect of its command in the status.
+
+## The package
+
+`scripts/assemble-package.ts` writes `out/package/shot-director/`, with `layout.json` and
+`manifest.json`, and the zip. See `package/README.md` for the layout and the `.spb` step.
+
+## Boundaries
+
+- `packages/take-format` is pure: no UI and no simulator. ESLint enforces this.
+- `apps/panel` may use `take-format`.
+- `wasm/src/core` has no SDK includes; only `wasm/src/module` has them.

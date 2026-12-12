@@ -1,0 +1,55 @@
+# Opt-in: asks App-Installer to mirror a build of Shot Director (its `prebuilt-release` kind
+# downloads the zip from the release `tag` of this repository and republishes it).
+# Called by ci.yml (dev → the rolling `dev-build` prerelease) and release.yml (vX.Y.Z).
+#
+# Off by default. To turn it on (Settings → Secrets and variables → Actions):
+#   - variable INSTALLER_AUTOBUILD = true
+#   - secret INSTALLER_DISPATCH_TOKEN = fine-grained token on App-Installer,
+#     Contents: Read and write
+#   - optional variable INSTALLER_AUTOBUILD_BRANCHES = comma-separated list (default: main,dev)
+# App-Installer also needs a token that can read this private repository's releases: see
+# App-Installer/docs/adding-an-app.md (prebuilt-release).
+name: Notify installer
+
+on:
+  workflow_call:
+    inputs:
+      branch:
+        description: Channel branch (main = Stable, dev = Dev)
+        type: string
+        required: true
+      tag:
+        description: Release tag holding the zip
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  notify:
+    if: >-
+      vars.INSTALLER_AUTOBUILD == 'true' &&
+      contains(format(',{0},', vars.INSTALLER_AUTOBUILD_BRANCHES || 'main,dev'),
+               format(',{0},', inputs.branch))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Send repository_dispatch to the installer repo
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.INSTALLER_DISPATCH_TOKEN }}
+          BRANCH: ${{ inputs.branch }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          if (-not $env:TOKEN) {
+            Write-Output "::warning::INSTALLER_AUTOBUILD is on but INSTALLER_DISPATCH_TOKEN is not set; skipping."
+            exit 0
+          }
+          $body = @{
+            event_type     = 'app-pushed'
+            client_payload = @{ app = 'shot-director'; branch = $env:BRANCH; sha = $env:SHA; tag = $env:TAG }
+          } | ConvertTo-Json -Compress
+          Invoke-RestMethod -Method Post -Uri 'https://api.github.com/repos/clement75000/App-Installer/dispatches' `
+            -Headers @{ Authorization = "Bearer $env:TOKEN"; Accept = 'application/vnd.github+json' } `
+            -ContentType 'application/json' -Body $body
+          Write-Output "Requested an installer build of $env:BRANCH from release $env:TAG ($env:SHA)."

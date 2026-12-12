@@ -1,0 +1,106 @@
+import { fitScale, takeDurationSec, takeMismatch, type Take } from '@shot-director/take-format';
+import type { EndReason, Status } from '../protocol.ts';
+
+/**
+ * The panel's pure logic, kept out of the components: what can play now and why not, grouping,
+ * formatting, and how an ended take is reported.
+ */
+export type TakeSource = 'preset' | 'imported';
+
+export interface LibraryEntry {
+  /** Unique in the library: source and take id. */
+  readonly key: string;
+  readonly source: TakeSource;
+  readonly take: Take;
+}
+
+export type Availability =
+  { readonly playable: true } | { readonly playable: false; readonly reason: string };
+
+export type Group = 'ground' | 'air' | 'anywhere';
+export const GROUP_ORDER: readonly Group[] = ['ground', 'air', 'anywhere'];
+export const GROUP_LABELS: Readonly<Record<Group, string>> = {
+  ground: 'On the ground',
+  air: 'In flight',
+  anywhere: 'Anywhere',
+};
+
+export const entry = (source: TakeSource, take: Take): LibraryEntry => ({
+  key: `${source}:${take.id}`,
+  source,
+  take,
+});
+
+export function groupOf(take: Take): Group {
+  if (take.when.onGround === true) return 'ground';
+  if (take.when.onGround === false) return 'air';
+  return 'anywhere';
+}
+
+/** Whether a take can play now, and if not, a short reason for the player. */
+export function availability(take: Take, status: Status | null): Availability {
+  if (!status) return { playable: false, reason: 'Waiting for the Shot Director module.' };
+  if (!status.sim.connected) return { playable: false, reason: 'Waiting for the simulator.' };
+  if (!status.aircraft) return { playable: false, reason: 'Load a flight first.' };
+  const reason = takeMismatch(take, status.aircraft);
+  return reason === null ? { playable: true } : { playable: false, reason };
+}
+
+/** Entries grouped in display order, optionally only those that can play now. */
+export function groupEntries(
+  entries: readonly LibraryEntry[],
+  status: Status | null,
+  onlyPlayable: boolean,
+): { readonly group: Group; readonly entries: readonly LibraryEntry[] }[] {
+  return GROUP_ORDER.map((group) => ({
+    group,
+    entries: entries.filter(
+      (e) => groupOf(e.take) === group && (!onlyPlayable || availability(e.take, status).playable),
+    ),
+  })).filter((g) => g.entries.length > 0);
+}
+
+/** Adds imported takes; a take imported again replaces the earlier copy. */
+export function mergeImported(
+  entries: readonly LibraryEntry[],
+  takes: readonly Take[],
+): LibraryEntry[] {
+  const added = takes.map((t) => entry('imported', t));
+  const keys = new Set(added.map((e) => e.key));
+  return [...entries.filter((e) => !keys.has(e.key)), ...added];
+}
+
+/** 0:24, 1:05, 12:00. */
+export function formatSeconds(sec: number): string {
+  const whole = Math.max(0, Math.round(sec));
+  const minutes = Math.floor(whole / 60);
+  const seconds = whole % 60;
+  return `${String(minutes)}:${String(seconds).padStart(2, '0')}`;
+}
+
+export const takeLength = (take: Take, holdSec: number): string =>
+  formatSeconds(takeDurationSec(take, holdSec));
+
+/** "×0.31" when the take adapts to the aircraft flown now, `null` when it plays as made. */
+export function fitLabel(take: Take, status: Status | null): string | null {
+  const wingspanM = status?.aircraft?.wingspanM ?? 0;
+  if (wingspanM <= 0) return null;
+  const s = fitScale(take.fit, { wingspanM });
+  return Math.abs(s - 1) < 0.05 ? null : `×${s.toFixed(2)}`;
+}
+
+/** What the panel says when a take ends; `null` when nothing needs saying. */
+export function endMessage(reason: EndReason, message?: string): string | null {
+  switch (reason) {
+    case 'finished':
+    case 'stopped':
+    case 'replaced':
+      return null;
+    case 'viewPicked':
+      return 'Stopped: you picked another view.';
+    case 'notShown':
+      return 'The simulator did not show the camera. Close any menu or the replay, then try again.';
+    case 'error':
+      return message ?? 'Something went wrong in the Shot Director module.';
+  }
+}

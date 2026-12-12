@@ -1,0 +1,239 @@
+#include "take.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace sd {
+
+namespace {
+
+// Limits of format version 1 (packages/take-format/src/schema.ts, LIMITS).
+constexpr double kMaxCoordinateM = 2000;
+constexpr double kShotMinSec = 0.5;
+constexpr double kShotMaxSec = 600;
+constexpr size_t kMaxShots = 64;
+constexpr size_t kMaxKeys = 64;
+constexpr size_t kMaxIdLength = 64;
+
+struct Reader {
+    std::string& error;
+
+    bool fail(const std::string& where, const char* what) {
+        if (error.empty()) error = where + ": " + what;
+        return false;
+    }
+
+    bool number(const JsonValue& obj, const char* key, double lo, double hi, double& out, const std::string& where,
+                bool required = true) {
+        const JsonValue* v = obj.get(key);
+        if (!v) return required ? fail(where + "." + key, "missing") : true;
+        if (!v->isNumber()) return fail(where + "." + key, "not a number");
+        const double d = v->asNumber();
+        if (!(d >= lo && d <= hi)) return fail(where + "." + key, "out of range");
+        out = d;
+        return true;
+    }
+
+    bool boolean(const JsonValue& obj, const char* key, bool& out, const std::string& where) {
+        const JsonValue* v = obj.get(key);
+        if (!v) return true;
+        if (!v->isBool()) return fail(where + "." + key, "not a boolean");
+        out = v->asBool();
+        return true;
+    }
+
+    bool vec3(const JsonValue* v, Vec3& out, const std::string& where) {
+        if (!v || !v->isArray() || v->items().size() != 3) return fail(where, "not a point [x, y, z]");
+        double c[3];
+        for (int i = 0; i < 3; ++i) {
+            const JsonValue& item = v->items()[static_cast<size_t>(i)];
+            if (!item.isNumber() || !(std::fabs(item.asNumber()) <= kMaxCoordinateM)) {
+                return fail(where, "coordinate out of range");
+            }
+            c[i] = item.asNumber();
+        }
+        out = Vec3{c[0], c[1], c[2]};
+        return true;
+    }
+
+    bool ease(const JsonValue& obj, Ease& out, const std::string& where) {
+        const JsonValue* v = obj.get("ease");
+        if (!v) return true;
+        const std::string& s = v->asString();
+        if (s == "linear") out = Ease::Linear;
+        else if (s == "inOut") out = Ease::InOut;
+        else if (s == "in") out = Ease::In;
+        else if (s == "out") out = Ease::Out;
+        else return fail(where + ".ease", "unknown");
+        return true;
+    }
+
+    bool look(const JsonValue& obj, Look& out, const std::string& where) {
+        const JsonValue* v = obj.get("look");
+        if (!v) return true;
+        if (!v->isObject()) return fail(where + ".look", "not an object");
+        const JsonValue* kind = v->get("kind");
+        const std::string w = where + ".look";
+        if (kind && kind->asString() == "target") {
+            out.kind = LookKind::Target;
+            return vec3(v->get("point"), out.point, w + ".point") && number(*v, "leadSec", 0, 30, out.leadSec, w, false);
+        }
+        if (kind && kind->asString() == "direction") {
+            out.kind = LookKind::Direction;
+            return number(*v, "pitch", -89, 89, out.pitch, w) && number(*v, "heading", -180, 180, out.heading, w);
+        }
+        return fail(w + ".kind", "unknown");
+    }
+
+    bool viewType(const std::string& s, ViewType& out) {
+        if (s == "pilot") out = ViewType::Pilot;
+        else if (s == "instrument") out = ViewType::Instrument;
+        else if (s == "quickview") out = ViewType::Quickview;
+        else if (s == "externalQuickview") out = ViewType::ExternalQuickview;
+        else if (s == "fixed") out = ViewType::Fixed;
+        else return false;
+        return true;
+    }
+
+    bool shot(const JsonValue& v, Shot& out, const std::string& where) {
+        if (!v.isObject()) return fail(where, "not an object");
+        const JsonValue* kind = v.get("kind");
+        if (!kind || !kind->isString()) return fail(where + ".kind", "missing");
+        if (!number(v, "durationSec", kShotMinSec, kShotMaxSec, out.durationSec, where)) return false;
+        const std::string& k = kind->asString();
+        if (k == "view") {
+            out.kind = ShotKind::View;
+            const JsonValue* view = v.get("view");
+            if (!view || !view->isObject()) return fail(where + ".view", "missing");
+            const JsonValue* type = view->get("type");
+            if (!type || !viewType(type->asString(), out.viewType)) return fail(where + ".view.type", "unknown");
+            double index = 0;
+            if (!number(*view, "index", 0, 99, index, where + ".view")) return false;
+            if (index != std::floor(index)) return fail(where + ".view.index", "not a whole number");
+            out.viewIndex = static_cast<int>(index);
+            return true;
+        }
+        if (!ease(v, out.ease, where) || !look(v, out.look, where)) return false;
+        if (k == "orbit") {
+            out.kind = ShotKind::Orbit;
+            return number(v, "radius", 0, kMaxCoordinateM, out.radius, where) &&
+                   number(v, "height", -kMaxCoordinateM, kMaxCoordinateM, out.height, where) &&
+                   number(v, "fromDeg", -1080, 1080, out.fromDeg, where) &&
+                   number(v, "toDeg", -1080, 1080, out.toDeg, where);
+        }
+        if (k == "path") {
+            out.kind = ShotKind::Path;
+            const JsonValue* keys = v.get("keys");
+            if (!keys || !keys->isArray() || keys->items().size() < 2 || keys->items().size() > kMaxKeys) {
+                return fail(where + ".keys", "needs 2 to 64 points");
+            }
+            for (size_t i = 0; i < keys->items().size(); ++i) {
+                Vec3 p;
+                if (!vec3(&keys->items()[i], p, where + ".keys")) return false;
+                out.keys.push_back(p);
+            }
+            return boolean(v, "fromGround", out.fromGround, where);
+        }
+        if (k == "fixed") {
+            out.kind = ShotKind::Fixed;
+            const JsonValue* a = v.get("anchor");
+            if (!a || !a->isObject()) return fail(where + ".anchor", "missing");
+            const std::string w = where + ".anchor";
+            out.anchor.hasAhead = a->get("ahead") != nullptr;
+            const JsonValue* above = a->get("aboveGround");
+            if (!above || !above->isBool()) return fail(w + ".aboveGround", "missing");
+            out.anchor.aboveGround = above->asBool();
+            return number(*a, "ahead", -kMaxCoordinateM, kMaxCoordinateM, out.anchor.ahead, w, false) &&
+                   number(*a, "aheadSec", 0, 120, out.anchor.aheadSec, w, false) &&
+                   number(*a, "side", -kMaxCoordinateM, kMaxCoordinateM, out.anchor.side, w) &&
+                   number(*a, "up", -kMaxCoordinateM, kMaxCoordinateM, out.anchor.up, w);
+        }
+        return fail(where + ".kind", "unknown");
+    }
+};
+
+bool validId(const std::string& id) {
+    if (id.empty() || id.size() > kMaxIdLength) return false;
+    for (size_t i = 0; i < id.size(); ++i) {
+        const char c = id[i];
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (!alnum && !(i > 0 && c == '-')) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool parseTake(const JsonValue& value, Take& out, std::string& error) {
+    error.clear();
+    Reader r{error};
+    if (!value.isObject()) return r.fail("take", "not an object");
+    const JsonValue* format = value.get("format");
+    if (!format || format->asString() != "shot-director/take") return r.fail("take.format", "not a take");
+    const JsonValue* version = value.get("version");
+    if (!version || version->asNumber() != 1.0) return r.fail("take.version", "unsupported version");
+    const JsonValue* id = value.get("id");
+    if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
+    const JsonValue* title = value.get("title");
+    if (!title || title->asString().empty()) return r.fail("take.title", "missing");
+
+    Take take;
+    take.id = id->asString();
+    take.title = title->asString().substr(0, 120);
+
+    const JsonValue* when = value.get("when");
+    if (!when || !when->isObject()) return r.fail("take.when", "missing");
+    if (const JsonValue* g = when->get("onGround")) take.when.onGround = g->asBool() ? 1 : 0;
+    take.when.hasMinGroundSpeed = when->get("minGroundSpeedKt") != nullptr;
+    take.when.hasMaxGroundSpeed = when->get("maxGroundSpeedKt") != nullptr;
+    if (!r.number(*when, "minGroundSpeedKt", 0, 1000, take.when.minGroundSpeedKt, "take.when", false) ||
+        !r.number(*when, "maxGroundSpeedKt", 0, 1000, take.when.maxGroundSpeedKt, "take.when", false)) {
+        return false;
+    }
+
+    const JsonValue* fit = value.get("fit");
+    if (!fit || !fit->isObject()) return r.fail("take.fit", "missing");
+    if (!r.number(*fit, "wingspanM", 1, 120, take.fit.wingspanM, "take.fit") ||
+        !r.number(*fit, "lengthM", 1, 120, take.fit.lengthM, "take.fit")) {
+        return false;
+    }
+    const JsonValue* scaleBy = fit->get("scaleBy");
+    const std::string sb = scaleBy ? scaleBy->asString() : "";
+    if (sb == "none") take.fit.scaleBy = ScaleBy::None;
+    else if (sb == "wingspan") take.fit.scaleBy = ScaleBy::Wingspan;
+    else if (sb == "length") take.fit.scaleBy = ScaleBy::Length;
+    else return r.fail("take.fit.scaleBy", "unknown");
+
+    if (!r.boolean(value, "holds", take.holds, "take")) return false;
+
+    const JsonValue* shots = value.get("shots");
+    if (!shots || !shots->isArray() || shots->items().empty() || shots->items().size() > kMaxShots) {
+        return r.fail("take.shots", "needs 1 to 64 shots");
+    }
+    for (size_t i = 0; i < shots->items().size(); ++i) {
+        Shot s;
+        char where[32];
+        std::snprintf(where, sizeof where, "take.shots[%u]", static_cast<unsigned>(i));
+        if (!r.shot(shots->items()[i], s, where)) return false;
+        take.shots.push_back(static_cast<Shot&&>(s));
+    }
+    out = static_cast<Take&&>(take);
+    return true;
+}
+
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt) {
+    const When& w = take.when;
+    if (w.onGround == 1 && !onGround) return "Only on the ground.";
+    if (w.onGround == 0 && onGround) return "Only in flight.";
+    char buf[48];
+    if (w.hasMinGroundSpeed && groundSpeedKt < w.minGroundSpeedKt) {
+        std::snprintf(buf, sizeof buf, "Above %g kt only.", w.minGroundSpeedKt);
+        return buf;
+    }
+    if (w.hasMaxGroundSpeed && groundSpeedKt > w.maxGroundSpeedKt) {
+        return (w.onGround == 1 && w.maxGroundSpeedKt <= 2) ? "Stopped only." : "Taxi speed only.";
+    }
+    return "";
+}
+
+}  // namespace sd

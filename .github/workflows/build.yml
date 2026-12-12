@@ -1,0 +1,101 @@
+# Builds the Community package: the panel, the WASM module (against the MSFS 2020 SDK, which also
+# runs in MSFS 2024) and the zip. Called by ci.yml and release.yml; can be started by hand.
+#
+# The SDK is downloaded from Microsoft by Navigraph's cargo-msfs and kept in the Actions cache of
+# this private repository. It is never committed, uploaded as an artifact or redistributed.
+name: Build package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Package version (x.y.z or x.y.z-pre)
+        type: string
+        required: true
+      require-spb:
+        description: Fail without the committed toolbar .spb (releases)
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version (x.y.z or x.y.z-pre)
+        type: string
+        required: true
+      require-spb:
+        description: Fail without the committed toolbar .spb
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_MSFS_REF: v1.1.0
+  # Bump to download the SDK again (a new SDK release).
+  SDK_CACHE_KEY: msfs2020-sdk-v1
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      # Clang 17 exactly: modules built by later releases do not load in MSFS.
+      - name: Install clang 17
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang-17 lld-17
+          clang-17 --version
+
+      - name: Restore cargo-msfs
+        id: cargo-msfs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-msfs
+          key: cargo-msfs-${{ env.CARGO_MSFS_REF }}-${{ runner.os }}
+      - name: Install cargo-msfs
+        if: steps.cargo-msfs.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/navigraph/cargo-msfs --tag "$CARGO_MSFS_REF" --locked
+
+      - name: Restore the MSFS SDK
+        id: sdk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/cargo-msfs/msfs2020
+          key: ${{ env.SDK_CACHE_KEY }}
+      - name: Download the MSFS SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: ~/.cargo/bin/cargo-msfs install msfs2020
+
+      - name: Build the WASM module
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          export MSFS_SDK="$HOME/.local/share/cargo-msfs/msfs2020"
+          bash wasm/build-wasm.sh "$VERSION"
+
+      - name: Assemble the package
+        env:
+          VERSION: ${{ inputs.version }}
+          REQUIRE_SPB: ${{ inputs.require-spb }}
+        run: |
+          args=(--version "$VERSION")
+          if [[ "$REQUIRE_SPB" != "true" ]]; then args+=(--allow-missing-spb); fi
+          pnpm package "${args[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shot-director-${{ inputs.version }}
+          path: out/shot-director-${{ inputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 30
