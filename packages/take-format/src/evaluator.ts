@@ -141,6 +141,17 @@ export function aircraftModel(raw: string): string {
   return (key?.[1] ?? raw).trim().toUpperCase();
 }
 
+/**
+ * Whether a take is for this aircraft type (`ATC MODEL`; empty or absent when unknown): it is
+ * unbound, or bound to this type. Players list only these.
+ */
+export function takeForAircraft(take: Take, model: string | undefined): boolean {
+  const models = take.when.aircraft;
+  if (!models) return true;
+  const flown = aircraftModel(model ?? '');
+  return models.some((m) => aircraftModel(m) === flown);
+}
+
 /** Why a take does not fit this aircraft or what it is doing now, or `null` when it does. */
 export function takeMismatch(
   take: Take,
@@ -152,11 +163,8 @@ export function takeMismatch(
   },
 ): string | null {
   const { onGround, minGroundSpeedKt, maxGroundSpeedKt, aircraft: models } = take.when;
-  if (models) {
-    const flown = aircraftModel(aircraft.model ?? '');
-    if (!models.some((m) => aircraftModel(m) === flown))
-      return `Only for the ${models.map(aircraftModel).join(', ')}.`;
-  }
+  if (models && !takeForAircraft(take, aircraft.model))
+    return `Only for the ${models.map(aircraftModel).join(', ')}.`;
   if (onGround === true && !aircraft.onGround) return 'Only on the ground.';
   if (onGround === false && aircraft.onGround) return 'Only in flight.';
   if (minGroundSpeedKt !== undefined && aircraft.groundSpeedKt < minGroundSpeedKt)

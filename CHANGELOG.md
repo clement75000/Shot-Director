@@ -21,6 +21,6 @@ workflow publishes the section whose heading matches the tag.
   v2 adds `fit.noseM`; v1 files are migrated.
 - Takes can be bound to aircraft types (`when.aircraft`, the simulator's `ATC MODEL`): Walk-around,
   Engine and Wing view play on the A320 family, Seats & windows and Exterior cams on the A32NX.
-  Elsewhere they are greyed out with the reason.
+  On other aircraft the panel doesn't list them.
 - 6DOF cameras are placed from the flown aircraft's eyepoint (they were 15 m off on anything but
   the A32NX).

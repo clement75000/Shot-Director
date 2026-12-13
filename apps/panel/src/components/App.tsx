@@ -5,6 +5,7 @@ import { useStatus } from '../hooks/use-status.ts';
 import {
   availability,
   endMessage,
+  entriesForAircraft,
   entry,
   mergeImported,
   type LibraryEntry,
@@ -37,13 +38,13 @@ export function App({ bridge }: Props) {
     setNotice(endMessage(last.reason, last.message));
   }
 
-  const counts = useMemo(
-    () => ({
-      all: entries.length,
-      playable: entries.filter((e) => availability(e.take, status).playable).length,
-    }),
-    [entries, status],
-  );
+  const counts = useMemo(() => {
+    const listed = entriesForAircraft(entries, status);
+    return {
+      all: listed.length,
+      playable: listed.filter((e) => availability(e.take, status).playable).length,
+    };
+  }, [entries, status]);
 
   const play = (e: LibraryEntry): void => {
     setNotice(null);
@@ -82,7 +83,7 @@ export function App({ bridge }: Props) {
         holdSec={holdSec}
         onPlay={play}
       />
-      <ImportCode onImport={imported} />
+      <ImportCode onImport={imported} model={status?.aircraft?.model} />
     </div>
   );
 }

@@ -71,7 +71,8 @@ the reason, and the module refuses to play it.
 `aircraft` binds a take to aircraft types, for shots of what only they have (engines under a low
 wing, an aircraft's own views). A code is the simulator's `ATC MODEL` (`A20N`, `C172`, `FDCT`),
 the same for every livery; an untranslated `TT:ATCCOM.AC_MODEL_A20N.0.text` reads as `A20N`.
-Codes compare case-insensitively. Unbound takes fit any aircraft (`fit`, below).
+Codes compare case-insensitively. Shot Director's panel doesn't list takes bound to other
+aircraft (the module refuses to play them). Unbound takes fit any aircraft (`fit`, below).
 
 ### `fit`: playing on another aircraft
 
