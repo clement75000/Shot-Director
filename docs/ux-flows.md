@@ -42,6 +42,7 @@ already does.
 │ [Roadside] [Walk-around] [Fixed cuts]│
 │ Circles the aircraft on one side…    │
 │  [from above]      [from the side]   │  ← vector preview, LOD ring dashed
+│ LOD RING  For the A20N   [−] 55 m [+]│  ← per aircraft type
 │ Check: Goes 80 m out: past 55 m…     │  ← guards, live
 │ SIDE                   [Left][Right] │
 │ DISTANCE  [−] ───●───────────── [+]  │
@@ -57,7 +58,10 @@ already does.
    four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
    side (left or right).
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
-   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early.
+   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early. The LOD
+   ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
+   livery shares it; 55 m until set), and every take then plays with it: a fixed camera lets the
+   aircraft go there.
 3. **▶ Preview** plays the take in the simulator at once. While it plays, it restarts with the
    new values once the sliders rest. A template that can't play now (Roadside while parked,
    Walk-around while rolling) says why instead.

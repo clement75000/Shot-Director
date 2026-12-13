@@ -72,9 +72,9 @@ Branch `feat/shape`.
   lined up); the module reads the eyepoint, engines and wingspan and estimates length and nose.
   Takes can be bound to aircraft types (`when.aircraft`). Still to do: named points of interest
   (nose, tail, wingtips, gear) and the calibration wizard with shared fit profiles.
-- 🟡 **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
-  fixed camera that loses the aircraft early. Ground floor applied by the evaluator. Still to do:
-  a per-aircraft LOD ring.
+- ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
+  fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
+  is set per aircraft type in Shape (55 m by default), and every take plays with it.
 - ✅ **Shape templates.** Orbit, Flyby, Chase, Reveal, Roadside, Walk-around and Fixed cuts, with
   3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
   Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts

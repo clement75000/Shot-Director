@@ -12,6 +12,7 @@ import {
   type LibraryEntry,
   type ShapeRecipe,
 } from '../model/library.ts';
+import { aircraftKey, ringFor, savedRings, withRing, type Rings } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
 import type { KeyValueStore } from '../storage.ts';
 import { ImportCode } from './ImportCode.tsx';
@@ -44,6 +45,8 @@ type Screen =
 export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
   const saved = useMemo(() => savedLibrary(store), [store]);
+  const savedRingList = useMemo(() => savedRings(store), [store]);
+  const [rings, setRings] = useState<Rings>({});
   const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
   const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ kind: 'library' });
@@ -62,13 +65,26 @@ export function App({ bridge, store, now = Date.now }: Props) {
           const keys = new Set(current.map((e) => e.key));
           return [...current, ...stored.filter((e) => !keys.has(e.key))];
         });
+        // Any ring set before the store answered wins over the stored one.
+        const storedRings = savedRingList.load();
+        setRings((current) => ({ ...storedRings, ...current }));
         setLoaded(true);
       }),
-    [store, saved],
+    [store, saved, savedRingList],
   );
   useEffect(() => {
     if (loaded) saved.save(entries);
   }, [saved, entries, loaded]);
+  useEffect(() => {
+    if (loaded) savedRingList.save(rings);
+  }, [savedRingList, rings, loaded]);
+
+  // The LOD ring of the aircraft flown now: Shape warns past it, and fixed cameras let go there.
+  const ringKey = aircraftKey(status);
+  const ringM = ringFor(rings, ringKey);
+  const setRing = (m: number): void => {
+    if (ringKey !== null) setRings((current) => withRing(current, ringKey, m));
+  };
 
   // Say why the last take ended, when it needs saying: once per ending (the module numbers them).
   const last = status?.last ?? null;
@@ -89,7 +105,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
 
   const playTake = (take: Take): void => {
     setNotice(null);
-    void bridge.send({ op: 'play', take, holdSec }).then((reply) => {
+    void bridge.send({ op: 'play', take, holdSec, maxDistanceM: ringM }).then((reply) => {
       if (!reply.ok) setNotice({ text: reply.error ?? 'The take could not start.', tone: 'bad' });
     });
   };
@@ -153,6 +169,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
         <ShapeView
           status={status}
           editing={screen.editing}
+          ringM={ringM}
+          ringFor={ringKey === null ? null : ringKey.slice(ringKey.indexOf(':') + 1)}
+          onRing={setRing}
           onPreview={playTake}
           onSave={saveShaped}
           onClose={() => {

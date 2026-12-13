@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MAX_DISTANCE_M,
   estimatedHeightAboveGroundM,
   shapeSize,
   takeGuards,
@@ -45,16 +44,24 @@ export interface ShapePreview {
   readonly guards: readonly Guard[];
 }
 
-/** What the camera will do with this take on this aircraft now, and what to warn about. */
-export function previewTake(take: Take, size: ShapeSize, status: Status | null): ShapePreview {
+/**
+ * What the camera will do with this take on this aircraft now, and what to warn about, with the
+ * aircraft's LOD ring.
+ */
+export function previewTake(
+  take: Take,
+  size: ShapeSize,
+  status: Status | null,
+  ringM: number,
+): ShapePreview {
   const aircraft = status?.aircraft;
   // Until the module says otherwise, assume the aircraft sits on the ground (where flights start).
   const onGround = aircraft?.onGround ?? true;
   const trace = traceTake(take, {
     aircraft: size,
     groundSpeedKt: previewSpeedKt(take, aircraft?.groundSpeedKt ?? 0),
-    maxDistanceM: DEFAULT_MAX_DISTANCE_M,
+    maxDistanceM: ringM,
     ...(onGround ? { aboveGroundM: estimatedHeightAboveGroundM(size.wingspanM) } : {}),
   });
-  return { trace, guards: takeGuards(trace, size, DEFAULT_MAX_DISTANCE_M) };
+  return { trace, guards: takeGuards(trace, size, ringM) };
 }

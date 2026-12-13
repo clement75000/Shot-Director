@@ -212,6 +212,25 @@ input:focus-visible {
   text-align: center;
 }
 
+/* ---- the LOD ring, in Shape */
+.sd-ring {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+.sd-ring-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.sd-ring-for {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* ---- buttons */
 .sd-btn {
   display: flex;
