@@ -69,10 +69,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the whole history, to count the commits
+      # x.y.z-dev.<commit count>.<short sha>, e.g. 0.1.0-dev.65.f0ca9a4: the same numbers as
+      # App-Installer's name for the build (dev-65-f0ca9a4), so the panel's About matches it.
       - id: v
-        env:
-          RUN: ${{ github.run_number }}
-        run: echo "version=$(node -p "require('./package.json').version")-dev.$RUN" >> "$GITHUB_OUTPUT"
+        run: |
+          count="$(git rev-list --count HEAD)"
+          sha="$(git rev-parse HEAD | cut -c1-7)"
+          echo "version=$(node -p "require('./package.json').version")-dev.$count.$sha" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [verify, native, version]
