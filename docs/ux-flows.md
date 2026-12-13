@@ -107,7 +107,12 @@ The seven templates:
   `<take id>.sdtake`. Next to the share-code field, **Import Inbox files** reads every `.sdtake` and
   `.sdpack` in its `Inbox` and says which files could not be read (see
   [take-format.md](take-format.md#the-work-folder)).
-- On the library: **Make a pack** of the selected takes, with title, author and licence.
+- **Make a pack**, next to **Shape a new take**: pick the player's and imported takes (the presets
+  are in every library), give a title, an optional author and how others may reuse them (Credit
+  me = CC-BY-4.0, Credit, share alike = CC-BY-SA-4.0, No conditions = CC0-1.0, or All rights
+  reserved, which leaves the licence out). The pack's share code shows below, with **Copy** and
+  **Save file** (`Exports/<title>.sdpack`), as soon as it is valid; until then a note says what
+  is missing. ✓
 
 ## Settings ✓
 

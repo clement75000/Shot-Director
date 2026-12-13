@@ -709,3 +709,53 @@ input:focus-visible {
   border-radius: 50%;
   background: var(--sd-text);
 }
+
+/* ---- make a pack */
+.sd-pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.sd-pack-takes {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.sd-pack-take {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--sd-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sd-text);
+  text-align: left;
+  cursor: pointer;
+}
+.sd-pack-take--on {
+  border-color: var(--sd-accent);
+  background: var(--sd-surface-2);
+}
+.sd-pack-check {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  border: 1px solid var(--sd-line);
+  border-radius: 4px;
+  line-height: 20px;
+  text-align: center;
+}
+.sd-pack-field {
+  display: block;
+  margin: 8px 0 4px;
+}
+.sd-input.sd-pack-input {
+  width: 100%;
+  margin-right: 0;
+  box-sizing: border-box;
+}

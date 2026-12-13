@@ -422,6 +422,49 @@ describe('Shape', () => {
     expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
   });
 
+  it('makes a pack of imported takes, shares it as a code and saves it as a file', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Make a pack' }));
+    expect(screen.getByText(/you have none yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+
+    const field = screen.getByLabelText('Share code');
+    for (const id of ['one', 'two']) {
+      const take: Take = { ...PRESET_BY_ID.get('gate-orbit')!, id, title: `Take ${id}` };
+      fireEvent.input(field, { target: { value: encodeShareCode(take) } });
+      fireEvent.submit(field.closest('form')!);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Make a pack' }));
+    expect(screen.getByText('Pick at least one take.')).toBeTruthy();
+    // Only the player's and imported takes: no presets.
+    expect(screen.queryByRole('button', { name: 'Gate orbit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick all' }));
+    expect(screen.getByText('Give the pack a title.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Take two' }));
+    fireEvent.input(screen.getByLabelText('Pack title'), { target: { value: 'My pack' } });
+    fireEvent.input(screen.getByLabelText('Author (optional)'), { target: { value: 'Me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'No conditions' }));
+
+    const code = screen.getByLabelText<HTMLInputElement>('Share code for “My pack”');
+    const decoded = decodeShareCode(code.value);
+    expect(decoded.ok && decoded.value.kind === 'pack' && decoded.value.pack).toMatchObject({
+      title: 'My pack',
+      author: 'Me',
+      license: 'CC0-1.0',
+      takes: [{ id: 'one' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save “My pack” as a file' }));
+    await tick(0);
+    expect(
+      screen.getByText('Saved Exports/my-pack.sdpack in Shot Director’s work folder.'),
+    ).toBeTruthy();
+    expect(JSON.parse(bridge.files.get('Exports/my-pack.sdpack') ?? '{}')).toMatchObject({
+      format: 'shot-director/pack',
+      takes: [{ id: 'one' }],
+    });
+  });
+
   it('cancels a save and goes back to the takes', async () => {
     await openShape();
     fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));

@@ -93,6 +93,8 @@ then S5, S6, S7 (2024 input events) and S12.
   and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
 - ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
   Inbox files** reads `Inbox` (checked live in MSFS 2020, 2026-12-13).
+- ✅ **Make a pack** in the panel: the player's and imported takes, with a title, author and
+  licence, shared as a code or saved as an `.sdpack`.
 - ✅ A Settings page in the panel: the work folder's path with Copy, what waits in the Inbox, and
   the LOD ring of each aircraft. Opening the folder stays with App-Installer.
 - ✅ The npm package `@shot-director/take-format` is ready to publish: built `dist` with types,

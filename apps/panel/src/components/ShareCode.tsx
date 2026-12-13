@@ -1,4 +1,4 @@
-import { encodeShareCode, type Take } from '@shot-director/take-format';
+import { encodeShareCode, type Pack, type Take } from '@shot-director/take-format';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { setSimInputFocus } from '../sim-input.ts';
@@ -10,10 +10,12 @@ export interface SaveResult {
 }
 
 interface Props {
-  readonly take: Take;
-  readonly onClose: () => void;
-  /** Saves the take as a file in the work folder's Exports. */
-  readonly onSave: (take: Take) => Promise<SaveResult>;
+  /** A take, or a pack (Make a pack). */
+  readonly doc: Take | Pack;
+  /** Shows Close when given. */
+  readonly onClose?: () => void;
+  /** Saves it as a file in the work folder's Exports. */
+  readonly onSave: (doc: Take | Pack) => Promise<SaveResult>;
 }
 
 const FIELD_ID = 'sd-share-code';
@@ -22,8 +24,8 @@ const FIELD_ID = 'sd-share-code';
  * A take's share code (docs/ux-flows.md, "Share"): shown selected, with Copy. When the copy can't
  * reach the clipboard, the code stays selected for Ctrl+C. Save file writes it to Exports instead.
  */
-export function ShareCode({ take, onClose, onSave }: Props) {
-  const code = useMemo(() => encodeShareCode(take), [take]);
+export function ShareCode({ doc, onClose, onSave }: Props) {
+  const code = useMemo(() => encodeShareCode(doc), [doc]);
   const field = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [saved, setSaved] = useState<SaveResult | null>(null);
@@ -48,16 +50,16 @@ export function ShareCode({ take, onClose, onSave }: Props) {
   const save = (): void => {
     setCopied(null);
     setSaving(true);
-    void onSave(take).then((result) => {
+    void onSave(doc).then((result) => {
       setSaving(false);
       setSaved(result);
     });
   };
 
   return (
-    <div class="sd-share" role="group" aria-label={`Share ${take.title}`}>
+    <div class="sd-share" role="group" aria-label={`Share ${doc.title}`}>
       <label class="sd-label" htmlFor={FIELD_ID}>
-        Share code for “{take.title}”
+        Share code for “{doc.title}”
       </label>
       <div class="sd-import-row">
         <input
@@ -79,9 +81,11 @@ export function ShareCode({ take, onClose, onSave }: Props) {
         <button type="button" class="sd-btn sd-btn--primary" onClick={copy}>
           Copy
         </button>
-        <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
-          Close
-        </button>
+        {onClose && (
+          <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
+            Close
+          </button>
+        )}
       </div>
       <div class="sd-share-file">
         <button
@@ -89,7 +93,7 @@ export function ShareCode({ take, onClose, onSave }: Props) {
           class="sd-btn sd-btn--secondary"
           onClick={save}
           disabled={saving}
-          aria-label={`Save “${take.title}” as a file`}
+          aria-label={`Save “${doc.title}” as a file`}
         >
           Save file
         </button>

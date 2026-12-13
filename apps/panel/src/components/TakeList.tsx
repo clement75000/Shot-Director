@@ -1,4 +1,4 @@
-import type { Take } from '@shot-director/take-format';
+import type { Pack, Take } from '@shot-director/take-format';
 import { Fragment } from 'preact';
 import {
   GROUP_LABELS,
@@ -23,7 +23,7 @@ interface Props {
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
   readonly onShare: (entry: LibraryEntry | null) => void;
-  readonly onSave: (take: Take) => Promise<SaveResult>;
+  readonly onSave: (doc: Take | Pack) => Promise<SaveResult>;
 }
 
 /** The library, grouped by where each take works. */
@@ -75,7 +75,7 @@ export function TakeList({
                 {sharingKey === e.key && (
                   <li class="sd-take-share">
                     <ShareCode
-                      take={e.take}
+                      doc={e.take}
                       onClose={() => {
                         onShare(null);
                       }}
