@@ -1,3 +1,4 @@
+import { PRESET_BY_ID, serializeDocument } from '@shot-director/take-format';
 import { render } from 'preact';
 import { App } from '../components/App.tsx';
 import { FAKE_AIRCRAFT, createFakeBridge } from '../fake-bridge.ts';
@@ -58,6 +59,30 @@ function Controls() {
       'Pick a view',
       () => {
         bridge.pickView();
+      },
+    ],
+    // The work folder (Settings, Import Inbox files): what a player would drop in Inbox.
+    [
+      'Inbox: add a take',
+      () => {
+        const preset = PRESET_BY_ID.get('gate-orbit');
+        if (!preset) return;
+        const n = [...bridge.files.keys()].filter((k) => k.startsWith('Inbox/')).length + 1;
+        const take = { ...preset, id: `from-inbox-${String(n)}`, title: `From Inbox ${String(n)}` };
+        bridge.files.set(`Inbox/from-inbox-${String(n)}.sdtake`, serializeDocument(take));
+      },
+    ],
+    [
+      'Inbox: add a broken file',
+      () => {
+        bridge.files.set('Inbox/broken.sdtake', '{ "format": "shot-director/take"');
+      },
+    ],
+    [
+      'Inbox: empty it',
+      () => {
+        for (const k of [...bridge.files.keys()])
+          if (k.startsWith('Inbox/')) bridge.files.delete(k);
       },
     ],
   ];
