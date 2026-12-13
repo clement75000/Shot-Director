@@ -16,6 +16,21 @@ Files are UTF-8 JSON, at most 2,000,000 characters. Every object is **strict**: 
 makes the file invalid. This keeps typos from being silently ignored, and keeps the room open
 for later versions.
 
+### The work folder
+
+The simulator gives the add-on a work folder of its own, with two folders in it:
+
+| Folder    | Use                                                                                   |
+| --------- | ------------------------------------------------------------------------------------- |
+| `Inbox`   | Put `.sdtake` / `.sdpack` files here, then **Import Inbox files** in the panel.       |
+| `Exports` | **Save file** writes a take here as `<take id>.sdtake`, 2-space JSON with a final LF. |
+
+The work folder is `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\work` (Steam) or
+`%LOCALAPPDATA%\Packages\Microsoft.FlightSimulator_8wekyb3d8bbwe\LocalState\packages\shot-director\work`
+(Microsoft Store). Importing a file again replaces the earlier copy; files are left in the Inbox.
+At most 4,000,000 bytes are read at a time: import again for the rest. A file that starts with a
+UTF-8 byte-order mark is read too.
+
 ### Share codes
 
 A share code is a whole file in one line, for pasting into Discord, a forum or a video

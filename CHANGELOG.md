@@ -14,6 +14,8 @@ workflow publishes the section whose heading matches the tag.
   - Stop gives the view back.
 - The toolbar panel: the library ("Fits now / All", reasons for takes that don't fit), play/stop,
   hold time, share-code import, and module and aircraft status.
+- Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
+  **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
 - Client data API for external apps (Remote Cockpit).
 - Takes fit any aircraft: across by wingspan, along by length with the noses lined up. The
   module estimates the flown aircraft's shape from its eyepoint, engines and wingspan. Take format

@@ -19,7 +19,39 @@ std::string reply(int id, bool ok, const std::string& error) {
     return out;
 }
 
+constexpr const char* kNoFolder = "The Shot Director work folder can't be used.";
+
 }  // namespace
+
+std::string Controller::exportFile(int id, const JsonValue& cmd) {
+    const JsonValue* file = cmd.get("file");
+    const JsonValue* text = cmd.get("text");
+    if (!file || !file->isString() || !isExportName(file->asString())) return reply(id, false, "Invalid file name.");
+    if (!text || !text->isString() || text->asString().size() > kMaxFileBytes) {
+        return reply(id, false, "Nothing to save, or too large.");
+    }
+    if (!folder_ || !folder_->ensureDir(kExportsDir)) return reply(id, false, kNoFolder);
+    const std::string path = std::string(kExportsDir) + "/" + file->asString();
+    if (!folder_->writeFile(path, text->asString())) return reply(id, false, "Could not write " + path + ".");
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).kv("file", path).endObject();
+    return out;
+}
+
+std::string Controller::inbox(int id) {
+    std::vector<InboxFile> files;
+    std::vector<SkippedFile> skipped;
+    if (!folder_ || !readInbox(*folder_, files, skipped)) return reply(id, false, kNoFolder);
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).key("files").beginArray();
+    for (const InboxFile& f : files) w.beginObject().kv("name", f.name).kv("text", f.text).endObject();
+    w.endArray().key("skipped").beginArray();
+    for (const SkippedFile& f : skipped) w.beginObject().kv("name", f.name).kv("error", f.error).endObject();
+    w.endArray().endObject();
+    return out;
+}
 
 std::string Controller::handle(const char* json, size_t length, const Context& context, bool& statusChanged) {
     statusChanged = false;
@@ -75,6 +107,8 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         statusChanged = true;
         return reply(id, true, "");
     }
+    if (op == "export") return exportFile(id, cmd);
+    if (op == "inbox") return inbox(id);
     return reply(id, false, "Unknown command: " + op);
 }
 

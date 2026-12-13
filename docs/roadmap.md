@@ -91,7 +91,8 @@ then S5, S6, S7 (2024 input events) and S12.
 - ✅ Release workflow builds the flightsim.to bundle and notifies the App-Installer repo.
 - ✅ Share-code export in the panel: **Share** on the player's and imported takes shows the code,
   and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
-- ⬜ File import/export in the work folder (Inbox, Exports).
+- ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
+  Inbox files** reads `Inbox` (checked live in MSFS 2020, 2026-12-13).
 - ⬜ The npm package `@shot-director/take-format` published.
 - ⬜ App-Installer folder tools ("Open takes folder", "Import file…").
 - ⬜ Launch packs, trailer and page; public release.

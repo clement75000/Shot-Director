@@ -7,6 +7,7 @@
 
 #include "aircraft.h"
 #include "director.h"
+#include "files.h"
 
 #ifndef SD_VERSION
 #define SD_VERSION "0.0.0-dev"
@@ -39,6 +40,9 @@ class Controller {
 public:
     explicit Controller(Director& director) : director_(director) {}
 
+    /** The work folder, for `export` and `inbox` (the panel's files); without it they fail. */
+    void setFolder(Folder* folder) { folder_ = folder; }
+
     /**
      * Handles one command (JSON text) and returns the reply JSON. `statusChanged` is set when the
      * status should be pushed now.
@@ -49,7 +53,11 @@ public:
     std::string statusJson(const Context& context) const;
 
 private:
+    std::string exportFile(int id, const JsonValue& cmd);
+    std::string inbox(int id);
+
     Director& director_;
+    Folder* folder_ = nullptr;
 };
 
 }  // namespace sd

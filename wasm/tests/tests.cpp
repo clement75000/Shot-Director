@@ -13,6 +13,7 @@
 #include "../src/core/controller.h"
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
+#include "../src/core/files.h"
 #include "../src/core/json.h"
 #include "../src/core/take.h"
 
@@ -536,6 +537,101 @@ void testController() {
     CHECK(r.find("Unknown command: dance") != std::string::npos);
 }
 
+/** A work folder in memory: "dir/name" -> text, plus the folders made. */
+class MemoryFolder : public Folder {
+public:
+    std::vector<std::string> dirs;
+    std::vector<std::pair<std::string, std::string>> files;
+    bool canMakeDirs = true;
+
+    bool ensureDir(const std::string& dir) override {
+        for (const std::string& d : dirs) {
+            if (d == dir) return true;
+        }
+        if (!canMakeDirs) return false;
+        dirs.push_back(dir);
+        return true;
+    }
+    bool writeFile(const std::string& path, const std::string& text) override {
+        for (auto& f : files) {
+            if (f.first == path) {
+                f.second = text;
+                return true;
+            }
+        }
+        files.emplace_back(path, text);
+        return true;
+    }
+    bool listFiles(const std::string& dir, std::vector<std::string>& names) override {
+        names.clear();
+        for (const auto& f : files) {
+            if (f.first.compare(0, dir.size() + 1, dir + "/") == 0) names.push_back(f.first.substr(dir.size() + 1));
+        }
+        return true;
+    }
+    bool readFile(const std::string& path, size_t maxBytes, std::string& text) override {
+        for (const auto& f : files) {
+            if (f.first == path) {
+                if (f.second.size() > maxBytes) return false;
+                text = f.second;
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+void testFiles() {
+    g_test = "files: export to Exports, import from Inbox";
+    CHECK(isExportName("my-orbit-1.sdtake") && isExportName("pack.sdpack"));
+    CHECK(!isExportName("-x.sdtake") && !isExportName(".sdtake") && !isExportName("A.sdtake"));
+    CHECK(!isExportName("../x.sdtake") && !isExportName("x.txt") && !isExportName("x.SDTAKE"));
+    CHECK(!isExportName(std::string(65, 'a') + ".sdtake") && isExportName(std::string(64, 'a') + ".sdtake"));
+    CHECK(isTakeFileName("From Friend.SDTAKE") && !isTakeFileName("notes.txt"));
+
+    Director d;
+    Controller c(d);
+    Context ctx;
+    bool changed = false;
+    const char* save = R"({"v":1,"id":5,"op":"export","file":"my-orbit.sdtake","text":"{\"a\":1}\n"})";
+    std::string r = c.handle(save, std::strlen(save), ctx, changed);
+    CHECK(r.find("can't be used") != std::string::npos);  // no folder yet
+
+    MemoryFolder folder;
+    c.setFolder(&folder);
+    r = c.handle(save, std::strlen(save), ctx, changed);
+    CHECK(r == R"({"id":5,"ok":true,"file":"Exports/my-orbit.sdtake"})");
+    CHECK(folder.files.size() == 1 && folder.files[0].second == "{\"a\":1}\n");
+    const char* badName = R"({"v":1,"id":6,"op":"export","file":"../evil.sdtake","text":"x"})";
+    r = c.handle(badName, std::strlen(badName), ctx, changed);
+    CHECK(r.find("Invalid file name.") != std::string::npos && folder.files.size() == 1);
+
+    folder.files.emplace_back("Inbox/b.sdpack", "{\"pack\":true}");
+    folder.files.emplace_back("Inbox/A.SDTAKE", "{\"take\":\"a\"}");
+    folder.files.emplace_back("Inbox/readme.txt", "ignored");
+    folder.files.emplace_back("Inbox/huge.sdtake", std::string(kMaxFileBytes + 1, ' '));
+    const char* inbox = R"({"v":1,"id":7,"op":"inbox"})";
+    r = c.handle(inbox, std::strlen(inbox), ctx, changed);
+    JsonValue reply;
+    CHECK(parseJson(r.c_str(), r.size(), reply, nullptr));
+    const JsonValue* files = reply.get("files");
+    const JsonValue* skipped = reply.get("skipped");
+    CHECK(reply.get("ok") && reply.get("ok")->asBool());
+    CHECK(files && files->items().size() == 2 && skipped && skipped->items().size() == 1);
+    if (files && files->items().size() == 2) {
+        CHECK(files->items()[0].get("name")->asString() == "A.SDTAKE");
+        CHECK(files->items()[0].get("text")->asString() == "{\"take\":\"a\"}");
+        CHECK(files->items()[1].get("name")->asString() == "b.sdpack");
+    }
+    if (skipped && skipped->items().size() == 1) CHECK(skipped->items()[0].get("name")->asString() == "huge.sdtake");
+
+    MemoryFolder locked;
+    locked.canMakeDirs = false;
+    c.setFolder(&locked);
+    r = c.handle(inbox, std::strlen(inbox), ctx, changed);
+    CHECK(r.find("can't be used") != std::string::npos);
+}
+
 void testFormatVersions() {
     g_test = "take: version 2 needs the nose, version 1 gets the A320's";
     Take take;
@@ -633,6 +729,7 @@ int main() {
     testDirectorModeChange();
     testDirectorReplace();
     testController();
+    testFiles();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

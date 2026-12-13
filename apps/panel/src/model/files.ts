@@ -1,0 +1,57 @@
+import { documentTakes, parseDocument, type Take } from '@shot-director/take-format';
+import { importMessage } from './library.ts';
+
+/**
+ * Take files in the module's work folder (docs/ux-flows.md, "Share"): the panel saves a take to
+ * Exports, and imports every `.sdtake` / `.sdpack` the player drops in Inbox. The module only moves
+ * the text; the files are checked here, with the format's own parser.
+ */
+export const WORK_FOLDER = 'Shot Director’s work folder';
+
+/** The file a take is saved as: its id, which is already a safe file name. */
+export const exportFileName = (take: Take): string => `${take.id}.sdtake`;
+
+export interface InboxResult {
+  readonly takes: readonly Take[];
+  readonly files: number;
+  /** Files that could not be imported, with why. */
+  readonly problems: readonly { readonly name: string; readonly error: string }[];
+}
+
+/** Reads the Inbox files the module sent. Files saved with a byte-order mark are read too. */
+export function readInbox(
+  files: readonly { readonly name: string; readonly text: string }[],
+  skipped: readonly { readonly name: string; readonly error: string }[] = [],
+): InboxResult {
+  const takes: Take[] = [];
+  const problems = [...skipped];
+  let read = 0;
+  for (const file of files) {
+    const doc = parseDocument(file.text.replace(/^\uFEFF/, ''));
+    if (!doc.ok) {
+      problems.push({ name: file.name, error: doc.error });
+      continue;
+    }
+    read += 1;
+    takes.push(...documentTakes(doc.value));
+  }
+  return { takes, files: read, problems };
+}
+
+/** What the panel says after an Inbox import; `ok` is false when nothing came in. */
+export function inboxMessage(
+  result: InboxResult,
+  model: string | undefined,
+): { readonly ok: boolean; readonly text: string } {
+  const problems = result.problems.map((p) => `${p.name}: ${p.error}`).join(' ');
+  if (result.takes.length === 0 && result.problems.length === 0) {
+    return {
+      ok: false,
+      text: `The Inbox is empty. Put .sdtake or .sdpack files in the Inbox folder of ${WORK_FOLDER}.`,
+    };
+  }
+  if (result.takes.length === 0) return { ok: false, text: `Nothing imported. ${problems}` };
+  const read = result.files === 1 ? '' : ` Read ${String(result.files)} files.`;
+  const left = problems ? ` Not imported: ${problems}` : '';
+  return { ok: true, text: `${importMessage(result.takes, model)}${read}${left}` };
+}

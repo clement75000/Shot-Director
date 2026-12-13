@@ -5,16 +5,28 @@ import { setSimInputFocus } from '../sim-input.ts';
 
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
+  /** Imports the take files in the work folder's Inbox, and says how it went. */
+  readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** The aircraft type flown now (`ATC MODEL`), when known. */
   readonly model: string | undefined;
 }
 
 const FIELD_ID = 'sd-import-code';
 
-/** Paste a share code (SD1.…) to add its takes to the library. */
-export function ImportCode({ onImport, model }: Props) {
+/** Paste a share code (SD1.…), or import the Inbox files, to add takes to the library. */
+export function ImportCode({ onImport, onInbox, model }: Props) {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reading, setReading] = useState(false);
+
+  const inbox = (): void => {
+    setMessage(null);
+    setReading(true);
+    void onInbox().then((result) => {
+      setReading(false);
+      setMessage(result);
+    });
+  };
 
   const submit = (event: Event): void => {
     event.preventDefault();
@@ -56,6 +68,17 @@ export function ImportCode({ onImport, model }: Props) {
         />
         <button type="submit" class="sd-btn sd-btn--secondary" disabled={code.trim() === ''}>
           Import
+        </button>
+      </div>
+      <div class="sd-share-file">
+        <button
+          type="button"
+          class="sd-btn sd-btn--secondary"
+          onClick={inbox}
+          disabled={reading}
+          aria-label="Import the files in the Inbox folder"
+        >
+          Import Inbox files
         </button>
       </div>
       {message && (

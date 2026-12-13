@@ -385,6 +385,10 @@ input:focus-visible {
   display: flex;
   margin-top: 4px;
 }
+.sd-share-file {
+  display: flex;
+  margin-top: 4px;
+}
 .sd-input {
   flex: 1 1 auto;
   min-width: 0;

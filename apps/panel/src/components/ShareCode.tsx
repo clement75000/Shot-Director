@@ -3,21 +3,31 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 
+/** What saving a file said, for the note under the code. */
+export interface SaveResult {
+  readonly ok: boolean;
+  readonly text: string;
+}
+
 interface Props {
   readonly take: Take;
   readonly onClose: () => void;
+  /** Saves the take as a file in the work folder's Exports. */
+  readonly onSave: (take: Take) => Promise<SaveResult>;
 }
 
 const FIELD_ID = 'sd-share-code';
 
 /**
  * A take's share code (docs/ux-flows.md, "Share"): shown selected, with Copy. When the copy can't
- * reach the clipboard, the code stays selected for Ctrl+C.
+ * reach the clipboard, the code stays selected for Ctrl+C. Save file writes it to Exports instead.
  */
-export function ShareCode({ take, onClose }: Props) {
+export function ShareCode({ take, onClose, onSave }: Props) {
   const code = useMemo(() => encodeShareCode(take), [take]);
   const field = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [saved, setSaved] = useState<SaveResult | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // A field that goes away while focused never sends blur: give the keys back to the simulator.
   useEffect(
@@ -28,10 +38,20 @@ export function ShareCode({ take, onClose }: Props) {
   );
   useEffect(() => {
     setCopied(null);
+    setSaved(null);
   }, [code]);
 
   const copy = (): void => {
+    setSaved(null);
     if (field.current) setCopied(copyField(field.current));
+  };
+  const save = (): void => {
+    setCopied(null);
+    setSaving(true);
+    void onSave(take).then((result) => {
+      setSaving(false);
+      setSaved(result);
+    });
   };
 
   return (
@@ -63,16 +83,31 @@ export function ShareCode({ take, onClose }: Props) {
           Close
         </button>
       </div>
-      <p
-        class={`sd-note${copied === null ? '' : copied ? ' sd-note--ok' : ' sd-note--bad'}`}
-        role="status"
-      >
-        {copied === null
-          ? `${String(code.length)} characters. Paste it in a chat or a comment.`
-          : copied
-            ? 'Copied. Paste it in a chat or a comment.'
-            : 'Could not copy: the code is selected, press Ctrl+C.'}
+      <div class="sd-share-file">
+        <button
+          type="button"
+          class="sd-btn sd-btn--secondary"
+          onClick={save}
+          disabled={saving}
+          aria-label={`Save “${take.title}” as a file`}
+        >
+          Save file
+        </button>
+      </div>
+      <p class={`sd-note${noteTone(copied, saved)}`} role="status">
+        {saved
+          ? saved.text
+          : copied === null
+            ? `${String(code.length)} characters. Paste it in a chat or a comment.`
+            : copied
+              ? 'Copied. Paste it in a chat or a comment.'
+              : 'Could not copy: the code is selected, press Ctrl+C.'}
       </p>
     </div>
   );
+}
+
+function noteTone(copied: boolean | null, saved: SaveResult | null): string {
+  const ok = saved ? saved.ok : copied;
+  return ok === null ? '' : ok ? ' sd-note--ok' : ' sd-note--bad';
 }

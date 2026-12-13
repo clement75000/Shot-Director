@@ -13,6 +13,8 @@ export interface FakeBridge extends Bridge {
   /** As if the player picked another view in the simulator. */
   pickView(): void;
   readonly sent: readonly Command[];
+  /** The work folder: `Exports/…` and `Inbox/…` file texts. */
+  readonly files: Map<string, string>;
 }
 
 export const FAKE_AIRCRAFT = {
@@ -43,6 +45,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   let playing: { take: Take; startedAt: number; durationSec: number; scale: number } | null = null;
   let id = 0;
   let seq = 0;
+  const files = new Map<string, string>();
 
   const publish = (): void => {
     if (playing) {
@@ -83,6 +86,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
 
   return {
     sent,
+    files,
     send(command) {
       sent.push(command);
       switch (command.op) {
@@ -115,6 +119,18 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           if (!playing) return Promise.resolve(reply(false, 'Nothing is playing.'));
           end('stopped');
           return Promise.resolve(reply(true));
+        case 'export': {
+          const file = `Exports/${command.file}`;
+          files.set(file, command.text);
+          return Promise.resolve({ ...reply(true), file });
+        }
+        case 'inbox': {
+          const inbox = [...files.entries()]
+            .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack)$/i.test(path))
+            .map(([path, text]) => ({ name: path.slice('Inbox/'.length), text }))
+            .sort((a, b) => (a.name < b.name ? -1 : 1));
+          return Promise.resolve({ ...reply(true), files: inbox, skipped: [] });
+        }
       }
     },
     onStatus(listener) {
