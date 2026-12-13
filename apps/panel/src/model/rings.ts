@@ -31,6 +31,12 @@ export function aircraftKey(status: Status | null): string | null {
   return title === '' ? null : `title:${title}`;
 }
 
+/** The ring an aircraft gets until the player sets one. */
+export const DEFAULT_RING_M = DEFAULT_MAX_DISTANCE_M;
+
+/** How a ring key reads: `model:A20N` → `A20N`. */
+export const ringLabel = (key: string): string => key.slice(key.indexOf(':') + 1);
+
 /** A ring in its range and on its step. */
 export function clampRing(m: number): number {
   const stepped = Math.round(m / RING_STEP_M) * RING_STEP_M;

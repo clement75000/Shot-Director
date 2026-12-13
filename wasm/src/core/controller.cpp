@@ -53,6 +53,22 @@ std::string Controller::inbox(int id) {
     return out;
 }
 
+std::string Controller::listFolder(int id) {
+    std::vector<std::string> inbox;
+    std::vector<std::string> exports;
+    if (!folder_ || !listTakeFiles(*folder_, kInboxDir, inbox) || !listTakeFiles(*folder_, kExportsDir, exports)) {
+        return reply(id, false, kNoFolder);
+    }
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).key("inbox").beginArray();
+    for (const std::string& name : inbox) w.value(name);
+    w.endArray().key("exports").beginArray();
+    for (const std::string& name : exports) w.value(name);
+    w.endArray().endObject();
+    return out;
+}
+
 std::string Controller::handle(const char* json, size_t length, const Context& context, bool& statusChanged) {
     statusChanged = false;
     // CommBus payloads are C strings: stop at the first NUL.
@@ -109,6 +125,7 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
     }
     if (op == "export") return exportFile(id, cmd);
     if (op == "inbox") return inbox(id);
+    if (op == "folder") return listFolder(id);
     return reply(id, false, "Unknown command: " + op);
 }
 

@@ -8,6 +8,18 @@ import { importMessage } from './library.ts';
  */
 export const WORK_FOLDER = 'Shot Director’s work folder';
 
+/**
+ * Where the work folder is in MSFS 2020, as File Explorer's address bar takes it (it expands the
+ * variables). The module can't tell which: it sees only its own folder, as `\\work\\`.
+ */
+export const WORK_FOLDER_PATHS: readonly { readonly store: string; readonly path: string }[] = [
+  { store: 'Steam', path: '%APPDATA%\\Microsoft Flight Simulator\\Packages\\shot-director\\work' },
+  {
+    store: 'Microsoft Store',
+    path: '%LOCALAPPDATA%\\Packages\\Microsoft.FlightSimulator_8wekyb3d8bbwe\\LocalState\\packages\\shot-director\\work',
+  },
+];
+
 /** The file a take is saved as: its id, which is already a safe file name. */
 export const exportFileName = (take: Take): string => `${take.id}.sdtake`;
 

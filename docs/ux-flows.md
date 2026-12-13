@@ -109,6 +109,18 @@ The seven templates:
   [take-format.md](take-format.md#the-work-folder)).
 - On the library: **Make a pack** of the selected takes, with title, author and licence.
 
+## Settings ✓
+
+**Settings**, next to **Shape a new take**, opens a page with **Back to takes**:
+
+- **Work folder**: its path for Steam and for the Microsoft Store (MSFS 2020), each with **Copy**,
+  to paste in File Explorer's address bar. The module can't tell which store it runs from, so both
+  are shown. Then what is in it ("Inbox: 2 files · Exports: 1 file"), **Import Inbox files** and
+  **Refresh**. Opening the folder or picking a file needs Windows: App-Installer offers "Open
+  takes folder" and "Import file…".
+- **Aircraft**: this aircraft's LOD ring, and the rings set for other aircraft, each with **Reset**.
+- **About**: the module's version.
+
 ## Direct (Phase 4)
 
 A sequence's page has an **Arm** switch with the trigger list. While armed, the header shows a

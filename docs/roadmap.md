@@ -93,6 +93,8 @@ then S5, S6, S7 (2024 input events) and S12.
   and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
 - ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
   Inbox files** reads `Inbox` (checked live in MSFS 2020, 2026-12-13).
+- ✅ A Settings page in the panel: the work folder's path with Copy, what waits in the Inbox, and
+  the LOD ring of each aircraft. Opening the folder stays with App-Installer.
 - ✅ The npm package `@shot-director/take-format` is ready to publish: built `dist` with types,
   a pack check in CI, and a tag-triggered workflow with trusted publishing. It is **not
   published yet**, and it will be when a tool outside this repository needs it (Remote Cockpit or

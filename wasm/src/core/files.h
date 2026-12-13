@@ -47,4 +47,7 @@ struct SkippedFile {
 /** Reads the Inbox's take files, in name order, within the size limits. False if no Inbox. */
 bool readInbox(Folder& folder, std::vector<InboxFile>& files, std::vector<SkippedFile>& skipped);
 
+/** The take files in `dir` (made if missing), sorted by name, without reading them. */
+bool listTakeFiles(Folder& folder, const char* dir, std::vector<std::string>& names);
+
 }  // namespace sd

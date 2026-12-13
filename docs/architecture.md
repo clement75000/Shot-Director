@@ -111,6 +111,7 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 9, "op": "stop" }
 { "v": 1, "id": 10, "op": "export", "file": "my-orbit.sdtake", "text": "{…}\n" }
 { "v": 1, "id": 11, "op": "inbox" }
+{ "v": 1, "id": 12, "op": "folder" }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -120,11 +121,13 @@ Reply (`SD_REPLY`; CommBus only):
 { "id": 10, "ok": true, "file": "Exports/my-orbit.sdtake" }
 { "id": 11, "ok": true, "files": [{ "name": "a.sdtake", "text": "{…}" }],
   "skipped": [{ "name": "big.sdpack", "error": "Too large or unreadable." }] }
+{ "id": 12, "ok": true, "inbox": ["a.sdtake"], "exports": ["my-orbit.sdtake"] }
 ```
 
 `export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake` or
 `.sdpack`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` up to
-2 MB, by name, up to 4 MB in all.
+2 MB, by name, up to 4 MB in all. `folder` lists the take files in both folders, by name, without
+reading them (for Settings).
 
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 

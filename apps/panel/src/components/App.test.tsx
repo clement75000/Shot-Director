@@ -383,6 +383,45 @@ describe('Shape', () => {
     expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 30 });
   });
 
+  it('shows the work folder, imports its Inbox, and sets the rings in Settings', async () => {
+    const mine: Take = { ...PRESET_BY_ID.get('gate-orbit')!, id: 'from-file', title: 'From file' };
+    bridge.files.set('Inbox/from-file.sdtake', serializeDocument(mine));
+    bridge.files.set('Inbox/notes.txt', 'not a take');
+    bridge.files.set('Exports/old.sdtake', serializeDocument(mine));
+    store.set('SHOT_DIRECTOR_RINGS', JSON.stringify({ v: 1, rings: { 'model:B748': 90 } }));
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await tick(0);
+
+    const steam = screen.getByLabelText<HTMLInputElement>('Steam');
+    expect(steam.value).toBe(
+      '%APPDATA%\\Microsoft Flight Simulator\\Packages\\shot-director\\work',
+    );
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the Steam path' }));
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(screen.getByLabelText('Steam · copied')).toBe(steam);
+
+    expect(screen.getByText('Inbox: 1 file · Exports: 1 file')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import the files in the Inbox folder' }));
+    await tick(0);
+    expect(screen.getByText('Added “From file”.')).toBeTruthy();
+
+    // This aircraft's ring, and the others with Reset.
+    expect(screen.getByText('For the FlyByWire A320neo')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Larger ring' }));
+    expect(screen.getByText('B748 · 90 m')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the ring for the B748' }));
+    expect(screen.queryByText('B748 · 90 m')).toBeNull();
+    await tick(0);
+    expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 60 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+    expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
+  });
+
   it('cancels a save and goes back to the takes', async () => {
     await openShape();
     fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));

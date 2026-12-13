@@ -486,10 +486,50 @@ input:focus-visible {
   border-bottom-width: 7px;
   border-left-width: 12px;
 }
-.sd-shape-open {
+.sd-library-actions {
+  display: flex;
   flex: 0 0 auto;
-  width: 100%;
   margin-top: 8px;
+}
+.sd-shape-open {
+  flex: 1 1 auto;
+}
+.sd-settings-open {
+  flex: 0 0 auto;
+  margin-left: 8px;
+}
+
+/* ---- settings */
+.sd-settings h3 {
+  margin: 0;
+}
+.sd-settings-text {
+  margin: 4px 0 8px;
+}
+.sd-settings h3.sd-settings-section {
+  margin-top: 16px;
+}
+.sd-settings-path {
+  margin-bottom: 8px;
+}
+.sd-settings-files {
+  margin: 4px 0;
+}
+.sd-settings-refresh {
+  margin-left: 8px;
+}
+.sd-settings-rings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-settings-ring {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.sd-settings-ring-name {
+  flex: 1 1 auto;
 }
 
 /* ---- shape */
