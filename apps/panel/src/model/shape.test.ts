@@ -1,0 +1,78 @@
+import {
+  DEFAULT_SHAPE_SIZE,
+  PRESET_BY_ID,
+  TEMPLATE_BY_ID,
+  initialValues,
+  shapeTake,
+  type ShapeValues,
+  type Take,
+} from '@shot-director/take-format';
+import { describe, expect, it } from 'vitest';
+import { FAKE_AIRCRAFT } from '../fake-bridge.ts';
+import type { Status } from '../protocol.ts';
+import { TYPICAL_TAXI_KT, previewSpeedKt, previewTake, sizeFromStatus } from './shape.ts';
+
+const status = (aircraft: Status['aircraft']): Status => ({
+  v: 1,
+  module: '0.0.0',
+  sim: { connected: true },
+  aircraft,
+  playing: null,
+  last: null,
+});
+
+const preset = (id: string): Take => {
+  const take = PRESET_BY_ID.get(id);
+  if (!take) throw new Error(`no preset ${id}`);
+  return take;
+};
+
+describe('sizeFromStatus', () => {
+  it('shapes on the aircraft flown now, or an A320 before it is known', () => {
+    expect(sizeFromStatus(null)).toBe(DEFAULT_SHAPE_SIZE);
+    expect(sizeFromStatus(status(FAKE_AIRCRAFT.cessna))).toEqual({
+      wingspanM: 11,
+      lengthM: 8.25,
+      noseM: 2.37,
+    });
+    expect(sizeFromStatus(status(FAKE_AIRCRAFT.parked)).wingspanM).toBe(35.8);
+  });
+});
+
+describe('previewSpeedKt', () => {
+  it('uses the aircraft’s speed when the take plays at it', () => {
+    expect(previewSpeedKt(preset('taxi-roadside'), 14)).toBe(14);
+    expect(previewSpeedKt(preset('gate-orbit'), 0)).toBe(0);
+  });
+
+  it('imagines the aircraft rolling when the take needs it', () => {
+    expect(previewSpeedKt(preset('taxi-roadside'), 0)).toBe(TYPICAL_TAXI_KT);
+    expect(previewSpeedKt(preset('takeoff-chase'), 0)).toBe(30);
+    expect(previewSpeedKt(preset('gate-orbit'), 40)).toBe(2);
+  });
+});
+
+describe('previewTake', () => {
+  it('draws the take and warns about its guards', () => {
+    const roadside = TEMPLATE_BY_ID.get('roadside');
+    if (!roadside) throw new Error('no roadside');
+    const size = DEFAULT_SHAPE_SIZE;
+    const take = shapeTake(roadside, initialValues(roadside, size), size, { id: 'r', title: 'R' });
+    const parked = previewTake(take, size, status(FAKE_AIRCRAFT.parked));
+    expect(parked.trace.shots).toHaveLength(1);
+    expect(parked.guards.map((g) => g.kind)).toEqual(['endsEarly']);
+  });
+
+  it('keeps a low camera above the ground only while the aircraft is on it', () => {
+    const orbit = TEMPLATE_BY_ID.get('orbit');
+    if (!orbit) throw new Error('no orbit');
+    const size = DEFAULT_SHAPE_SIZE;
+    const values: ShapeValues = { side: 'left', sliders: { height: -20 } };
+    const take = shapeTake(orbit, values, size, { id: 'o', title: 'O' });
+    const lowest = (s: Status) =>
+      Math.min(...previewTake(take, size, s).trace.shots.flatMap((t) => t.points.map((p) => p[1])));
+    expect(lowest(status(FAKE_AIRCRAFT.flying))).toBeCloseTo(-20, 5);
+    // 3.58 m from the reference point down to the ground, and the camera stays 1.5 m above it.
+    expect(lowest(status(FAKE_AIRCRAFT.parked))).toBeCloseTo(-2.08, 2);
+  });
+});

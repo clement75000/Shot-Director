@@ -3,8 +3,9 @@
 ```
 MSFS process
  ├─ Toolbar panel   apps/panel → html_ui/InGamePanels/ShotDirector
- │    Preact + TypeScript, bundled to ES2015 for Coherent GT. Library, import, status.
- │    Uses @shot-director/take-format (schema, share codes, fit checks).
+ │    Preact + TypeScript, bundled to ES2015 for Coherent GT. Library, Shape, import, status.
+ │    Uses @shot-director/take-format (schema, share codes, fit checks, templates, previews).
+ │    Keeps the player's takes in the sim's DataStorage.
  │        ⇅ CommBus: SD_CMD →, ← SD_REPLY, ← SD_STATUS (JSON, protocol v1)
  └─ WASM module     wasm/ → modules/shot-director.wasm (standalone, always loaded)
       module.cpp    SimConnect, CommBus, client data, log         (needs the SDK)
@@ -19,6 +20,21 @@ frame-accurate. The module, by contrast, is loaded with the simulator, runs on e
 frame, and costs nothing while idle: once a second it reads a few variables. A take therefore
 plays entirely in the module, timed by `SIMULATION TIME`. The panel only sends commands and
 shows the status it receives. (ADR-0003)
+
+## Shape and the player's takes
+
+Shape templates (`packages/take-format/src/templates.ts`) turn a few slider values into an
+ordinary take, sized to the aircraft flown now: nothing about templates is in the file format, so
+the module plays a shaped take like any other. The previews and guards
+(`packages/take-format/src/preview.ts`) run the reference evaluator against an aircraft moving in
+a straight line, so the drawing shows what the module will do, fixed cameras included.
+
+The panel keeps the player's own takes and the imported ones in the simulator's DataStorage
+(`SetStoredData`/`GetStoredData` from `/JS/dataStorage.js`), one key per take
+(`SHOT_DIRECTOR_TAKE:<source>:<id>`) and an index (`SHOT_DIRECTOR_LIBRARY`). Takes are read back
+through the format's parser, so older ones are migrated. A shaped take also keeps its template and
+slider values, so it can be opened in Shape again. Phase 2 adds files in the work folder for
+sharing; DataStorage stays the library.
 
 ## The two evaluators
 

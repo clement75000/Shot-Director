@@ -3,6 +3,7 @@ import './polyfills.ts';
 import { render } from 'preact';
 import { createCommBusBridge, type Bridge, type RegisterCommBusListener } from './bridge.ts';
 import { App } from './components/App.tsx';
+import { memoryStore, simStore } from './storage.ts';
 
 /**
  * Entry point inside the simulator. The page (ShotDirector.html) loads the sim's scripts first:
@@ -34,7 +35,8 @@ class ShotDirectorPanel extends Base {
       return;
     }
     this.bridge = createCommBusBridge(register);
-    render(<App bridge={this.bridge} />, this.mount);
+    // Without the sim's DataStorage (it should always be there), takes last until the panel closes.
+    render(<App bridge={this.bridge} store={simStore() ?? memoryStore()} />, this.mount);
   }
 
   disconnectedCallback(): void {

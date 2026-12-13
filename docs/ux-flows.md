@@ -34,21 +34,39 @@ already does.
    "Imported" chip.
 3. Errors are said in plain words, e.g. "This file needs a newer Shot Director".
 
-## Shape (Phase 1)
+## Shape (Phase 1) ✓
 
 ```
-┌ Orbit ──────────────────────────────┐
-│  [top-view path preview]            │
-│ Distance   ──●────── 40 m           │
-│ Height     ───●───── 6 m            │
-│ Sweep      ────●──── 140°           │
-│ Duration   ──●────── 20 s           │
-│ [▶ Preview]  [Save as take…]        │
-└─────────────────────────────────────┘
+┌ Shape a take ──────── [Back to takes]┐
+│ [Orbit] [Flyby] [Chase] [Reveal]     │  ← template
+│ [Roadside]                           │
+│ Circles the aircraft on one side…    │
+│  [from above]      [from the side]   │  ← vector preview, LOD ring dashed
+│ Check: Goes 80 m out: past 55 m…     │  ← guards, live
+│ SIDE                   [Left][Right] │
+│ DISTANCE  [−] ───●───────────── [+]  │
+│ 40 m                                 │
+│ HEIGHT    [−] ──●────────────── [+]  │
+│ SWEEP     [−] ────●──────────── [+]  │
+│ DURATION  [−] ──●────────────── [+]  │
+│ [▶ Preview]        [Save as take…]   │
+└──────────────────────────────────────┘
 ```
 
-Moving a slider updates the preview. ▶ Preview plays the take in the simulator at once. Save
-asks only for a title.
+1. **Shape a new take** under the library opens Shape on an Orbit. Each template has three or
+   four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
+   side (left or right).
+2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
+   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early.
+3. **▶ Preview** plays the take in the simulator at once. While it plays, it restarts with the
+   new values once the sliders rest. A template that can't play now (Roadside while parked) says
+   why instead.
+4. **Save as take…** asks only for a title. The take joins the library with a "Yours" chip, and
+   is kept between sessions.
+5. On the player's takes, **Edit** reopens Shape with the same values, and **✕** removes the take
+   (imported ones too), with **Undo** in the notice.
+
+Walk-around and Fixed cuts templates come next.
 
 ## Compose (Phase 3)
 

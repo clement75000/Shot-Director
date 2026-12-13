@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from '../components/App.tsx';
 import { FAKE_AIRCRAFT, createFakeBridge } from '../fake-bridge.ts';
+import { browserStore } from '../storage.ts';
 
 /**
  * Browser preview of the panel (`pnpm --filter @shot-director/panel dev`), against a fake module.
@@ -74,4 +75,4 @@ function Controls() {
 const controls = document.getElementById('preview-controls');
 const mount = document.getElementById('sd-mount');
 if (controls) render(<Controls />, controls);
-if (mount) render(<App bridge={bridge} />, mount);
+if (mount) render(<App bridge={bridge} store={browserStore(window.localStorage)} />, mount);
