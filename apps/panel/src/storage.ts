@@ -56,9 +56,9 @@ export function memoryStore(initial: Readonly<Record<string, string>> = {}): Key
 }
 
 /**
- * The sim's DataStorage, or `null` outside the simulator. It answers only once Coherent has
- * attached the page (`GetDataStorage()` is `null` until then, reads return nothing and writes are
- * dropped): the sim then fires `dataStorageReady` on the document.
+ * The sim's DataStorage, or `null` outside the simulator. It answers only once the sim has bound it
+ * to the page: until then `GetDataStorage()` throws (or is `null` before Coherent attaches), reads
+ * return nothing and writes are dropped. The sim then fires `dataStorageReady` on the document.
  */
 export function simStore(
   scope: object = globalThis,
@@ -69,7 +69,16 @@ export function simStore(
   const remove = pageFunction(scope, 'DeleteStoredData');
   const storage = pageFunction(scope, 'GetDataStorage');
   if (!get || !set) return null;
-  const isReady = (): boolean => !storage || Boolean(storage());
+  // Before the storage is bound, GetDataStorage() does not return null: it throws, because the
+  // `datastorage` global it reads does not exist yet.
+  const isReady = (): boolean => {
+    if (!storage) return true;
+    try {
+      return Boolean(storage());
+    } catch {
+      return false;
+    }
+  };
   return {
     onReady: (callback) => {
       if (isReady()) return ready(callback);

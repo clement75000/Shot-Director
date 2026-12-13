@@ -120,7 +120,11 @@ describe('stores', () => {
       const page = {
         GetStoredData: () => (attached ? 'v' : null),
         SetStoredData: () => null,
-        GetDataStorage: () => (attached ? {} : null),
+        // As in the sim: it throws until the storage is bound (`datastorage` is not defined).
+        GetDataStorage: () => {
+          if (!attached) throw new ReferenceError("Can't find variable: datastorage");
+          return {};
+        },
       };
       const ready = vi.fn();
       const store = simStore(page, doc);
