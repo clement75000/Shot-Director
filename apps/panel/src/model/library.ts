@@ -3,7 +3,9 @@ import {
   takeDurationSec,
   takeForAircraft,
   takeMismatch,
+  type ShapeValues,
   type Take,
+  type TemplateId,
 } from '@shot-director/take-format';
 import type { EndReason, Status } from '../protocol.ts';
 
@@ -11,13 +13,20 @@ import type { EndReason, Status } from '../protocol.ts';
  * The panel's pure logic, kept out of the components: what can play now and why not, grouping,
  * formatting, and how an ended take is reported.
  */
-export type TakeSource = 'preset' | 'imported';
+export type TakeSource = 'preset' | 'imported' | 'mine';
+
+/** How a take was shaped, so the player can open it in Shape again. */
+export interface ShapeRecipe {
+  readonly template: TemplateId;
+  readonly values: ShapeValues;
+}
 
 export interface LibraryEntry {
   /** Unique in the library: source and take id. */
   readonly key: string;
   readonly source: TakeSource;
   readonly take: Take;
+  readonly shape?: ShapeRecipe;
 }
 
 export type Availability =
@@ -31,10 +40,11 @@ export const GROUP_LABELS: Readonly<Record<Group, string>> = {
   anywhere: 'Anywhere',
 };
 
-export const entry = (source: TakeSource, take: Take): LibraryEntry => ({
+export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): LibraryEntry => ({
   key: `${source}:${take.id}`,
   source,
   take,
+  ...(shape ? { shape } : {}),
 });
 
 export function groupOf(take: Take): Group {
@@ -105,6 +115,16 @@ export function mergeImported(
   const keys = new Set(added.map((e) => e.key));
   return [...entries.filter((e) => !keys.has(e.key)), ...added];
 }
+
+/** Adds a take or, when one with the same key is there, replaces it where it stands. */
+export function upsertEntry(entries: readonly LibraryEntry[], added: LibraryEntry): LibraryEntry[] {
+  const at = entries.findIndex((e) => e.key === added.key);
+  if (at < 0) return [...entries, added];
+  return entries.map((e, i) => (i === at ? added : e));
+}
+
+/** Takes the player can remove: theirs and the imported ones, never the presets. */
+export const removable = (e: LibraryEntry): boolean => e.source !== 'preset';
 
 /** 0:24, 1:05, 12:00. */
 export function formatSeconds(sec: number): string {

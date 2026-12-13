@@ -2,15 +2,19 @@ import { encodeShareCode, PRESET_BY_ID, type Take } from '@shot-director/take-fo
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
+import { savedLibrary } from '../model/saved.ts';
+import { memoryStore, type KeyValueStore } from '../storage.ts';
 import { App } from './App.tsx';
 
 let clock = 0;
 let bridge: FakeBridge;
+let store: KeyValueStore;
 
 beforeEach(() => {
   vi.useFakeTimers();
   clock = 0;
   bridge = createFakeBridge(() => clock);
+  store = memoryStore();
 });
 afterEach(() => {
   cleanup();
@@ -27,7 +31,7 @@ const tick = async (ms: number) => {
 
 describe('App', () => {
   it('shows the aircraft and only the takes that fit now', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     expect(screen.getByText(/FlyByWire A320neo · On the ground · 0 kt/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Play Gate orbit' })).toBeTruthy();
@@ -35,7 +39,7 @@ describe('App', () => {
   });
 
   it('shows every take with the reason it cannot play', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     fireEvent.click(screen.getByRole('button', { name: /^All/ }));
     const play = screen.getByRole<HTMLButtonElement>('button', { name: 'Play High orbit' });
@@ -44,7 +48,7 @@ describe('App', () => {
   });
 
   it('plays a take, shows its progress, and stops it', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     fireEvent.click(screen.getByRole('button', { name: 'Play Gate orbit' }));
     await tick(5000);
@@ -57,7 +61,7 @@ describe('App', () => {
   });
 
   it('says so when the player takes the camera back', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     fireEvent.click(screen.getByRole('button', { name: 'Play Gate orbit' }));
     await tick(1000);
@@ -68,7 +72,7 @@ describe('App', () => {
   });
 
   it('changes the hold time for cuts within its limits', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     const longer = screen.getByRole('button', { name: 'Longer cuts' });
     for (let i = 0; i < 40; i++) fireEvent.click(longer);
@@ -79,7 +83,7 @@ describe('App', () => {
   });
 
   it('imports a share code and lists the take', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     const mine: Take = {
       ...PRESET_BY_ID.get('high-orbit')!,
@@ -97,7 +101,7 @@ describe('App', () => {
   });
 
   it('follows the aircraft and the simulator', async () => {
-    render(<App bridge={bridge} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     await act(() => {
       bridge.setAircraft(FAKE_AIRCRAFT.flying);
@@ -116,9 +120,140 @@ describe('App', () => {
 
   it('tells the player when the module never answers', async () => {
     const silent = { ...bridge, onStatus: () => () => undefined };
-    render(<App bridge={silent} />);
+    render(<App bridge={silent} store={store} />);
     expect(screen.getByText('Connecting…')).toBeTruthy();
     await tick(4100);
     expect(screen.getByText(/not answering/)).toBeTruthy();
+  });
+
+  it('keeps imported takes for the next session', async () => {
+    const first = render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const field = screen.getByLabelText('Share code');
+    fireEvent.input(field, {
+      target: {
+        value: encodeShareCode({ ...PRESET_BY_ID.get('gate-orbit')!, id: 'kept', title: 'Kept' }),
+      },
+    });
+    fireEvent.submit(field.closest('form')!);
+    first.unmount();
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    expect(screen.getByText('Kept')).toBeTruthy();
+  });
+});
+
+describe('Shape', () => {
+  const openShape = async () => {
+    render(<App bridge={bridge} store={store} now={() => 36} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Shape a new take' }));
+  };
+  const slider = (name: string) => screen.getByRole('slider', { name });
+
+  it('opens on an orbit sized to the aircraft', async () => {
+    await openShape();
+    expect(screen.getByRole('button', { name: 'Orbit', pressed: true })).toBeTruthy();
+    // 1.1 × the aircraft's biggest dimension (the fake A320 says only its 35.8 m wingspan).
+    expect(slider('Distance').getAttribute('aria-valuetext')).toBe('39 m');
+    expect(screen.getByRole('img', { name: 'Seen from above, nose up' })).toBeTruthy();
+  });
+
+  it('moves a slider with its buttons and the keyboard, within its range', async () => {
+    await openShape();
+    fireEvent.click(screen.getByRole('button', { name: 'More distance' }));
+    expect(slider('Distance').getAttribute('aria-valuenow')).toBe('40');
+    fireEvent.keyDown(slider('Distance'), { key: 'PageUp' });
+    expect(slider('Distance').getAttribute('aria-valuenow')).toBe('50');
+    fireEvent.keyDown(slider('Distance'), { key: 'Home' });
+    expect(slider('Distance').getAttribute('aria-valuenow')).toBe('5');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Less distance' }).disabled).toBe(
+      true,
+    );
+    fireEvent.keyDown(slider('Distance'), { key: 'End' });
+    expect(slider('Distance').getAttribute('aria-valuetext')).toBe('300 m');
+    expect(screen.getByText(/^Goes \d+ m out/)).toBeTruthy();
+  });
+
+  it('previews in the simulator, and the preview follows the sliders', async () => {
+    await openShape();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await tick(300);
+    expect(bridge.sent.at(-1)).toMatchObject({ op: 'play', take: { id: 'shape-preview' } });
+    const plays = () => bridge.sent.filter((c) => c.op === 'play').length;
+    expect(plays()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+    fireEvent.keyDown(slider('Sweep'), { key: 'ArrowUp' });
+    await tick(100);
+    expect(plays()).toBe(1);
+    await tick(600);
+    expect(plays()).toBe(2);
+    expect(bridge.sent.at(-1)).toMatchObject({
+      op: 'play',
+      take: { shots: [{ kind: 'orbit', fromDeg: 185, toDeg: -5 }] },
+    });
+    // Status updates alone do not restart it.
+    await tick(2000);
+    expect(plays()).toBe(2);
+  });
+
+  it('says why a template cannot play now, and switches templates', async () => {
+    await openShape();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Roadside' }));
+    await tick(1000);
+    // The running preview does not follow to a take that cannot play while parked.
+    expect(bridge.sent.filter((c) => c.op === 'play')).toHaveLength(1);
+    expect(screen.getByText('Above 3 kt only.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Preview' }).disabled).toBe(true);
+    expect(slider('Ahead')).toBeTruthy();
+  });
+
+  it('saves a take with a title, lists it, edits it, removes it and undoes that', async () => {
+    await openShape();
+    fireEvent.keyDown(slider('Distance'), { key: 'PageDown' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));
+    const title = screen.getByLabelText('Title');
+    fireEvent.input(title, { target: { value: 'Close orbit' } });
+    fireEvent.submit(title.closest('form')!);
+    expect(screen.getByRole('status').textContent).toBe('Saved “Close orbit”.');
+    expect(screen.getByText('Yours')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Close orbit' }));
+    expect(bridge.sent.at(-1)).toMatchObject({
+      op: 'play',
+      take: { id: 'close-orbit-10', shots: [{ radius: 29 }] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Close orbit' }));
+    expect(slider('Distance').getAttribute('aria-valuenow')).toBe('29');
+    fireEvent.click(screen.getByRole('button', { name: 'More distance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes…' }));
+    fireEvent.submit(screen.getByLabelText('Title').closest('form')!);
+    expect(screen.getAllByRole('button', { name: 'Play Close orbit' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Close orbit' }));
+    expect(bridge.sent.at(-1)).toMatchObject({
+      take: { id: 'close-orbit-10', shots: [{ radius: 30 }] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Close orbit' }));
+    expect(screen.queryByRole('button', { name: 'Play Close orbit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Play Close orbit' })).toBeTruthy();
+    expect(
+      savedLibrary(store)
+        .load()
+        .map((e) => e.take.title),
+    ).toEqual(['Close orbit']);
+  });
+
+  it('cancels a save and goes back to the takes', async () => {
+    await openShape();
+    fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Title')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+    expect(screen.getByRole('button', { name: 'Shape a new take' })).toBeTruthy();
   });
 });

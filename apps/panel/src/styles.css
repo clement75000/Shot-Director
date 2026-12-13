@@ -371,3 +371,248 @@ input:focus-visible {
 .sd-import .sd-note {
   margin: 6px 0 0;
 }
+
+/* ---- notices with an action (Undo) */
+.sd-notice {
+  display: flex;
+  align-items: center;
+}
+.sd-notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+}
+.sd-note--warn {
+  border-left: 3px solid var(--sd-wait);
+}
+
+/* ---- row actions */
+.sd-btn--row {
+  flex: 0 0 auto;
+  min-width: 44px;
+  height: 44px;
+  margin-left: 6px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid var(--sd-line);
+  color: var(--sd-muted);
+  font-size: 13px;
+}
+.sd-icon-remove {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+.sd-icon-remove::before,
+.sd-icon-remove::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -1px;
+  width: 16px;
+  height: 2px;
+  background: currentColor;
+}
+.sd-icon-remove::before {
+  transform: rotate(45deg);
+}
+.sd-icon-remove::after {
+  transform: rotate(-45deg);
+}
+
+.sd-btn--primary {
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--sd-accent);
+  color: var(--sd-accent-text);
+  font-weight: 700;
+}
+.sd-btn--primary .sd-icon-play {
+  margin-right: 10px;
+  border-top-width: 7px;
+  border-bottom-width: 7px;
+  border-left-width: 12px;
+}
+.sd-shape-open {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* ---- shape */
+.sd-shape {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.sd-shape-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sd-shape-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 8px 0 0;
+  overflow: hidden;
+  font-size: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-shape-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sd-templates {
+  display: flex;
+  flex-wrap: wrap;
+}
+.sd-template {
+  min-height: 44px;
+  margin: 0 6px 6px 0;
+  padding: 0 12px;
+  border: 1px solid var(--sd-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sd-muted);
+  cursor: pointer;
+}
+.sd-template--on {
+  border-color: var(--sd-accent);
+  background: var(--sd-surface-2);
+  color: var(--sd-text);
+  font-weight: 600;
+}
+.sd-shape-desc {
+  margin: 2px 0 8px;
+}
+.sd-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 8px;
+}
+.sd-shape-reason {
+  flex: 0 0 auto;
+  margin: 6px 0 0;
+}
+.sd-shape-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.sd-shape-actions .sd-btn {
+  flex: 1 1 0;
+}
+.sd-shape-actions .sd-btn + .sd-btn {
+  margin-left: 8px;
+}
+.sd-shape-save {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+.sd-shape-save .sd-btn + .sd-btn {
+  margin-left: 6px;
+}
+
+/* ---- preview drawing */
+.sd-preview {
+  margin: 0 0 8px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--sd-surface);
+}
+.sd-preview-views {
+  display: flex;
+  justify-content: space-around;
+}
+.sd-preview-key {
+  display: block;
+  margin-top: 2px;
+  text-align: center;
+}
+.sd-preview-aircraft {
+  stroke: var(--sd-text);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sd-preview-ring {
+  stroke: var(--sd-muted);
+  stroke-width: 1;
+}
+.sd-preview-path {
+  stroke: var(--sd-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.sd-preview-start {
+  fill: var(--sd-bg);
+  stroke: var(--sd-accent);
+  stroke-width: 2;
+}
+.sd-preview-end {
+  fill: var(--sd-accent);
+}
+.sd-preview-target {
+  fill: var(--sd-focus);
+}
+
+/* ---- sliders */
+.sd-slider-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.sd-slider-text {
+  display: flex;
+  flex: 0 0 84px;
+  flex-direction: column;
+  margin-right: 6px;
+}
+.sd-slider-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sd-slider-row .sd-btn--step {
+  width: 44px;
+  height: 44px;
+}
+.sd-slider {
+  position: relative;
+  flex: 1 1 auto;
+  height: 44px;
+  margin: 0 8px;
+  cursor: pointer;
+}
+.sd-slider:focus-visible {
+  outline: 2px solid var(--sd-focus);
+  outline-offset: 2px;
+}
+.sd-slider-track {
+  position: absolute;
+  top: 19px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sd-line);
+}
+.sd-slider-fill {
+  height: 100%;
+  background: var(--sd-accent);
+}
+.sd-slider-thumb {
+  position: absolute;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border: 2px solid var(--sd-bg);
+  border-radius: 50%;
+  background: var(--sd-text);
+}

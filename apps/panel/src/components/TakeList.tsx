@@ -15,10 +15,20 @@ interface Props {
   readonly onlyPlayable: boolean;
   readonly holdSec: number;
   readonly onPlay: (entry: LibraryEntry) => void;
+  readonly onEdit: (entry: LibraryEntry) => void;
+  readonly onRemove: (entry: LibraryEntry) => void;
 }
 
 /** The library, grouped by where each take works. */
-export function TakeList({ entries, status, onlyPlayable, holdSec, onPlay }: Props) {
+export function TakeList({
+  entries,
+  status,
+  onlyPlayable,
+  holdSec,
+  onPlay,
+  onEdit,
+  onRemove,
+}: Props) {
   const groups = groupEntries(entries, status, onlyPlayable);
   if (groups.length === 0) {
     return (
@@ -45,6 +55,8 @@ export function TakeList({ entries, status, onlyPlayable, holdSec, onPlay }: Pro
                 fit={fitLabel(e.take, status)}
                 active={playingId === e.take.id}
                 onPlay={onPlay}
+                onEdit={onEdit}
+                onRemove={onRemove}
               />
             ))}
           </ul>

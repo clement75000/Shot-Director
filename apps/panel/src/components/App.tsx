@@ -1,5 +1,5 @@
 import { PRESETS, type Take } from '@shot-director/take-format';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
 import {
@@ -8,34 +8,62 @@ import {
   entriesForAircraft,
   entry,
   mergeImported,
+  upsertEntry,
   type LibraryEntry,
+  type ShapeRecipe,
 } from '../model/library.ts';
+import { savedLibrary } from '../model/saved.ts';
+import type { KeyValueStore } from '../storage.ts';
 import { ImportCode } from './ImportCode.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
+import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
 import { TakeList } from './TakeList.tsx';
 
 interface Props {
   readonly bridge: Bridge;
+  /** Where the player's takes are kept between sessions. */
+  readonly store: KeyValueStore;
+  /** For new take ids (tests pass a fixed clock). */
+  readonly now?: () => number;
 }
 
 const PRESET_ENTRIES = PRESETS.map((t) => entry('preset', t));
 const DEFAULT_HOLD_SEC = 6;
 
-export function App({ bridge }: Props) {
+interface Notice {
+  readonly text: string;
+  readonly tone: 'ok' | 'bad';
+  readonly undo?: () => void;
+}
+
+type Screen =
+  { readonly kind: 'library' } | { readonly kind: 'shape'; readonly editing: LibraryEntry | null };
+
+export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
-  const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
+  const saved = useMemo(() => savedLibrary(store), [store]);
+  const [entries, setEntries] = useState<readonly LibraryEntry[]>(() => [
+    ...PRESET_ENTRIES,
+    ...saved.load(),
+  ]);
+  const [screen, setScreen] = useState<Screen>({ kind: 'library' });
   const [onlyPlayable, setOnlyPlayable] = useState(true);
   const [holdSec, setHoldSec] = useState(DEFAULT_HOLD_SEC);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  useEffect(() => {
+    saved.save(entries);
+  }, [saved, entries]);
 
   // Say why the last take ended, when it needs saying: once per ending (the module numbers them).
   const last = status?.last ?? null;
   const [seenEnd, setSeenEnd] = useState(last?.seq ?? 0);
   if (last && last.seq !== seenEnd) {
     setSeenEnd(last.seq);
-    setNotice(endMessage(last.reason, last.message));
+    const text = endMessage(last.reason, last.message);
+    setNotice(text === null ? null : { text, tone: 'bad' });
   }
 
   const counts = useMemo(() => {
@@ -46,10 +74,10 @@ export function App({ bridge }: Props) {
     };
   }, [entries, status]);
 
-  const play = (e: LibraryEntry): void => {
+  const playTake = (take: Take): void => {
     setNotice(null);
-    void bridge.send({ op: 'play', take: e.take, holdSec }).then((reply) => {
-      if (!reply.ok) setNotice(reply.error ?? 'The take could not start.');
+    void bridge.send({ op: 'play', take, holdSec }).then((reply) => {
+      if (!reply.ok) setNotice({ text: reply.error ?? 'The take could not start.', tone: 'bad' });
     });
   };
   const stop = (): void => {
@@ -59,31 +87,101 @@ export function App({ bridge }: Props) {
     setEntries((current) => mergeImported(current, takes));
     setOnlyPlayable(false);
   };
+  const remove = (removed: LibraryEntry): void => {
+    const at = entries.findIndex((e) => e.key === removed.key);
+    setEntries((current) => current.filter((e) => e.key !== removed.key));
+    setNotice({
+      text: `Removed “${removed.take.title}”.`,
+      tone: 'ok',
+      undo: () => {
+        setEntries((current) => {
+          if (current.some((e) => e.key === removed.key)) return current;
+          const next = [...current];
+          next.splice(Math.max(0, Math.min(at, next.length)), 0, removed);
+          return next;
+        });
+        setNotice(null);
+      },
+    });
+  };
+  const saveShaped = (take: Take, shape: ShapeRecipe): void => {
+    setEntries((current) => upsertEntry(current, entry('mine', take, shape)));
+    setScreen({ kind: 'library' });
+    const fitsNow = availability(take, status);
+    // Show every take, so the new one is in the list even when it cannot play right now.
+    if (!fitsNow.playable) setOnlyPlayable(false);
+    setNotice({
+      text: fitsNow.playable
+        ? `Saved “${take.title}”.`
+        : `Saved “${take.title}”. ${fitsNow.reason}`,
+      tone: 'ok',
+    });
+  };
 
   return (
     <div class="sd-root">
       <StatusHeader status={status} silent={silent} />
       {status?.playing && <NowPlaying playing={status.playing} onStop={stop} />}
       {notice && (
-        <p class="sd-note sd-note--bad" role="alert">
-          {notice}
-        </p>
+        <div
+          class={`sd-note ${notice.tone === 'ok' ? 'sd-note--ok' : 'sd-note--bad'} sd-notice`}
+          role={notice.tone === 'ok' ? 'status' : 'alert'}
+        >
+          <span class="sd-notice-text">{notice.text}</span>
+          {notice.undo && (
+            <button type="button" class="sd-btn sd-btn--secondary" onClick={notice.undo}>
+              Undo
+            </button>
+          )}
+        </div>
       )}
-      <LibraryBar
-        onlyPlayable={onlyPlayable}
-        counts={counts}
-        holdSec={holdSec}
-        onOnlyPlayable={setOnlyPlayable}
-        onHold={setHoldSec}
-      />
-      <TakeList
-        entries={entries}
-        status={status}
-        onlyPlayable={onlyPlayable}
-        holdSec={holdSec}
-        onPlay={play}
-      />
-      <ImportCode onImport={imported} model={status?.aircraft?.model} />
+      {screen.kind === 'shape' ? (
+        <ShapeView
+          status={status}
+          editing={screen.editing}
+          onPreview={playTake}
+          onSave={saveShaped}
+          onClose={() => {
+            setScreen({ kind: 'library' });
+          }}
+          now={now}
+        />
+      ) : (
+        <>
+          <LibraryBar
+            onlyPlayable={onlyPlayable}
+            counts={counts}
+            holdSec={holdSec}
+            onOnlyPlayable={setOnlyPlayable}
+            onHold={setHoldSec}
+          />
+          <TakeList
+            entries={entries}
+            status={status}
+            onlyPlayable={onlyPlayable}
+            holdSec={holdSec}
+            onPlay={(e) => {
+              playTake(e.take);
+            }}
+            onEdit={(e) => {
+              setNotice(null);
+              setScreen({ kind: 'shape', editing: e });
+            }}
+            onRemove={remove}
+          />
+          <button
+            type="button"
+            class="sd-btn sd-btn--primary sd-shape-open"
+            onClick={() => {
+              setNotice(null);
+              setScreen({ kind: 'shape', editing: null });
+            }}
+          >
+            Shape a new take
+          </button>
+          <ImportCode onImport={imported} model={status?.aircraft?.model} />
+        </>
+      )}
     </div>
   );
 }
