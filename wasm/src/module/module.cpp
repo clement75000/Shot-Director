@@ -74,6 +74,13 @@ struct CameraWrite {
 
 FILE* g_logFile = nullptr;
 
+/** Length of a string in a fixed buffer that may lack its NUL (strnlen is POSIX, not C++). */
+size_t boundedLength(const char* text, size_t max) {
+    size_t n = 0;
+    while (n < max && text[n] != '\0') ++n;
+    return n;
+}
+
 void logLine(const char* level, const char* fmt, ...) {
     char msg[512];
     va_list args;
@@ -288,7 +295,7 @@ struct Module {
                     onFrameData(*reinterpret_cast<const FrameData*>(&obj->dwData));
                 } else if (obj->dwRequestID == REQ_TITLE) {
                     const auto* t = reinterpret_cast<const TitleData*>(&obj->dwData);
-                    context.aircraft.title.assign(t->title, strnlen(t->title, sizeof t->title));
+                    context.aircraft.title.assign(t->title, boundedLength(t->title, sizeof t->title));
                 }
                 break;
             }
@@ -296,7 +303,7 @@ struct Module {
                 auto* cd = reinterpret_cast<SIMCONNECT_RECV_CLIENT_DATA*>(data);
                 if (cd->dwRequestID == REQ_COMMAND_AREA) {
                     const char* json = reinterpret_cast<const char*>(&cd->dwData);
-                    onCommand(json, strnlen(json, kAreaSize), false);
+                    onCommand(json, boundedLength(json, kAreaSize), false);
                 }
                 break;
             }
