@@ -8,8 +8,9 @@
 //   view back: the player chose that view;
 // - when the 6DOF camera does not show within 1.5 s (a menu, the replay), the take is dropped;
 // - after a camera mode change the view is written again 300 ms and 900 ms later (the mode
-//   change completes after the view written with it); and at once, on the first frames where the
-//   new mode reads with another view (its default, e.g. fixed 0), so that view only flashes;
+//   change completes after the view written with it); and at once, on the frames within 1.5 s
+//   where the new mode reads with another view (it reads ours for a frame, then falls back to
+//   its default or last view: fixed 0, seat 4), at most 3 times, so that view only flashes;
 // - STOP takes effect on the next frame, or after 0.5 s if no frame comes.
 #pragma once
 
@@ -67,6 +68,8 @@ public:
     void onTick(double wallSec, std::vector<SimCommand>& out);
 
     bool playing() const { return run_ != nullptr; }
+    /** Watching the frames after a mode change (also after a take, for the view given back). */
+    bool settling() const { return settle_.active; }
     const Run* run() const { return run_; }
     double elapsedSec() const { return elapsed_; }
     const EndRecord* lastEnd() const { return hasEnd_ ? &last_ : nullptr; }
@@ -100,12 +103,21 @@ private:
     CameraReading expected_;
     double viewGraceEndWall_ = 0;
     bool viewAdopted_ = false;
-    // Frame rewrites left after a mode change (see director.cpp).
-    int modeRewrites_ = 0;
     // STOP requested, carried out on the next frame (or after 0.5 s).
     bool stopRequested_ = false;
     double stopWall_ = 0;
     std::vector<PendingWrite> pending_;
+    // After a view write that changes the camera mode: the view, until when it is watched, and
+    // how many more times it may be written again (see onFrame).
+    struct Settle {
+        bool active = false;
+        CameraReading view;
+        double untilWall = 0;
+        int rewrites = 0;
+        bool echoed = false;  // the first frame of the new mode got its write
+    };
+    Settle settle_;
+    CameraReading lastCamera_;
     bool hasEnd_ = false;
     EndRecord last_;
     int seq_ = 0;

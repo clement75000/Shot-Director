@@ -363,28 +363,52 @@ void testDirectorModeChange() {
     CHECK(out.empty());
     d.onFrame(2, 2, kParked, seat4, out);  // grace over: adopted
 
-    d.onFrame(3.1, 3.1, kParked, seat4, out);  // next shot: window 13
+    d.onFrame(3.1, 3.1, kParked, seat4, out);  // next shot: window 13, in another mode
     CHECK(out.size() == 1 && sameView(out[0].view, window13));
+    CHECK(d.settling());
     out.clear();
-    d.onFrame(3.12, 3.12, kParked, seat4, out);  // mode change not done yet
-    CHECK(out.empty());
-    d.onFrame(3.14, 3.14, kParked, CameraReading{5, 5, 0}, out);  // fixed mode, default view 0
+    // As logged live: the simulator reads ours for a frame, then falls back to fixed 0. The first
+    // frame of the new mode is written again, to land with the fallback.
+    d.onFrame(3.12, 3.12, kParked, window13, out);
     CHECK(out.size() == 1 && out[0].kind == SimCommand::Kind::WriteView && sameView(out[0].view, window13));
     out.clear();
-    d.onFrame(3.16, 3.16, kParked, window13, out);  // ours shows: no more frame rewrites
-    d.onFrame(3.18, 3.18, kParked, CameraReading{5, 5, 0}, out);
-    CHECK(out.empty());
+    d.onFrame(3.14, 3.14, kParked, CameraReading{5, 5, 0}, out);  // fell back: written again at once
+    CHECK(out.size() == 1 && sameView(out[0].view, window13));
+    d.onFrame(3.16, 3.16, kParked, CameraReading{5, 5, 0}, out);  // the reading lags a frame
+    d.onFrame(3.18, 3.18, kParked, window13, out);
+    CHECK(out.size() == 2);
+    d.onFrame(3.20, 3.20, kParked, CameraReading{5, 5, 0}, out);  // the third and last
+    d.onFrame(3.22, 3.22, kParked, CameraReading{5, 5, 0}, out);  // capped: not fought
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 3);
+    out.clear();
     d.onTick(3.45, out);  // the 300 ms rewrite still comes
     CHECK(out.size() == 1);
+    out.clear();
+    d.onFrame(4.7, 4.7, kParked, window13, out);  // 1.5 s on: no longer watched
+    CHECK(!d.settling());
 
-    // Capped: a mode that keeps reading another view is written at most three more times.
+    // The view given back at the end is watched too: seat 1 after window 13 fell back to seat 4.
+    d.onFrame(6.1, 6.1, kParked, window13, out);
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    CHECK(out.size() == 1 && sameView(out[0].view, seat4));  // given back: seat 4, from before
+    CHECK(d.settling());
+    out.clear();
+    d.onFrame(6.12, 6.12, kParked, seat4, out);  // the first cockpit frame: written again
+    d.onFrame(6.14, 6.14, kParked, CameraReading{2, 1, 1}, out);  // fell back to seat 1
+    CHECK(out.size() == 2 && sameView(out[0].view, seat4) && sameView(out[1].view, seat4));
+
+    // A view the player picks is not fought.
     d.play(takeOf(kSeatToWindowTake), o, seat4, 10);
     out.clear();
     d.onFrame(20, 10, kParked, seat4, out);
-    d.onFrame(23.1, 13.1, kParked, seat4, out);
+    d.onFrame(20.1, 10.1, kParked, seat4, out);
+    d.onFrame(22, 12, kParked, seat4, out);  // adopted
+    d.onFrame(23.1, 13.1, kParked, seat4, out);  // window 13
+    d.onFrame(25, 15, kParked, window13, out);  // adopted
     out.clear();
-    for (int i = 1; i <= 6; ++i) d.onFrame(23.1 + 0.02 * i, 13.1 + 0.02 * i, kParked, CameraReading{5, 5, 0}, out);
-    CHECK(countKind(out, SimCommand::Kind::WriteView) == 3);
+    d.onFrame(25.1, 15.1, kParked, CameraReading{3, 4, 0}, out);  // the player picks an outside view
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::ViewPicked);
+    CHECK(!d.settling() && out.empty());
 }
 
 void testDirectorReplace() {
