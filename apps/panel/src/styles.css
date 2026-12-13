@@ -372,6 +372,28 @@ input:focus-visible {
   margin: 6px 0 0;
 }
 
+/* ---- a take's share code, under its row */
+.sd-take-share {
+  margin: -2px 0 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--sd-surface);
+}
+.sd-take-share .sd-input {
+  font-family: monospace;
+  font-size: 12px;
+}
+.sd-take-share .sd-note {
+  margin: 6px 0 0;
+}
+.sd-btn--row-on {
+  border-color: var(--sd-accent);
+  color: var(--sd-text);
+}
+.sd-take-share .sd-btn--primary {
+  margin-right: 8px;
+}
+
 /* ---- notices with an action (Undo) */
 .sd-notice {
   display: flex;

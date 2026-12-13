@@ -87,7 +87,8 @@ Branch `feat/shape`.
 - ✅ Packs in the format (`.sdpack`) and share-code import in the panel.
 - ✅ Format spec written in [take-format.md](take-format.md).
 - ✅ Release workflow builds the flightsim.to bundle and notifies the App-Installer repo.
-- ⬜ Share-code export in the panel (the encoder already exists in `take-format`).
+- ✅ Share-code export in the panel: **Share** on the player's and imported takes shows the code,
+  and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
 - ⬜ File import/export in the work folder (Inbox, Exports).
 - ⬜ The npm package `@shot-director/take-format` published.
 - ⬜ App-Installer folder tools ("Open takes folder", "Import file…").

@@ -134,8 +134,8 @@ camera position SimVars in the watcher while you move it.
 
 **Steps.**
 
-1. Copy a share code to the clipboard. Make one in the browser preview: `pnpm --filter
-@shot-director/panel dev` → export, or use any `SD1.` code.
+1. Copy a share code to the clipboard: **Share** → **Copy** on one of your takes in the panel, or
+   any `SD1.` code.
 2. Paste it into the Import field (Ctrl+V).
 
 **Pass.** The code appears in the field, Import adds the take, and typing in the field doesn't

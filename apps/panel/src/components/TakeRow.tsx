@@ -1,4 +1,4 @@
-import { removable, type Availability, type LibraryEntry } from '../model/library.ts';
+import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
 interface Props {
   readonly entry: LibraryEntry;
@@ -6,9 +6,12 @@ interface Props {
   readonly length: string;
   readonly fit: string | null;
   readonly active: boolean;
+  /** Its share code is shown under it. */
+  readonly sharing: boolean;
   readonly onPlay: (entry: LibraryEntry) => void;
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
+  readonly onShare: (entry: LibraryEntry) => void;
 }
 
 const CHIPS: Readonly<Record<LibraryEntry['source'], string | null>> = {
@@ -19,7 +22,7 @@ const CHIPS: Readonly<Record<LibraryEntry['source'], string | null>> = {
 
 /**
  * One take: a big play button, its title and length, and why it can't play now. The player's own
- * takes can be opened in Shape again, and theirs and imported ones removed.
+ * takes can be opened in Shape again, theirs and imported ones shared and removed.
  */
 export function TakeRow({
   entry,
@@ -27,9 +30,11 @@ export function TakeRow({
   length,
   fit,
   active,
+  sharing,
   onPlay,
   onEdit,
   onRemove,
+  onShare,
 }: Props) {
   const { take } = entry;
   const chip = CHIPS[entry.source];
@@ -79,6 +84,19 @@ export function TakeRow({
           }}
         >
           Edit
+        </button>
+      )}
+      {shareable(entry) && (
+        <button
+          type="button"
+          class={`sd-btn sd-btn--row${sharing ? ' sd-btn--row-on' : ''}`}
+          aria-label={`Share ${take.title}`}
+          aria-expanded={sharing}
+          onClick={() => {
+            onShare(entry);
+          }}
+        >
+          Share
         </button>
       )}
       {removable(entry) && (
