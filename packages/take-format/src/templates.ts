@@ -21,7 +21,15 @@ import {
  * their starting values come from its size. The take records that size as its `fit`, so it plays
  * as shaped on this aircraft and adapts to others like the presets do.
  */
-export const TEMPLATE_IDS = ['orbit', 'flyby', 'chase', 'reveal', 'roadside'] as const;
+export const TEMPLATE_IDS = [
+  'orbit',
+  'flyby',
+  'chase',
+  'reveal',
+  'roadside',
+  'walkAround',
+  'fixedCuts',
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 export type Side = 'left' | 'right';
@@ -32,7 +40,8 @@ export type ShapeSize = Omit<TakeFit, 'scaleBy'>;
 export interface Slider {
   readonly id: string;
   readonly label: string;
-  readonly unit: 'm' | 's' | '°' | '%';
+  /** Empty for a count (cameras). */
+  readonly unit: 'm' | 's' | '°' | '%' | '';
   readonly min: number;
   readonly max: number;
   readonly step: number;
@@ -99,6 +108,93 @@ const duration = (initial: number, max = 60): Slider => ({
 });
 
 const fmt = (v: number): string => String(Math.round(v * 10) / 10);
+
+/** A person's eye above the ground, for the walk-around. */
+const EYE_M = 1.7;
+/** Roughly how wide the fuselage is, either side of its centre line (1.9 m for an A320). */
+const fuselageHalfWidth = (s: ShapeSize): number => clamp(s.lengthM * 0.05, 0.6, 3.5);
+/** Roughly how high the fuselage's centre line is above the ground (2.8 m for an A320). */
+const fuselageHeight = (s: ShapeSize): number => clamp(s.lengthM * 0.075, 1.2, 6);
+
+type Point2 = readonly [x: number, z: number];
+
+/**
+ * The stops of a walk-around, `gap` metres out from the aircraft, starting off the nose on `side`
+ * and going round the tail to finish off the nose on the other side. Each leg says what the walker
+ * looks at on the way (ground-relative heights).
+ */
+function walkLegs(gap: number, side: number, s: ShapeSize): { keys: Point2[]; look: Vec3 }[] {
+  const L = s.lengthM;
+  const half = s.wingspanM / 2;
+  const nose = s.noseM;
+  const aft = tail(s);
+  const mid = middle(s);
+  const body = fuselageHalfWidth(s) + gap;
+  // Off the nose and behind the tail, stand back far enough to see them whole.
+  const standBack = Math.max(gap * 2, L * 0.12);
+  const h = fuselageHeight(s);
+  const oneSide = (k: number) => {
+    const x = k * side;
+    return {
+      front: [x * body * 0.6, nose + standBack] as const,
+      forward: [x * body, nose - L * 0.25] as const,
+      tip: [x * (half + gap), mid + L * 0.05] as const,
+      behindWing: [x * (half * 0.6 + gap), mid - L * 0.25] as const,
+      // Well out past the tip of the tailplane (about a third of the wingspan across), to frame
+      // the tail from a distance.
+      rear: [x * (half * 0.5 + gap), aft + L * 0.02] as const,
+      noseLook: [0, h * 0.8, nose - L * 0.1] as const,
+      engineLook: [x * half * 0.32, h * 0.5, mid + L * 0.1] as const,
+      gearLook: [x * fuselageHalfWidth(s) * 2, h * 0.35, mid] as const,
+    };
+  };
+  const a = oneSide(1);
+  const b = oneSide(-1);
+  // Airliner tails sweep up: further back, and looking higher, to see the tail cone and fin.
+  const behindTail: Point2 = [0, aft - Math.max(gap * 2, L * 0.2)];
+  const tailLook: Vec3 = [0, h * 2, aft + L * 0.1];
+  return [
+    { keys: [a.front, a.forward], look: a.noseLook },
+    { keys: [a.forward, a.tip], look: a.engineLook },
+    { keys: [a.tip, a.behindWing, a.rear], look: a.gearLook },
+    { keys: [a.rear, behindTail], look: tailLook },
+    { keys: [behindTail, b.rear], look: tailLook },
+    { keys: [b.rear, b.behindWing, b.tip], look: b.gearLook },
+    { keys: [b.tip, b.forward], look: b.engineLook },
+    { keys: [b.forward, b.front], look: b.noseLook },
+  ];
+}
+
+const legLength = (keys: readonly Point2[]): number =>
+  keys.slice(1).reduce((sum, [x, z], i) => {
+    const [px, pz] = keys[i] ?? [x, z];
+    return sum + Math.hypot(x - px, z - pz);
+  }, 0);
+
+/** How far from the aircraft a walk-around starts out. */
+const walkGap = (s: ShapeSize): number => clamp(Math.round(big(s) * 0.08), 2, 8);
+
+/** How long a walk-around takes at an unhurried, filmable pace. */
+const walkSeconds = (s: ShapeSize, gap: number): number =>
+  walkLegs(gap, 1, s).reduce((sum, leg) => sum + legLength(leg.keys), 0) / 1.6;
+
+/**
+ * Shares `total` seconds out between legs by their lengths, a tenth of a second at a time, so the
+ * walker keeps one pace; the last leg takes what is left.
+ */
+function shareOut(total: number, lengths: readonly number[]): number[] {
+  const all = lengths.reduce((a, b) => a + b, 0) || 1;
+  const out = lengths.map((l) =>
+    Math.max(LIMITS.shotMinSec, Math.round(((total * l) / all) * 10) / 10),
+  );
+  const rest = out.slice(0, -1).reduce((a, b) => a + b, 0);
+  out[out.length - 1] = Math.max(LIMITS.shotMinSec, Math.round((total - rest) * 10) / 10);
+  return out;
+}
+
+/** Fixed cuts, in turn: each camera's share of the distance, and its rise (share of the size). */
+const CUT_DISTANCE = [1, 0.75, 1.15] as const;
+const CUT_RISE = [0, 0.4, -0.1] as const;
 
 /** The first template, and the one Shape opens with. */
 export const ORBIT: Template = {
@@ -281,6 +377,90 @@ export const TEMPLATES: readonly Template[] = [
       },
     ],
     summary: (v) => `${fmt(v('distance'))} m from the aircraft's track, ${fmt(v('ahead'))} m ahead`,
+  },
+  {
+    id: 'walkAround',
+    title: 'Walk-around',
+    description:
+      'The pre-flight check on foot, at eye height: down one side, round the tail and back up the other. Parked only.',
+    sliders: [
+      {
+        ...DISTANCE,
+        min: 1,
+        max: 20,
+        step: 0.5,
+        initial: (s) => walkGap(s),
+      },
+      {
+        id: 'eye',
+        label: 'Eye height',
+        unit: 'm',
+        min: 1.5,
+        max: 5,
+        step: 0.1,
+        initial: () => EYE_M,
+      },
+      {
+        id: 'duration',
+        label: 'Duration',
+        unit: 's',
+        min: 20,
+        max: 240,
+        step: 5,
+        initial: (s) => clamp(Math.round(walkSeconds(s, walkGap(s)) / 5) * 5, 30, 180),
+      },
+    ],
+    when: { onGround: true, maxGroundSpeedKt: 2 },
+    shots: (v, side, s) => {
+      const eye = v('eye');
+      const legs = walkLegs(v('distance'), side, s);
+      const seconds = shareOut(
+        v('duration'),
+        legs.map((leg) => legLength(leg.keys)),
+      );
+      return legs.map((leg, i) => ({
+        kind: 'path',
+        durationSec: seconds[i] ?? LIMITS.shotMinSec,
+        fromGround: true,
+        keys: leg.keys.map(([x, z]) => point(x, eye, z)),
+        look: target(leg.look),
+      }));
+    },
+    summary: (v) => `${fmt(v('distance'))} m from the aircraft, eye at ${fmt(v('eye'))} m`,
+  },
+  {
+    id: 'fixedCuts',
+    title: 'Fixed cuts',
+    description:
+      'Still cameras placed round the aircraft, cutting from one to the next. They move with it.',
+    sliders: [
+      // The furthest camera is 15 % further out: start them all inside the LOD ring.
+      { ...DISTANCE, min: 5, max: 150, initial: (s) => Math.min(40, Math.round(big(s) * 0.9)) },
+      { ...HEIGHT, min: -30, max: 100, initial: (s) => Math.round(big(s) * 0.15) },
+      { id: 'cameras', label: 'Cameras', unit: '', min: 3, max: 8, step: 1, initial: () => 6 },
+      { id: 'each', label: 'Each camera', unit: 's', min: 2, max: 20, step: 1, initial: () => 5 },
+    ],
+    when: {},
+    // From the front quarter on the chosen side, round the aircraft. In turns of three, a camera is
+    // as set, then high and closer, then low and further out, so the cuts don't all look alike.
+    shots: (v, side, s) => {
+      const count = v('cameras');
+      const mid = middle(s);
+      return Array.from({ length: count }, (_, i): Shot => {
+        const a = side * (40 + (i * 360) / count) * (Math.PI / 180);
+        const r = v('distance') * (CUT_DISTANCE[i % 3] ?? 1);
+        const y = v('height') + big(s) * (CUT_RISE[i % 3] ?? 0);
+        const at = point(r * Math.sin(a), y, mid + r * Math.cos(a));
+        return {
+          kind: 'path',
+          durationSec: v('each'),
+          keys: [at, at],
+          look: target([0, 0, mid + Math.cos(a) * s.lengthM * 0.15]),
+        };
+      });
+    },
+    summary: (v) =>
+      `${fmt(v('cameras'))} cameras ${fmt(v('distance'))} m out, ${fmt(v('each'))} s each`,
   },
 ];
 

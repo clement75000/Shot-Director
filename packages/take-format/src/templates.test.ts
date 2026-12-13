@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRun } from './evaluator.ts';
+import { createRun, takeDurationSec } from './evaluator.ts';
+import { estimatedHeightAboveGroundM, takeGuards, traceTake } from './preview.ts';
 import { takeSchema } from './schema.ts';
 import {
   DEFAULT_SHAPE_SIZE,
@@ -16,6 +17,7 @@ import {
 } from './templates.ts';
 
 const CESSNA = { wingspanM: 11, lengthM: 8.25, noseM: 2.37 };
+const JUMBO = { wingspanM: 68.4, lengthM: 70.6, noseM: 32 };
 const named = { id: 'shaped-1', title: 'My take' };
 
 const template = (id: Parameters<typeof TEMPLATE_BY_ID.get>[0]): Template => {
@@ -89,6 +91,63 @@ describe('shape templates', () => {
       named,
     );
     expect(take.when).toEqual({ onGround: true, minGroundSpeedKt: 3 });
+  });
+
+  it('walk round the parked aircraft at eye height, one side first, at one pace', () => {
+    const walk = template('walkAround');
+    const values = initialValues(walk, DEFAULT_SHAPE_SIZE);
+    // About 1.6 m/s round an A320, in steps of 5 s.
+    expect(values.sliders).toEqual({ distance: 3, eye: 1.7, duration: 85 });
+    const take = shapeTake(walk, values, DEFAULT_SHAPE_SIZE, named);
+    expect(take.when).toEqual({ onGround: true, maxGroundSpeedKt: 2 });
+    expect(takeDurationSec(take)).toBeCloseTo(85, 5);
+    const paths = take.shots.flatMap((s) => (s.kind === 'path' ? [s] : []));
+    expect(paths).toHaveLength(8);
+    expect(paths.every((s) => s.fromGround === true && s.keys.every((k) => k[1] === 1.7))).toBe(
+      true,
+    );
+    // Legs join up, and the first half is on the left.
+    for (let i = 1; i < paths.length; i++) {
+      expect(paths[i]?.keys[0]).toEqual(paths[i - 1]?.keys.at(-1));
+    }
+    expect(paths.slice(0, 4).every((s) => s.keys.every((k) => k[0] <= 0))).toBe(true);
+    const right = shapeTake(walk, { ...values, side: 'right' }, DEFAULT_SHAPE_SIZE, named);
+    expect(right.shots[0]?.kind === 'path' && right.shots[0].keys[0]?.[0]).toBeGreaterThan(0);
+  });
+
+  it('place fixed cuts round the aircraft, one shot per camera', () => {
+    const cuts = template('fixedCuts');
+    const values = { ...initialValues(cuts, DEFAULT_SHAPE_SIZE), side: 'left' as const };
+    const take = shapeTake(
+      cuts,
+      { ...values, sliders: { ...values.sliders, cameras: 4 } },
+      DEFAULT_SHAPE_SIZE,
+      named,
+    );
+    expect(take.shots).toHaveLength(4);
+    expect(takeDurationSec(take)).toBe(20);
+    const at = take.shots.map((s) => (s.kind === 'path' ? s.keys : []));
+    expect(
+      at.every(([a, b]) => a !== undefined && b !== undefined && a.every((v, i) => v === b[i])),
+    ).toBe(true);
+    // The first camera is ahead on the left.
+    expect(at[0]?.[0]?.[0]).toBeLessThan(0);
+  });
+
+  it('start the walk-around and fixed cuts clear of the aircraft and inside the ring', () => {
+    for (const id of ['walkAround', 'fixedCuts'] as const) {
+      for (const size of [DEFAULT_SHAPE_SIZE, shapeSize(CESSNA), shapeSize(JUMBO)]) {
+        for (const side of ['left', 'right'] as const) {
+          const t = template(id);
+          const take = shapeTake(t, { ...initialValues(t, size), side }, size, named);
+          const trace = traceTake(take, {
+            aircraft: size,
+            aboveGroundM: estimatedHeightAboveGroundM(size.wingspanM),
+          });
+          expect(takeGuards(trace, size), `${id} ${String(size.wingspanM)}`).toEqual([]);
+        }
+      }
+    }
   });
 
   it('snap values to their step and range, and fill in missing ones', () => {
