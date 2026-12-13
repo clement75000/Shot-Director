@@ -57,9 +57,21 @@ for src in "$here"/src/core/*.cpp "$here"/src/module/*.cpp; do
   objects+=("$obj")
 done
 
+# What the simulator's loader calls besides module_init/module_deinit, as the SDK's own build
+# exports them. --export-dynamic alone misses these: they are hidden symbols of the SDK's libc. The
+# sim copies data (CommBus messages, strings) into the module with malloc/free, runs the static
+# constructors through __wasm_call_ctors, and manages the paged heap (the commit_pages import)
+# through the last five. Without them the module is found but never starts.
+exports=(
+  --export=malloc --export=free --export=__wasm_call_ctors
+  --export-if-defined=mallinfo --export-if-defined=mchunkit_begin
+  --export-if-defined=mchunkit_next --export-if-defined=get_pages_state
+  --export-if-defined=mark_decommit_pages
+)
+
 echo "  LD  shot-director.wasm"
 "$wasm_ld" \
-  --no-entry --allow-undefined --export-dynamic --export-table \
+  --no-entry --allow-undefined --export-dynamic --export-table "${exports[@]}" \
   --gc-sections --strip-debug -O2 \
   -L "$sysroot/lib/wasm32-wasi" \
   -lc++ -lc++abi -lc \

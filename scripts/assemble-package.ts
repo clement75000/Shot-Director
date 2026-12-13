@@ -25,9 +25,11 @@ import {
   isVersion,
   layoutJson,
   manifestJson,
+  missingWasmExports,
   PACKAGE_NAME,
   type PackageFile,
   sourceHash,
+  wasmExportNames,
 } from './lib/package-files.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,6 +114,12 @@ cpSync(at('package', 'html_ui'), join(STAGE, 'html_ui'), { recursive: true });
 
 // The module.
 if (existsSync(WASM)) {
+  const missing = missingWasmExports(wasmExportNames(readFileSync(WASM)));
+  if (missing.length > 0) {
+    fail(
+      `${relative(ROOT, WASM)} does not export ${missing.join(', ')}: the simulator would not start it (wasm/build-wasm.sh).`,
+    );
+  }
   cpSync(WASM, join(STAGE, 'modules', 'shot-director.wasm'));
 } else if (values['allow-missing-wasm']) {
   warn('no WASM module: the panel will say the module is not running.');
