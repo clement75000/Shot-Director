@@ -16,6 +16,8 @@ workflow publishes the section whose heading matches the tag.
   hold time, share-code import, and module and aircraft status.
 - Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
   **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
+- A Settings page: the work folder's path with Copy, what is in its Inbox and Exports, the LOD ring
+  of each aircraft with Reset, and the module's version.
 - Client data API for external apps (Remote Cockpit).
 - `@shot-director/take-format` builds as an npm package (ES modules with types: the schema,
   migrations, share codes, the evaluator and the presets), ready to publish when needed.

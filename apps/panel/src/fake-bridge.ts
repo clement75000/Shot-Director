@@ -124,6 +124,18 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           files.set(file, command.text);
           return Promise.resolve({ ...reply(true), file });
         }
+        case 'folder': {
+          const names = (dir: string) =>
+            [...files.keys()]
+              .filter((path) => new RegExp(`^${dir}/[^/]+\\.(sdtake|sdpack)$`, 'i').test(path))
+              .map((path) => path.slice(dir.length + 1))
+              .sort();
+          return Promise.resolve({
+            ...reply(true),
+            inbox: names('Inbox'),
+            exports: names('Exports'),
+          });
+        }
         case 'inbox': {
           const inbox = [...files.entries()]
             .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack)$/i.test(path))

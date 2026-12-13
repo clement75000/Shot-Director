@@ -15,6 +15,18 @@ pnpm test:coverage && pnpm golden:check && pnpm build
 cmake -S wasm -B wasm/build/native -DSD_SANITIZE=ON && cmake --build wasm/build/native && ctest --test-dir wasm/build/native
 ```
 
+## Trying it locally
+
+```sh
+pwsh scripts/test-local.ps1                  # the panel in your browser, with a fake module
+pwsh scripts/test-local.ps1 -Check           # the same, clicked through in headless Edge
+pwsh scripts/test-local.ps1 -Mode Sim -Build # build, install, start MSFS 2020, check the panel
+```
+
+The browser preview has buttons to change what the "simulator" does and to drop files in the
+fake Inbox. Checks write screenshots to `out/test-local`. In the simulator they need Dev Mode
+(its Coherent GT debugger), a flight and the panel opened once; they import nothing.
+
 ## Rules
 
 - **The take format is a public contract** ([docs/take-format.md](docs/take-format.md)).

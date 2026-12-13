@@ -40,7 +40,7 @@ class Controller {
 public:
     explicit Controller(Director& director) : director_(director) {}
 
-    /** The work folder, for `export` and `inbox` (the panel's files); without it they fail. */
+    /** The work folder, for `export`, `inbox` and `folder` (the panel's files); without it they fail. */
     void setFolder(Folder* folder) { folder_ = folder; }
 
     /**
@@ -55,6 +55,7 @@ public:
 private:
     std::string exportFile(int id, const JsonValue& cmd);
     std::string inbox(int id);
+    std::string listFolder(int id);
 
     Director& director_;
     Folder* folder_ = nullptr;

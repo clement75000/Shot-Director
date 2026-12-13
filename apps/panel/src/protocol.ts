@@ -30,7 +30,9 @@ export type Command =
   /** Writes `text` to the work folder's Exports as `file` (a take id + `.sdtake`/`.sdpack`). */
   | { readonly op: 'export'; readonly file: string; readonly text: string }
   /** Reads the take files in the work folder's Inbox (the panel parses them). */
-  | { readonly op: 'inbox' };
+  | { readonly op: 'inbox' }
+  /** Lists the take files in Inbox and Exports, by name only. */
+  | { readonly op: 'folder' };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
 
@@ -43,6 +45,9 @@ export const replySchema = z.object({
   /** `inbox`: the take files found, and those left out (too large, unreadable). */
   files: z.optional(z.array(z.object({ name: z.string(), text: z.string() }))),
   skipped: z.optional(z.array(z.object({ name: z.string(), error: z.string() }))),
+  /** `folder`: the take files in each folder, by name. */
+  inbox: z.optional(z.array(z.string())),
+  exports: z.optional(z.array(z.string())),
 });
 export type Reply = z.infer<typeof replySchema>;
 

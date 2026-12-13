@@ -36,6 +36,17 @@ bool isTakeFileName(const std::string& name) {
     return endsWith(name, ".sdtake", true) || endsWith(name, ".sdpack", true);
 }
 
+bool listTakeFiles(Folder& folder, const char* dir, std::vector<std::string>& names) {
+    names.clear();
+    std::vector<std::string> all;
+    if (!folder.ensureDir(dir) || !folder.listFiles(dir, all)) return false;
+    for (const std::string& name : all) {
+        if (isTakeFileName(name)) names.push_back(name);
+    }
+    std::sort(names.begin(), names.end());
+    return true;
+}
+
 bool readInbox(Folder& folder, std::vector<InboxFile>& files, std::vector<SkippedFile>& skipped) {
     files.clear();
     skipped.clear();

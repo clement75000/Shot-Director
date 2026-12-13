@@ -1,5 +1,5 @@
 import { PRESETS, serializeDocument, type Take } from '@shot-director/take-format';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
 import {
@@ -13,13 +13,21 @@ import {
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
-import { aircraftKey, ringFor, savedRings, withRing, type Rings } from '../model/rings.ts';
+import {
+  aircraftKey,
+  ringFor,
+  ringLabel,
+  savedRings,
+  withRing,
+  type Rings,
+} from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
 import type { KeyValueStore } from '../storage.ts';
 import { ImportCode } from './ImportCode.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
 import type { SaveResult } from './ShareCode.tsx';
+import { SettingsView, type FolderList } from './SettingsView.tsx';
 import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
 import { TakeList } from './TakeList.tsx';
@@ -42,7 +50,9 @@ interface Notice {
 }
 
 type Screen =
-  { readonly kind: 'library' } | { readonly kind: 'shape'; readonly editing: LibraryEntry | null };
+  | { readonly kind: 'library' }
+  | { readonly kind: 'shape'; readonly editing: LibraryEntry | null }
+  | { readonly kind: 'settings' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
@@ -126,6 +136,18 @@ export function App({ bridge, store, now = Date.now }: Props) {
           ? { ok: true, text: `Saved ${reply.file ?? 'the file'} in ${WORK_FOLDER}.` }
           : { ok: false, text: reply.error ?? 'The file could not be saved.' },
       );
+  // Stable, so Settings reads the folder once on opening, not on every status.
+  const listFolder = useCallback(
+    (): Promise<FolderList | { error: string }> =>
+      bridge
+        .send({ op: 'folder' })
+        .then((reply) =>
+          reply.ok
+            ? { inbox: reply.inbox ?? [], exports: reply.exports ?? [] }
+            : { error: reply.error ?? 'The work folder could not be read.' },
+        ),
+    [bridge],
+  );
   const importInbox = (): Promise<{ ok: boolean; text: string }> =>
     bridge.send({ op: 'inbox' }).then((reply) => {
       if (!reply.ok) return { ok: false, text: reply.error ?? 'The Inbox could not be read.' };
@@ -182,12 +204,26 @@ export function App({ bridge, store, now = Date.now }: Props) {
           )}
         </div>
       )}
-      {screen.kind === 'shape' ? (
+      {screen.kind === 'settings' ? (
+        <SettingsView
+          onList={listFolder}
+          onInbox={importInbox}
+          rings={rings}
+          ringKey={ringKey}
+          onRing={(key, m) => {
+            setRings((current) => withRing(current, key, m));
+          }}
+          module={silent ? undefined : status?.module}
+          onClose={() => {
+            setScreen({ kind: 'library' });
+          }}
+        />
+      ) : screen.kind === 'shape' ? (
         <ShapeView
           status={status}
           editing={screen.editing}
           ringM={ringM}
-          ringFor={ringKey === null ? null : ringKey.slice(ringKey.indexOf(':') + 1)}
+          ringFor={ringKey === null ? null : ringLabel(ringKey)}
           onRing={setRing}
           onPreview={playTake}
           onSave={saveShaped}
@@ -224,17 +260,30 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onRemove={remove}
             onSave={saveFile}
           />
-          <button
-            type="button"
-            class="sd-btn sd-btn--primary sd-shape-open"
-            onClick={() => {
-              setNotice(null);
-              setSharingKey(null);
-              setScreen({ kind: 'shape', editing: null });
-            }}
-          >
-            Shape a new take
-          </button>
+          <div class="sd-library-actions">
+            <button
+              type="button"
+              class="sd-btn sd-btn--primary sd-shape-open"
+              onClick={() => {
+                setNotice(null);
+                setSharingKey(null);
+                setScreen({ kind: 'shape', editing: null });
+              }}
+            >
+              Shape a new take
+            </button>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary sd-settings-open"
+              onClick={() => {
+                setNotice(null);
+                setSharingKey(null);
+                setScreen({ kind: 'settings' });
+              }}
+            >
+              Settings
+            </button>
+          </div>
           <ImportCode onImport={imported} onInbox={importInbox} model={status?.aircraft?.model} />
         </>
       )}

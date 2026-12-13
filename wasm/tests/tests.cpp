@@ -625,6 +625,11 @@ void testFiles() {
     }
     if (skipped && skipped->items().size() == 1) CHECK(skipped->items()[0].get("name")->asString() == "huge.sdtake");
 
+    // `folder` lists names only: the huge file is counted, the text file is not.
+    const char* list = R"({"v":1,"id":8,"op":"folder"})";
+    r = c.handle(list, std::strlen(list), ctx, changed);
+    CHECK(r == R"({"id":8,"ok":true,"inbox":["A.SDTAKE","b.sdpack","huge.sdtake"],"exports":["my-orbit.sdtake"]})");
+
     MemoryFolder locked;
     locked.canMakeDirs = false;
     c.setFolder(&locked);

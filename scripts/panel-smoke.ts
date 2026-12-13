@@ -1,0 +1,283 @@
+// Clicks through the panel and checks what it shows, in a web browser or in the simulator.
+//
+//   node scripts/panel-smoke.ts --target browser [--url http://127.0.0.1:5190] [--out dir]
+//       The preview with a fake module (pnpm --filter @shot-director/panel dev), in headless Edge.
+//       Adds a take and a broken file to the fake Inbox, imports them, and saves screenshots.
+//   node scripts/panel-smoke.ts --target sim [--out dir]
+//       The panel in MSFS, through the Coherent GT debugger (Dev Mode, port 19999). Read-only:
+//       it opens Settings and comes back, and imports nothing into the player's library.
+//
+// scripts/test-local.ps1 runs it. Exit code 0 when every check passes.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const option = (name: string, fallback: string): string => {
+  const at = args.indexOf(`--${name}`);
+  return at >= 0 && at + 1 < args.length ? (args[at + 1] ?? fallback) : fallback;
+};
+const target = option('target', 'browser');
+if (target !== 'browser' && target !== 'sim') throw new Error('--target is browser or sim.');
+const url = option('url', 'http://127.0.0.1:5190');
+const out = resolve(option('out', 'out/test-local'));
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const EDGE_PORT = 9333;
+const COHERENT = 'http://127.0.0.1:19999';
+const PANEL_URL = 'coui://html_ui/InGamePanels/ShotDirector/ShotDirector.html';
+
+/** A property of an unknown value, or undefined. */
+function prop(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+/** The items of an unknown value, when it is an array. */
+const items = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, ms);
+  });
+
+/** A minimal Chrome DevTools Protocol client (Edge and Coherent GT both speak it). */
+class Cdp {
+  private next = 0;
+  private readonly waiting = new Map<number, (result: unknown) => void>();
+  readonly console: string[] = [];
+
+  private readonly socket: WebSocket;
+
+  // Not a parameter property: Node runs this file by stripping types, which can't rewrite those.
+  private constructor(socket: WebSocket) {
+    this.socket = socket;
+    socket.addEventListener('message', (event) => {
+      const message: unknown = JSON.parse(text(event.data));
+      const id = prop(message, 'id');
+      if (typeof id === 'number') {
+        this.waiting.get(id)?.(prop(message, 'result') ?? { error: prop(message, 'error') });
+        this.waiting.delete(id);
+      } else if (prop(message, 'method') === 'Console.messageAdded') {
+        const m = prop(prop(message, 'params'), 'message');
+        this.console.push(`${text(prop(m, 'level'))}: ${text(prop(m, 'text'))}`);
+      }
+    });
+  }
+
+  static connect(wsUrl: string): Promise<Cdp> {
+    return new Promise((done, fail) => {
+      const socket = new WebSocket(wsUrl);
+      socket.addEventListener('open', () => {
+        done(new Cdp(socket));
+      });
+      socket.addEventListener('error', () => {
+        fail(new Error(`Could not connect to ${wsUrl}.`));
+      });
+    });
+  }
+
+  send(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
+    const id = ++this.next;
+    this.socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((done, fail) => {
+      const timer = setTimeout(() => {
+        fail(new Error(`${method}: no answer.`));
+      }, 10_000);
+      this.waiting.set(id, (result) => {
+        clearTimeout(timer);
+        done(result);
+      });
+    });
+  }
+
+  /** Evaluates ES5 code in the page (Coherent GT has no newer syntax there) and returns its value. */
+  async eval(expression: string): Promise<unknown> {
+    const result = await this.send('Runtime.evaluate', { expression, returnByValue: true });
+    return prop(prop(result, 'result'), 'value');
+  }
+
+  close(): void {
+    this.socket.close();
+  }
+}
+
+async function getJson(address: string): Promise<unknown> {
+  const response = await fetch(address);
+  return response.json();
+}
+
+/** Waits until `check` returns something truthy, or fails after `ms`. */
+async function until<T>(what: string, ms: number, check: () => Promise<T>): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    try {
+      const value = await check();
+      if (value) return value;
+    } catch {
+      // not there yet
+    }
+    if (Date.now() > end) throw new Error(`Timed out: ${what}.`);
+    await sleep(250);
+  }
+}
+
+async function openBrowser(): Promise<{ cdp: Cdp; edge: ChildProcess; profile: string }> {
+  if (!existsSync(EDGE)) throw new Error(`Microsoft Edge not found at ${EDGE}.`);
+  const profile = mkdtempSync(join(tmpdir(), 'sd-edge-'));
+  const edge = spawn(
+    EDGE,
+    [
+      '--headless=new',
+      `--remote-debugging-port=${String(EDGE_PORT)}`,
+      `--user-data-dir=${profile}`,
+      '--window-size=700,900',
+      url,
+    ],
+    { stdio: 'ignore' },
+  );
+  const wsUrl = await until('Edge to open the preview', 20_000, async () => {
+    const pages = await getJson(`http://127.0.0.1:${String(EDGE_PORT)}/json/list`);
+    const page = items(pages).find((p) => text(prop(p, 'url')).startsWith(url));
+    return text(prop(page, 'webSocketDebuggerUrl'));
+  });
+  return { cdp: await Cdp.connect(wsUrl), edge, profile };
+}
+
+async function openSim(): Promise<Cdp> {
+  const id = await until(
+    'the Shot Director panel in the Coherent GT debugger (Dev Mode on, toolbar loaded)',
+    30_000,
+    async () => {
+      const pages = await getJson(`${COHERENT}/pagelist.json`);
+      const page = items(pages).find(
+        (p) => text(prop(p, 'url')).toLowerCase() === PANEL_URL.toLowerCase(),
+      );
+      const value = prop(page, 'id');
+      return typeof value === 'number' ? String(value) : '';
+    },
+  );
+  return Cdp.connect(`ws://127.0.0.1:19999/devtools/page/${id}`);
+}
+
+// ---- in-page helpers (ES5: they run in Coherent GT too)
+const js = {
+  text: (selector: string) =>
+    `(function(){var e=document.querySelector(${JSON.stringify(selector)});return e?e.textContent:''})()`,
+  count: (selector: string) => `document.querySelectorAll(${JSON.stringify(selector)}).length`,
+  click: (label: string) =>
+    `(function(){var b=document.querySelectorAll('button');for(var i=0;i<b.length;i++){` +
+    `var n=b[i].getAttribute('aria-label')||b[i].textContent;` +
+    `if(n===${JSON.stringify(label)}){b[i].click();return true}}return false})()`,
+  values: (selector: string) =>
+    `(function(){var e=document.querySelectorAll(${JSON.stringify(selector)}),r=[];` +
+    `for(var i=0;i<e.length;i++)r.push(e[i].value);return r.join('\\n')})()`,
+};
+
+const results: { ok: boolean; what: string; detail: string }[] = [];
+function check(ok: boolean, what: string, detail = ''): void {
+  results.push({ ok, what, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`);
+}
+
+async function screenshot(cdp: Cdp, name: string): Promise<void> {
+  if (target !== 'browser') return; // the sim: test-local.ps1 takes a desktop screenshot
+  const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  const data = text(prop(shot, 'data'));
+  if (data === '') return;
+  mkdirSync(out, { recursive: true });
+  const file = join(out, `${name}.png`);
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  console.log(`      screenshot: ${file}`);
+}
+
+async function run(cdp: Cdp): Promise<void> {
+  await cdp.send('Console.enable');
+  const header = await until('the panel header', 20_000, async () => {
+    const t = text(await cdp.eval(js.text('.sd-header-text')));
+    return t !== '' && t !== 'Connecting…' ? t : '';
+  });
+  check(!header.includes('not answering'), 'the module answers', header);
+
+  if (target === 'browser') {
+    await cdp.eval(js.click('Parked'));
+    await sleep(300);
+  }
+  const plays = Number(await cdp.eval(js.count('.sd-btn--play')));
+  check(plays > 0, 'the library lists takes', `${String(plays)} play buttons`);
+  await screenshot(cdp, '1-library');
+
+  if (target === 'browser') {
+    await cdp.eval(js.click('Inbox: empty it'));
+    await cdp.eval(js.click('Inbox: add a take'));
+    await cdp.eval(js.click('Inbox: add a broken file'));
+  }
+  check((await cdp.eval(js.click('Settings'))) === true, 'Settings opens');
+  const files = await until('the work folder to be read', 10_000, async () => {
+    const t = text(await cdp.eval(js.text('.sd-settings-files')));
+    return t.startsWith('Reading') ? '' : t;
+  });
+  check(files.startsWith('Inbox:'), 'Settings reads the work folder', files);
+  if (target === 'browser') check(files.startsWith('Inbox: 2 files'), 'it counts the Inbox');
+  const paths = text(await cdp.eval(js.values('.sd-settings-path input')));
+  check(
+    paths.includes('%APPDATA%\\Microsoft Flight Simulator\\Packages\\shot-director\\work'),
+    'Settings shows the work folder paths',
+  );
+  check(
+    Number(await cdp.eval(js.count('.sd-settings .sd-ring'))) === 1,
+    'Settings shows the LOD ring',
+  );
+  await screenshot(cdp, '2-settings');
+
+  if (target === 'browser') {
+    await cdp.eval(js.click('Import the files in the Inbox folder'));
+    const note = await until('the import message', 5_000, async () =>
+      text(await cdp.eval(js.text('.sd-settings .sd-note'))),
+    );
+    check(
+      note.startsWith('Added “From Inbox 1”.') && note.includes('broken.sdtake'),
+      'Import Inbox files adds the take and names the broken file',
+      note,
+    );
+    await screenshot(cdp, '3-imported');
+  }
+
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes');
+  await sleep(300);
+  if (target === 'browser') {
+    check(
+      (await cdp.eval(js.count('[aria-label="Play From Inbox 1"]'))) === 1,
+      'the imported take is in the library',
+    );
+  }
+  const errors = cdp.console.filter((line) => line.startsWith('error'));
+  check(errors.length === 0, 'no console errors', errors.join(' | '));
+}
+
+let browser: { cdp: Cdp; edge: ChildProcess; profile: string } | null = null;
+let cdp: Cdp | null = null;
+try {
+  if (target === 'browser') {
+    browser = await openBrowser();
+    cdp = browser.cdp;
+  } else {
+    cdp = await openSim();
+  }
+  await run(cdp);
+} catch (error) {
+  check(false, 'the run', error instanceof Error ? error.message : String(error));
+} finally {
+  cdp?.close();
+  if (browser) {
+    browser.edge.kill();
+    await sleep(500);
+    rmSync(browser.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+const failed = results.filter((r) => !r.ok).length;
+console.log(
+  failed === 0
+    ? `All ${String(results.length)} checks passed.`
+    : `${String(failed)} of ${String(results.length)} checks failed.`,
+);
+process.exit(failed === 0 ? 0 : 1);
