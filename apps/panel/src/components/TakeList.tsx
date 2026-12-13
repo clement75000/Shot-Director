@@ -1,3 +1,4 @@
+import type { Take } from '@shot-director/take-format';
 import { Fragment } from 'preact';
 import {
   GROUP_LABELS,
@@ -8,7 +9,7 @@ import {
   type LibraryEntry,
 } from '../model/library.ts';
 import type { Status } from '../protocol.ts';
-import { ShareCode } from './ShareCode.tsx';
+import { ShareCode, type SaveResult } from './ShareCode.tsx';
 import { TakeRow } from './TakeRow.tsx';
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
   readonly onShare: (entry: LibraryEntry | null) => void;
+  readonly onSave: (take: Take) => Promise<SaveResult>;
 }
 
 /** The library, grouped by where each take works. */
@@ -35,6 +37,7 @@ export function TakeList({
   onEdit,
   onRemove,
   onShare,
+  onSave,
 }: Props) {
   const groups = groupEntries(entries, status, onlyPlayable);
   if (groups.length === 0) {
@@ -76,6 +79,7 @@ export function TakeList({
                       onClose={() => {
                         onShare(null);
                       }}
+                      onSave={onSave}
                     />
                   </li>
                 )}

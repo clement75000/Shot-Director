@@ -26,7 +26,11 @@ export type Command =
       /** Where a fixed camera lets the aircraft go (LOD distance), metres. */
       readonly maxDistanceM?: number;
     }
-  | { readonly op: 'stop' };
+  | { readonly op: 'stop' }
+  /** Writes `text` to the work folder's Exports as `file` (a take id + `.sdtake`/`.sdpack`). */
+  | { readonly op: 'export'; readonly file: string; readonly text: string }
+  /** Reads the take files in the work folder's Inbox (the panel parses them). */
+  | { readonly op: 'inbox' };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
 
@@ -34,6 +38,11 @@ export const replySchema = z.object({
   id: z.number(),
   ok: z.boolean(),
   error: z.optional(z.string()),
+  /** `export`: where the file went, relative to the work folder (e.g. `Exports/x.sdtake`). */
+  file: z.optional(z.string()),
+  /** `inbox`: the take files found, and those left out (too large, unreadable). */
+  files: z.optional(z.array(z.object({ name: z.string(), text: z.string() }))),
+  skipped: z.optional(z.array(z.object({ name: z.string(), error: z.string() }))),
 });
 export type Reply = z.infer<typeof replySchema>;
 

@@ -103,7 +103,10 @@ The seven templates:
 - On the player's takes and imported ones (not the presets, which everyone has): **Share** opens
   the take's `SD1.` code under its row. **Copy** puts it on the clipboard and gives the keys back
   to the simulator; if the copy fails, the code stays selected for Ctrl+C. ✓
-- On a take: **Export file** (written to the work folder's Exports).
+- Under the share code, **Save file** writes the take to the work folder's `Exports` as
+  `<take id>.sdtake`. Next to the share-code field, **Import Inbox files** reads every `.sdtake` and
+  `.sdpack` in its `Inbox` and says which files could not be read (see
+  [take-format.md](take-format.md#the-work-folder)).
 - On the library: **Make a pack** of the selected takes, with title, author and licence.
 
 ## Direct (Phase 4)

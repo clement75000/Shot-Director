@@ -33,8 +33,9 @@ The panel keeps the player's own takes and the imported ones in the simulator's 
 (`SetStoredData`/`GetStoredData` from `/JS/dataStorage.js`), one key per take
 (`SHOT_DIRECTOR_TAKE:<source>:<id>`) and an index (`SHOT_DIRECTOR_LIBRARY`). Takes are read back
 through the format's parser, so older ones are migrated. A shaped take also keeps its template and
-slider values, so it can be opened in Shape again. Phase 2 adds files in the work folder for
-sharing; DataStorage stays the library.
+slider values, so it can be opened in Shape again. Files in the work folder (`Inbox`, `Exports`)
+are for sharing; DataStorage stays the library. The module only moves file text (`files.cpp`,
+behind a `Folder` interface the native tests fake); the panel checks it with the format's parser.
 
 ## The two evaluators
 
@@ -108,13 +109,22 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 7, "op": "status" }
 { "v": 1, "id": 8, "op": "play", "take": { /* a take */ }, "holdSec": 6, "maxDistanceM": 55 }
 { "v": 1, "id": 9, "op": "stop" }
+{ "v": 1, "id": 10, "op": "export", "file": "my-orbit.sdtake", "text": "{…}\n" }
+{ "v": 1, "id": 11, "op": "inbox" }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
 
 ```jsonc
 { "id": 8, "ok": false, "error": "Only in flight." }
+{ "id": 10, "ok": true, "file": "Exports/my-orbit.sdtake" }
+{ "id": 11, "ok": true, "files": [{ "name": "a.sdtake", "text": "{…}" }],
+  "skipped": [{ "name": "big.sdpack", "error": "Too large or unreadable." }] }
 ```
+
+`export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake` or
+`.sdpack`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` up to
+2 MB, by name, up to 4 MB in all.
 
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 

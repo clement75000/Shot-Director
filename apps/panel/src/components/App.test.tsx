@@ -2,6 +2,7 @@ import {
   decodeShareCode,
   encodeShareCode,
   PRESET_BY_ID,
+  serializeDocument,
   type Take,
 } from '@shot-director/take-format';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
@@ -105,6 +106,41 @@ describe('App', () => {
     fireEvent.input(field, { target: { value: 'garbage' } });
     fireEvent.submit(field.closest('form')!);
     expect(screen.getByRole('status').textContent).toBe('A share code starts with SD1.');
+  });
+
+  it('saves a take as a file in Exports', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const mine: Take = { ...PRESET_BY_ID.get('high-orbit')!, id: 'my-orbit', title: 'My orbit' };
+    const field = screen.getByLabelText('Share code');
+    fireEvent.input(field, { target: { value: encodeShareCode(mine) } });
+    fireEvent.submit(field.closest('form')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Share My orbit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save “My orbit” as a file' }));
+    await tick(0);
+    expect(
+      screen.getByText('Saved Exports/my-orbit.sdtake in Shot Director’s work folder.'),
+    ).toBeTruthy();
+    const saved = bridge.files.get('Exports/my-orbit.sdtake') ?? '';
+    expect(saved.endsWith('}\n')).toBe(true);
+    expect(JSON.parse(saved)).toEqual(mine);
+  });
+
+  it('imports the take files in the Inbox', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const inbox = screen.getByRole('button', { name: 'Import the files in the Inbox folder' });
+    fireEvent.click(inbox);
+    await tick(0);
+    expect(screen.getByText(/^The Inbox is empty\./)).toBeTruthy();
+
+    const mine: Take = { ...PRESET_BY_ID.get('gate-orbit')!, id: 'from-file', title: 'From file' };
+    bridge.files.set('Inbox/From-File.SDTAKE', serializeDocument(mine));
+    bridge.files.set('Inbox/broken.sdtake', '{');
+    fireEvent.click(inbox);
+    await tick(0);
+    expect(screen.getByText(/^Added “From file”\. Not imported: broken\.sdtake: /)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
   });
 
   it('shares an imported take as a code, and copies it', async () => {

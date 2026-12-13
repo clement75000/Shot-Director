@@ -1,4 +1,4 @@
-import { PRESETS, type Take } from '@shot-director/take-format';
+import { PRESETS, serializeDocument, type Take } from '@shot-director/take-format';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
@@ -12,12 +12,14 @@ import {
   type LibraryEntry,
   type ShapeRecipe,
 } from '../model/library.ts';
+import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
 import { aircraftKey, ringFor, savedRings, withRing, type Rings } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
 import type { KeyValueStore } from '../storage.ts';
 import { ImportCode } from './ImportCode.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
+import type { SaveResult } from './ShareCode.tsx';
 import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
 import { TakeList } from './TakeList.tsx';
@@ -116,6 +118,21 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setEntries((current) => mergeImported(current, takes));
     setOnlyPlayable(false);
   };
+  const saveFile = (take: Take): Promise<SaveResult> =>
+    bridge
+      .send({ op: 'export', file: exportFileName(take), text: serializeDocument(take) })
+      .then((reply) =>
+        reply.ok
+          ? { ok: true, text: `Saved ${reply.file ?? 'the file'} in ${WORK_FOLDER}.` }
+          : { ok: false, text: reply.error ?? 'The file could not be saved.' },
+      );
+  const importInbox = (): Promise<{ ok: boolean; text: string }> =>
+    bridge.send({ op: 'inbox' }).then((reply) => {
+      if (!reply.ok) return { ok: false, text: reply.error ?? 'The Inbox could not be read.' };
+      const result = readInbox(reply.files ?? [], reply.skipped ?? []);
+      if (result.takes.length > 0) imported(result.takes);
+      return inboxMessage(result, status?.aircraft?.model);
+    });
   const remove = (removed: LibraryEntry): void => {
     const at = entries.findIndex((e) => e.key === removed.key);
     if (sharingKey === removed.key) setSharingKey(null);
@@ -205,6 +222,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               setScreen({ kind: 'shape', editing: e });
             }}
             onRemove={remove}
+            onSave={saveFile}
           />
           <button
             type="button"
@@ -217,7 +235,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
           >
             Shape a new take
           </button>
-          <ImportCode onImport={imported} model={status?.aircraft?.model} />
+          <ImportCode onImport={imported} onInbox={importInbox} model={status?.aircraft?.model} />
         </>
       )}
     </div>

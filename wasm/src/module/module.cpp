@@ -17,6 +17,10 @@
 #include <MSFS/MSFS_WindowsTypes.h>  // DWORD, HANDLE…: before SimConnect.h
 #include <SimConnect.h>
 
+#include <dirent.h>
+#include <sys/stat.h>
+
+#include <cerrno>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -26,6 +30,7 @@
 #include "../core/aircraft.h"
 #include "../core/controller.h"
 #include "../core/director.h"
+#include "../core/files.h"
 
 namespace {
 
@@ -120,10 +125,95 @@ std::string findWorkDir() {
     return "";
 }
 
+/** The work folder on disk, for the panel's Exports and Inbox (core/files.h). */
+class WorkFolder : public Folder {
+public:
+    void setRoot(const std::string& root) { root_ = root; }
+
+    bool ensureDir(const std::string& dir) override {
+        if (root_.empty()) return false;
+        const std::string p = path(dir);
+        if (DIR* d = opendir(p.c_str())) {
+            closedir(d);
+            return true;
+        }
+        if (mkdir(p.c_str(), 0755) == 0) {
+            logLine("INFO", "files: made %s", p.c_str());
+            return true;
+        }
+        logLine("WARN", "files: mkdir %s failed (errno %d)", p.c_str(), errno);
+        return false;
+    }
+
+    bool writeFile(const std::string& rel, const std::string& text) override {
+        const std::string p = path(rel);
+        FILE* f = std::fopen(p.c_str(), "wb");
+        if (!f) {
+            logLine("WARN", "files: can't write %s (errno %d)", p.c_str(), errno);
+            return false;
+        }
+        const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+        std::fclose(f);
+        logLine("INFO", "files: wrote %s (%lu bytes)%s", p.c_str(), static_cast<unsigned long>(text.size()),
+                ok ? "" : ", incomplete");
+        return ok;
+    }
+
+    bool listFiles(const std::string& dir, std::vector<std::string>& names) override {
+        names.clear();
+        const std::string p = path(dir);
+        DIR* d = opendir(p.c_str());
+        if (!d) {
+            logLine("WARN", "files: can't list %s (errno %d)", p.c_str(), errno);
+            return false;
+        }
+        while (const dirent* e = readdir(d)) {
+            if (e->d_type == DT_DIR) continue;
+            const std::string name(e->d_name);
+            if (name != "." && name != "..") names.push_back(name);
+        }
+        closedir(d);
+        return true;
+    }
+
+    bool readFile(const std::string& rel, size_t maxBytes, std::string& text) override {
+        text.clear();
+        FILE* f = std::fopen(path(rel).c_str(), "rb");
+        if (!f) return false;
+        char buf[16384];
+        size_t n = 0;
+        bool ok = true;
+        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) {
+            if (text.size() + n > maxBytes) {
+                ok = false;
+                break;
+            }
+            text.append(buf, n);
+        }
+        std::fclose(f);
+        return ok;
+    }
+
+private:
+    /** `rel` under the work folder, with the work folder's own separator. */
+    std::string path(const std::string& rel) const {
+        std::string p = root_ + rel;
+        if (root_.find('\\') != std::string::npos) {
+            for (char& c : p) {
+                if (c == '/') c = '\\';
+            }
+        }
+        return p;
+    }
+
+    std::string root_;
+};
+
 struct Module {
     HANDLE sim = 0;  // an integer in the MSFS WASM headers, not a pointer
     Director director;
     Controller controller{director};
+    WorkFolder folder;
     Context context;
     bool perFrame = false;
     double lastStatusWall = -1;
@@ -142,6 +232,11 @@ struct Module {
             g_logFile = std::fopen((work + "shot-director.log").c_str(), "w");
         }
         logLine("INFO", "Shot Director %s starting (work folder '%s')", SD_VERSION, work.c_str());
+        folder.setRoot(work);
+        controller.setFolder(&folder);
+        // Made now, so the player finds them before the first export or import.
+        folder.ensureDir(kExportsDir);
+        folder.ensureDir(kInboxDir);
         openSimConnect();
         if (fsCommBusRegister(kCommandEvent, &Module::onCommBusThunk, this)) {
             logLine("INFO", "CommBus: listening on %s", kCommandEvent);
