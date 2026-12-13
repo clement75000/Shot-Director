@@ -101,7 +101,9 @@ then S5, S6, S7 (2024 input events) and S12.
   a pack check in CI, and a tag-triggered workflow with trusted publishing. It is **not
   published yet**, and it will be when a tool outside this repository needs it (Remote Cockpit or
   another). Nothing in the add-on depends on npm. The steps are in CONTRIBUTING.md, "Releasing".
-- ⬜ App-Installer folder tools ("Open takes folder", "Import file…").
+- ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
+  `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
+  (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
 - ⬜ Launch packs, trailer and page; public release.
 
 ## Phase 3: Compose — ⬜
