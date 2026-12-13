@@ -7,7 +7,8 @@ workflow publishes the section whose heading matches the tag.
 
 ### Added
 
-- Take format v1 (`.sdtake`, `.sdpack`, `SD1.` share codes) with 19 built-in takes (CC0).
+- Take format v1 (`.sdtake`, `.sdpack`, `SD1.` share codes) with 20 built-in takes (CC0), among them Exterior cams: the
+  aircraft's own exterior cameras (CAM 1 to 13) in turn.
 - The WASM module plays takes every frame:
   - 6DOF moves and the aircraft's own views;
   - Stop gives the view back;
