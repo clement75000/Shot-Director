@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
 import { entry } from '../model/library.ts';
+import { savedRings } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
 import { memoryStore, type KeyValueStore } from '../storage.ts';
 import { App } from './App.tsx';
@@ -320,6 +321,30 @@ describe('Shape', () => {
         .load()
         .map((e) => e.take.title),
     ).toEqual(['Close orbit']);
+  });
+
+  it('keeps a LOD ring per aircraft, warns with it and plays with it', async () => {
+    await openShape();
+    // The default orbit goes 39 m out: inside 55 m, outside a 30 m ring.
+    expect(screen.getByText(/the 55 m ring/)).toBeTruthy();
+    expect(screen.getByText('For the FlyByWire A320neo')).toBeTruthy();
+    const smaller = screen.getByRole('button', { name: 'Smaller ring' });
+    for (let i = 0; i < 5; i++) fireEvent.click(smaller);
+    expect(screen.getByText(/the 30 m ring/)).toBeTruthy();
+    expect(screen.getByText(/past 30 m the simulator draws a simpler aircraft/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(bridge.sent.at(-1)).toMatchObject({ op: 'play', maxDistanceM: 30 });
+
+    // Another aircraft has its own ring; the first keeps its one, and so does the next session.
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.cessna);
+    });
+    expect(screen.getByText(/the 55 m ring/)).toBeTruthy();
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.parked);
+    });
+    expect(screen.getByText(/the 30 m ring/)).toBeTruthy();
+    expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 30 });
   });
 
   it('cancels a save and goes back to the takes', async () => {

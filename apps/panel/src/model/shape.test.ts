@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MAX_DISTANCE_M,
   DEFAULT_SHAPE_SIZE,
   PRESET_BY_ID,
   TEMPLATE_BY_ID,
@@ -58,7 +59,7 @@ describe('previewTake', () => {
     if (!roadside) throw new Error('no roadside');
     const size = DEFAULT_SHAPE_SIZE;
     const take = shapeTake(roadside, initialValues(roadside, size), size, { id: 'r', title: 'R' });
-    const parked = previewTake(take, size, status(FAKE_AIRCRAFT.parked));
+    const parked = previewTake(take, size, status(FAKE_AIRCRAFT.parked), DEFAULT_MAX_DISTANCE_M);
     expect(parked.trace.shots).toHaveLength(1);
     expect(parked.guards.map((g) => g.kind)).toEqual(['endsEarly']);
   });
@@ -70,7 +71,11 @@ describe('previewTake', () => {
     const values: ShapeValues = { side: 'left', sliders: { height: -20 } };
     const take = shapeTake(orbit, values, size, { id: 'o', title: 'O' });
     const lowest = (s: Status) =>
-      Math.min(...previewTake(take, size, s).trace.shots.flatMap((t) => t.points.map((p) => p[1])));
+      Math.min(
+        ...previewTake(take, size, s, DEFAULT_MAX_DISTANCE_M).trace.shots.flatMap((t) =>
+          t.points.map((p) => p[1]),
+        ),
+      );
     expect(lowest(status(FAKE_AIRCRAFT.flying))).toBeCloseTo(-20, 5);
     // 3.58 m from the reference point down to the ground, and the camera stays 1.5 m above it.
     expect(lowest(status(FAKE_AIRCRAFT.parked))).toBeCloseTo(-2.08, 2);

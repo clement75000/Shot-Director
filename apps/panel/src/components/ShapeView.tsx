@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MAX_DISTANCE_M,
   ORBIT,
   TEMPLATES,
   guardMessage,
@@ -21,12 +20,17 @@ import { PREVIEW_ID, previewTake, sizeFromStatus } from '../model/shape.ts';
 import type { Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { PathPreview } from './PathPreview.tsx';
+import { RingSetting } from './RingSetting.tsx';
 import { Slider } from './Slider.tsx';
 
 interface Props {
   readonly status: Status | null;
   /** A saved take to change, when it was shaped; otherwise a new one. */
   readonly editing: LibraryEntry | null;
+  /** This aircraft's LOD ring, and what it is set for (`null` while no aircraft is known). */
+  readonly ringM: number;
+  readonly ringFor: string | null;
+  readonly onRing: (m: number) => void;
   readonly onPreview: (take: Take) => void;
   readonly onSave: (take: Take, shape: ShapeRecipe) => void;
   readonly onClose: () => void;
@@ -54,7 +58,17 @@ function valueOf(template: Template, values: ShapeValues, size: ShapeSize, id: s
  * Shape (docs/ux-flows.md): a template, a few sliders, a drawing of the path and its guards, a
  * live preview in the simulator, and Save, which asks only for a title.
  */
-export function ShapeView({ status, editing, onPreview, onSave, onClose, now = Date.now }: Props) {
+export function ShapeView({
+  status,
+  editing,
+  ringM,
+  ringFor,
+  onRing,
+  onPreview,
+  onSave,
+  onClose,
+  now = Date.now,
+}: Props) {
   const [templateId, setTemplateId] = useState<TemplateId>(editing?.shape?.template ?? ORBIT.id);
   const template = templateById(templateId);
   // The status is a new object four times a second: keep the size until the aircraft's changes, so
@@ -75,7 +89,10 @@ export function ShapeView({ status, editing, onPreview, onSave, onClose, now = D
       }),
     [template, values, size, editing],
   );
-  const { trace, guards } = useMemo(() => previewTake(take, size, status), [take, size, status]);
+  const { trace, guards } = useMemo(
+    () => previewTake(take, size, status, ringM),
+    [take, size, status, ringM],
+  );
   const playable = availability(take, status);
 
   // While the preview plays, it follows the sliders: once they rest, it starts again with them
@@ -149,7 +166,8 @@ export function ShapeView({ status, editing, onPreview, onSave, onClose, now = D
           ))}
         </div>
         <p class="sd-muted sd-shape-desc">{template.description}</p>
-        <PathPreview trace={trace} size={size} ringM={DEFAULT_MAX_DISTANCE_M} />
+        <PathPreview trace={trace} size={size} ringM={ringM} />
+        <RingSetting ringM={ringM} aircraft={ringFor} onChange={onRing} />
         {guards.map((g) => (
           <p key={g.kind} class="sd-note sd-note--warn" role="status">
             <strong>Check: </strong>
