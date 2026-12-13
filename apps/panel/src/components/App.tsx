@@ -44,18 +44,30 @@ type Screen =
 export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
   const saved = useMemo(() => savedLibrary(store), [store]);
-  const [entries, setEntries] = useState<readonly LibraryEntry[]>(() => [
-    ...PRESET_ENTRIES,
-    ...saved.load(),
-  ]);
+  const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
+  const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ kind: 'library' });
   const [onlyPlayable, setOnlyPlayable] = useState(true);
   const [holdSec, setHoldSec] = useState(DEFAULT_HOLD_SEC);
   const [notice, setNotice] = useState<Notice | null>(null);
 
+  // The sim's storage answers only once the page is attached: read the saved takes then (keeping
+  // any added meanwhile), and never save before they are read, or the library would be emptied.
+  useEffect(
+    () =>
+      store.onReady(() => {
+        const stored = saved.load();
+        setEntries((current) => {
+          const keys = new Set(current.map((e) => e.key));
+          return [...current, ...stored.filter((e) => !keys.has(e.key))];
+        });
+        setLoaded(true);
+      }),
+    [store, saved],
+  );
   useEffect(() => {
-    saved.save(entries);
-  }, [saved, entries]);
+    if (loaded) saved.save(entries);
+  }, [saved, entries, loaded]);
 
   // Say why the last take ended, when it needs saying: once per ending (the module numbers them).
   const last = status?.last ?? null;

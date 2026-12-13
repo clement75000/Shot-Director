@@ -2,6 +2,7 @@ import { encodeShareCode, PRESET_BY_ID, type Take } from '@shot-director/take-fo
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
+import { entry } from '../model/library.ts';
 import { savedLibrary } from '../model/saved.ts';
 import { memoryStore, type KeyValueStore } from '../storage.ts';
 import { App } from './App.tsx';
@@ -140,6 +141,41 @@ describe('App', () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     expect(screen.getByText('Kept')).toBeTruthy();
+  });
+
+  it('reads the saved takes only once the store is ready, and saves nothing before', async () => {
+    const inner = memoryStore();
+    savedLibrary(inner).save([
+      entry('mine', { ...PRESET_BY_ID.get('gate-orbit')!, id: 'later', title: 'Later' }),
+    ]);
+    let becomeReady: (() => void) | null = null;
+    const writes: string[] = [];
+    const slow: KeyValueStore = {
+      get: (k) => (becomeReady === null ? inner.get(k) : null),
+      set: (k, v) => {
+        writes.push(k);
+        inner.set(k, v);
+      },
+      remove: (k) => {
+        writes.push(k);
+        inner.remove(k);
+      },
+      onReady: (callback) => {
+        becomeReady = callback;
+        return () => undefined;
+      },
+    };
+    render(<App bridge={bridge} store={slow} />);
+    await tick(300);
+    expect(screen.queryByText('Later')).toBeNull();
+    expect(writes).toEqual([]);
+    const ready = becomeReady as (() => void) | null;
+    becomeReady = null;
+    await act(() => {
+      ready?.();
+    });
+    expect(screen.getByText('Later')).toBeTruthy();
+    expect(writes).toEqual([]);
   });
 });
 

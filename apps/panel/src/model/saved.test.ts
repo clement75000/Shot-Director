@@ -35,6 +35,7 @@ function countingStore(): KeyValueStore & { writes: string[] } {
       writes.push(`-${key}`);
       inner.remove(key);
     },
+    onReady: (callback) => inner.onReady(callback),
   };
 }
 
@@ -101,6 +102,58 @@ describe('stores', () => {
     const deleted = vi.fn();
     simStore({ ...page, DeleteStoredData: deleted })?.remove('k');
     expect(deleted).toHaveBeenCalledWith('k');
+  });
+
+  it('wait for the sim to attach the page before reading', () => {
+    vi.useFakeTimers();
+    try {
+      let attached = false;
+      const listeners = new Map<string, () => void>();
+      const doc = {
+        addEventListener: (name: string, fn: () => void) => {
+          listeners.set(name, fn);
+        },
+        removeEventListener: (name: string) => {
+          listeners.delete(name);
+        },
+      };
+      const page = {
+        GetStoredData: () => (attached ? 'v' : null),
+        SetStoredData: () => null,
+        GetDataStorage: () => (attached ? {} : null),
+      };
+      const ready = vi.fn();
+      const store = simStore(page, doc);
+      store?.onReady(ready);
+      vi.advanceTimersByTime(2000);
+      expect(ready).not.toHaveBeenCalled();
+      // The sim's own event…
+      attached = true;
+      listeners.get('dataStorageReady')?.();
+      expect(ready).toHaveBeenCalledTimes(1);
+      expect(listeners.size).toBe(0);
+      vi.advanceTimersByTime(2000);
+      expect(ready).toHaveBeenCalledTimes(1);
+      // …or, if it came before anyone listened, the next look.
+      attached = false;
+      const late = vi.fn();
+      store?.onReady(late);
+      attached = true;
+      vi.advanceTimersByTime(500);
+      expect(late).toHaveBeenCalledTimes(1);
+      // Ready already: at once. Cancelled: never.
+      const now = vi.fn();
+      store?.onReady(now);
+      expect(now).toHaveBeenCalledTimes(1);
+      attached = false;
+      const cancelled = vi.fn();
+      store?.onReady(cancelled)();
+      attached = true;
+      vi.advanceTimersByTime(2000);
+      expect(cancelled).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('are missing outside the simulator', () => {

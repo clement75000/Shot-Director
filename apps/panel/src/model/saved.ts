@@ -85,10 +85,11 @@ export function savedLibrary(store: KeyValueStore): SavedLibrary {
       if (!parsed.success) return [];
       const loaded: LibraryEntry[] = [];
       for (const key of parsed.data.keys) {
-        const text = store.get(ENTRY_PREFIX + key);
-        const e = readEntry(text);
-        if (e && text !== null) {
-          written.set(e.key, text);
+        const e = readEntry(store.get(ENTRY_PREFIX + key));
+        if (e) {
+          // As it would be written now (the parser may order or migrate it): unchanged takes are
+          // then not written again.
+          written.set(e.key, writeEntry(e));
           loaded.push(e);
         }
       }
