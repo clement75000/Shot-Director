@@ -81,7 +81,11 @@ live (its ADR-0024):
 
 - Our 6DOF camera reads as a camera state outside 2–6 and 9.
 - When it doesn't show within 1.5 s (a menu, the replay), the take is dropped (`notShown`).
-- When the player picks a view, the take ends and that view is kept (`viewPicked`).
+- When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
+  the view keys do nothing while a take plays (spike S7), so this guards against anything else
+  that changes the camera; Stop is the player's way back.
+- When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
+  ends and the view comes back (`outOfRing`).
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
   watched for 1.5 s: written again on the first frame of the new mode, then at once on any frame
   that reads another view of that mode (at most 3 times). Measured on screen (A32NX, MSFS 2020):
@@ -121,7 +125,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 17.5 } | null,
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
 }
 ```
 

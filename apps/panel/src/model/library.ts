@@ -166,5 +166,7 @@ export function endMessage(reason: EndReason, message?: string): string | null {
       return 'The simulator did not show the camera. Close any menu or the replay, then try again.';
     case 'error':
       return message ?? 'Something went wrong in the Shot Director module.';
+    case 'outOfRing':
+      return 'Ended early: the aircraft went past the LOD ring. You can set the ring in Shape.';
   }
 }
