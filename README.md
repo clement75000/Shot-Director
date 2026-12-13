@@ -28,7 +28,7 @@ Unzip `shot-director-<version>.zip` into your Community folder, so you get
 
 | Path                   | What                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/take-format` | Take format v1: schema, migrations, evaluator (the reference), share codes, presets, golden vectors                                                                              |
+| `packages/take-format` | Take format v2: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; published to npm as `@shot-director/take-format`                            |
 | `apps/panel`           | The toolbar panel (Preact, bundled to ES2015 for the simulator's browser)                                                                                                        |
 | `wasm/`                | The module (C++17): plays takes every frame, CommBus + client data API                                                                                                           |
 | `package/`             | Package sources: the toolbar `.spb`, icon                                                                                                                                        |

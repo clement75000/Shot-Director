@@ -14,3 +14,7 @@ wasm/build/
 # fspackagetool output (only the .spb is kept, copied to package/InGamePanels)
 package/spb-project/Packages/
 package/spb-project/_PackageInt/
+
+# Built into the take-format package at pack time
+packages/take-format/LICENSE
+packages/take-format/.pack/

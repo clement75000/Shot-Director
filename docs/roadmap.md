@@ -93,7 +93,9 @@ then S5, S6, S7 (2024 input events) and S12.
   and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
 - ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
   Inbox files** reads `Inbox` (checked live in MSFS 2020, 2026-12-13).
-- ⬜ The npm package `@shot-director/take-format` published.
+- 🟡 The npm package `@shot-director/take-format`: ready to publish (built `dist` with types, a
+  pack check in CI, and a tag-triggered workflow with trusted publishing). The first version is
+  published by hand (CONTRIBUTING.md, "Releasing").
 - ⬜ App-Installer folder tools ("Open takes folder", "Import file…").
 - ⬜ Launch packs, trailer and page; public release.
 
