@@ -10,6 +10,14 @@ constexpr double kShowGraceSec = 1.5;
 constexpr double kViewGraceSec = 1.5;
 constexpr double kStopTimeoutSec = 0.5;
 constexpr double kRewriteSec[] = {0.3, 0.9};
+// After a mode change, the frames on which the view is written again as soon as the new mode
+// reads with the wrong view (its default, e.g. fixed 0): a cap, so a nearby seat the simulator
+// settles on is not fought.
+constexpr int kModeRewrites = 3;
+
+bool sameView(const CameraReading& a, const CameraReading& b) {
+    return a.state == b.state && a.viewType == b.viewType && a.viewIndex == b.viewIndex;
+}
 
 /** The view to give back when the one before the take is not one of the simulator's own. */
 constexpr CameraReading kCockpitPilot{2, 1, 0};
@@ -151,10 +159,28 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
             viewGraceEndWall_ = wallSec + kViewGraceSec;
             viewAdopted_ = false;
             shown_ = false;
+            modeRewrites_ = camera.state != view.state ? kModeRewrites : 0;
+            pending_.clear();  // the last shot's rewrites would bring its view back
             writeView(view, wallSec, out);
             return;
         }
-        if (wallSec < viewGraceEndWall_) return;
+        if (wallSec < viewGraceEndWall_) {
+            // A mode change completes after the view written with it: the new mode first shows
+            // its default view (fixed 0, above the aircraft, before window 13). Write ours again
+            // the moment the new mode reads, not 300 ms later.
+            if (modeRewrites_ > 0 && camera.state == expected_.state) {
+                if (sameView(camera, expected_)) {
+                    modeRewrites_ = 0;
+                } else {
+                    --modeRewrites_;
+                    SimCommand c;
+                    c.kind = SimCommand::Kind::WriteView;
+                    c.view = expected_;
+                    out.push_back(c);
+                }
+            }
+            return;
+        }
         if (!viewAdopted_) {
             // The simulator sometimes settles on a nearby view (seat 3 for seat 4): it counts as ours.
             viewAdopted_ = true;
@@ -162,10 +188,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
             if (isOwnCameraState(camera.state)) expected_ = camera;
             return;
         }
-        if (camera.state != expected_.state || camera.viewType != expected_.viewType ||
-            camera.viewIndex != expected_.viewIndex) {
-            end(EndReason::ViewPicked, false, wallSec, &out);
-        }
+        if (!sameView(camera, expected_)) end(EndReason::ViewPicked, false, wallSec, &out);
         return;
     }
     // A 6DOF shot.

@@ -8,7 +8,8 @@
 //   view back: the player chose that view;
 // - when the 6DOF camera does not show within 1.5 s (a menu, the replay), the take is dropped;
 // - after a camera mode change the view is written again 300 ms and 900 ms later (the mode
-//   change completes after the view written with it);
+//   change completes after the view written with it); and at once, on the first frames where the
+//   new mode reads with another view (its default, e.g. fixed 0), so that view only flashes;
 // - STOP takes effect on the next frame, or after 0.5 s if no frame comes.
 #pragma once
 
@@ -99,6 +100,8 @@ private:
     CameraReading expected_;
     double viewGraceEndWall_ = 0;
     bool viewAdopted_ = false;
+    // Frame rewrites left after a mode change (see director.cpp).
+    int modeRewrites_ = 0;
     // STOP requested, carried out on the next frame (or after 0.5 s).
     bool stopRequested_ = false;
     double stopWall_ = 0;

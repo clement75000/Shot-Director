@@ -57,7 +57,9 @@ live (its ADR-0024):
 - Our 6DOF camera reads as a camera state outside 2–6 and 9.
 - When it doesn't show within 1.5 s (a menu, the replay), the take is dropped (`notShown`).
 - When the player picks a view, the take ends and that view is kept (`viewPicked`).
-- After a camera mode change, the view is written again 300 ms and 900 ms later.
+- After a camera mode change, the view is written again 300 ms and 900 ms later, and at once on
+  the first frames where the new mode reads with its default view (fixed 0, above the aircraft),
+  so that view only flashes for a frame. A new view shot drops the last shot's pending rewrites.
 - Stop takes effect on the next frame, or after 0.5 s when paused, and gives back the view from
   before the take. If that wasn't one of the simulator's views, the cockpit view comes back.
 
