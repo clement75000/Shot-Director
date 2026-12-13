@@ -48,6 +48,9 @@ cmake -S wasm -B wasm/build/native && cmake --build wasm/build/native && ctest -
 pnpm package --allow-missing-wasm --allow-missing-spb   # out/shot-director-<version>.zip
 ```
 
+On Windows with the MSFS SDK installed, `pwsh scripts/build-local.ps1 [-Install]` builds
+everything with the SDK's own clang and can install the package in your Community folder.
+
 The WASM build needs the MSFS SDK and clang 17 (`wasm/build-wasm.sh`); CI does it. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 

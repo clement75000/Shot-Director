@@ -1,3 +1,5 @@
+// First: the sim's browser lacks some functions the other modules call while loading.
+import './polyfills.ts';
 import { render } from 'preact';
 import { createCommBusBridge, type Bridge, type RegisterCommBusListener } from './bridge.ts';
 import { App } from './components/App.tsx';

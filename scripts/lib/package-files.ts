@@ -68,3 +68,64 @@ export function manifestJson(version: string, totalSize: number): string {
 export function sourceHash(xml: string): string {
   return createHash('sha256').update(xml.replace(/\r\n/g, '\n')).digest('hex');
 }
+
+/**
+ * What the simulator's WASM loader needs the module to export. The sim copies data into the module
+ * with malloc/free and runs its static constructors through __wasm_call_ctors; without these the
+ * module is found but never starts, and nothing is logged.
+ */
+export const REQUIRED_WASM_EXPORTS = [
+  'module_init',
+  'module_deinit',
+  'malloc',
+  'free',
+  '__wasm_call_ctors',
+  '__indirect_function_table',
+  'memory',
+];
+
+/** The names in a WASM binary's export section (section 7), in order. Throws on a malformed file. */
+export function wasmExportNames(bytes: Uint8Array): string[] {
+  let at = 0;
+  const byte = (): number => {
+    const b = bytes[at++];
+    if (b === undefined) throw new Error('WASM file ends early');
+    return b;
+  };
+  const u32 = (): number => {
+    let result = 0;
+    for (let shift = 0; shift < 35; shift += 7) {
+      const b = byte();
+      result += (b & 0x7f) * 2 ** shift;
+      if ((b & 0x80) === 0) return result;
+    }
+    throw new Error('WASM LEB128 number too long');
+  };
+  const MAGIC = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  if (!MAGIC.every((b) => byte() === b)) throw new Error('not a WASM 1.0 module');
+  const decoder = new TextDecoder();
+  while (at < bytes.length) {
+    const id = byte();
+    const size = u32();
+    const end = at + size;
+    if (id === 7) {
+      const names: string[] = [];
+      for (let count = u32(); count > 0; count--) {
+        const length = u32();
+        names.push(decoder.decode(bytes.subarray(at, at + length)));
+        at += length;
+        byte(); // kind: function, table, memory or global
+        u32(); // index
+      }
+      return names;
+    }
+    at = end;
+  }
+  return [];
+}
+
+/** The required exports `exportNames` lacks, in REQUIRED_WASM_EXPORTS order. */
+export function missingWasmExports(exportNames: readonly string[]): string[] {
+  const have = new Set(exportNames);
+  return REQUIRED_WASM_EXPORTS.filter((name) => !have.has(name));
+}
