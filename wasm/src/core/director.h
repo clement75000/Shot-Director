@@ -3,7 +3,8 @@
 // SimCommands it returns, so all of this is tested natively (wasm/tests).
 //
 // Behaviour carried over from Remote-Cockpit ADR-0024, found live in MSFS 2020:
-// - a take ends when its time is up, or on STOP: the view from before the take comes back;
+// - a take ends when its time is up, or on STOP: the view from before the take comes back (also
+//   when a fixed camera loses the aircraft at the LOD ring first: OutOfRing);
 // - when the player picks a view (the camera stops showing ours), the take ends WITHOUT giving the
 //   view back: the player chose that view;
 // - when the 6DOF camera does not show within 1.5 s (a menu, the replay), the take is dropped;
@@ -42,7 +43,8 @@ struct SimCommand {
     CameraReading view;
 };
 
-enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error };
+// OutOfRing: a fixed camera lost the aircraft at the LOD ring before the take's time was up.
+enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing };
 const char* endReasonName(EndReason reason);
 
 struct EndRecord {

@@ -156,5 +156,6 @@ describe('formatting', () => {
     expect(endMessage('notShown')).toContain('menu or the replay');
     expect(endMessage('error', 'Boom')).toBe('Boom');
     expect(endMessage('error')).toContain('went wrong');
+    expect(endMessage('outOfRing')).toContain('LOD ring');
   });
 });

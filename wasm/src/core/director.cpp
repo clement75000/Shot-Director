@@ -60,6 +60,7 @@ const char* endReasonName(EndReason reason) {
         case EndReason::NotShown: return "notShown";
         case EndReason::Replaced: return "replaced";
         case EndReason::Error: return "error";
+        case EndReason::OutOfRing: return "outOfRing";
     }
     return "error";
 }
@@ -179,7 +180,8 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
     elapsed_ = simTimeSec - simStart_;
     const Frame f = run_->frame(elapsed_, pose);
     if (f.kind == Frame::Kind::None) {
-        end(EndReason::Finished, true, wallSec, &out);
+        // Before its time is up, only a fixed camera past the LOD ring gives no frame.
+        end(elapsed_ < run_->durationSec() ? EndReason::OutOfRing : EndReason::Finished, true, wallSec, &out);
         return;
     }
     if (f.kind == Frame::Kind::View) {
