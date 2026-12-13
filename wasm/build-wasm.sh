@@ -41,8 +41,11 @@ cflags=(
   -fno-exceptions -fms-extensions -fvisibility=hidden
   -ffunction-sections -fdata-sections -fno-stack-protector -mbulk-memory
   -Wall -Wextra -Werror -Wno-unused-parameter
-  -I "$sdk/WASM/include"
-  -I "$sdk/SimConnect SDK/include"
+  # SimConnect.h marks callbacks __stdcall (CALLBACK), meaningless on wasm32: allowed, and the
+  # SDK is included as system headers so its own warnings don't fail our build.
+  -Wno-ignored-attributes
+  -isystem "$sdk/WASM/include"
+  -isystem "$sdk/SimConnect SDK/include"
   -I "$here/src/core"
 )
 

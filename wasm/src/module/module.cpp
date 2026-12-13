@@ -13,6 +13,7 @@
 // src/core and is tested natively.
 #include <MSFS/MSFS.h>
 #include <MSFS/MSFS_CommBus.h>
+#include <MSFS/MSFS_WindowsTypes.h>  // DWORD, HANDLE…: before SimConnect.h
 #include <SimConnect.h>
 
 #include <cstdarg>
@@ -73,6 +74,13 @@ struct CameraWrite {
 
 FILE* g_logFile = nullptr;
 
+/** Length of a string in a fixed buffer that may lack its NUL (strnlen is POSIX, not C++). */
+size_t boundedLength(const char* text, size_t max) {
+    size_t n = 0;
+    while (n < max && text[n] != '\0') ++n;
+    return n;
+}
+
 void logLine(const char* level, const char* fmt, ...) {
     char msg[512];
     va_list args;
@@ -101,7 +109,7 @@ std::string findWorkDir() {
 }
 
 struct Module {
-    HANDLE sim = nullptr;
+    HANDLE sim = 0;  // an integer in the MSFS WASM headers, not a pointer
     Director director;
     Controller controller{director};
     Context context;
@@ -128,7 +136,7 @@ struct Module {
     void shutdown() {
         fsCommBusUnregister(kCommandEvent, &Module::onCommBusThunk);
         if (sim) SimConnect_Close(sim);
-        sim = nullptr;
+        sim = 0;
         logLine("INFO", "Shot Director stopped after %lu frames", frames);
         if (g_logFile) std::fclose(g_logFile);
         g_logFile = nullptr;
@@ -139,9 +147,9 @@ struct Module {
     }
 
     void openSimConnect() {
-        if (FAILED(SimConnect_Open(&sim, "Shot Director", nullptr, 0, 0, 0))) {
+        if (FAILED(SimConnect_Open(&sim, "Shot Director", 0, 0, 0, 0))) {
             logLine("ERROR", "SimConnect_Open failed: nothing will work");
-            sim = nullptr;
+            sim = 0;
             return;
         }
         const char* vars[][2] = {
@@ -287,7 +295,7 @@ struct Module {
                     onFrameData(*reinterpret_cast<const FrameData*>(&obj->dwData));
                 } else if (obj->dwRequestID == REQ_TITLE) {
                     const auto* t = reinterpret_cast<const TitleData*>(&obj->dwData);
-                    context.aircraft.title.assign(t->title, strnlen(t->title, sizeof t->title));
+                    context.aircraft.title.assign(t->title, boundedLength(t->title, sizeof t->title));
                 }
                 break;
             }
@@ -295,7 +303,7 @@ struct Module {
                 auto* cd = reinterpret_cast<SIMCONNECT_RECV_CLIENT_DATA*>(data);
                 if (cd->dwRequestID == REQ_COMMAND_AREA) {
                     const char* json = reinterpret_cast<const char*>(&cd->dwData);
-                    onCommand(json, strnlen(json, kAreaSize), false);
+                    onCommand(json, boundedLength(json, kAreaSize), false);
                 }
                 break;
             }
