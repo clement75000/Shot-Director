@@ -65,7 +65,7 @@ nothing should need a manual.
 - **Safe**:
   - Stop always gives back the view from before.
   - Choosing a view yourself ends the take and keeps your view.
-- **English first, then French**.
+- **English only**: the panel is not translated.
 - **Accessible**: keyboard navigation, readable contrast, and no meaning carried by colour alone.
 
 ## Out of scope for v1.0
