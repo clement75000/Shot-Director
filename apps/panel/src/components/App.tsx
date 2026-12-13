@@ -50,6 +50,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const [onlyPlayable, setOnlyPlayable] = useState(true);
   const [holdSec, setHoldSec] = useState(DEFAULT_HOLD_SEC);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [sharingKey, setSharingKey] = useState<string | null>(null);
 
   // The sim's storage answers only once the page is attached: read the saved takes then (keeping
   // any added meanwhile), and never save before they are read, or the library would be emptied.
@@ -101,6 +102,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
   };
   const remove = (removed: LibraryEntry): void => {
     const at = entries.findIndex((e) => e.key === removed.key);
+    if (sharingKey === removed.key) setSharingKey(null);
     setEntries((current) => current.filter((e) => e.key !== removed.key));
     setNotice({
       text: `Removed “${removed.take.title}”.`,
@@ -172,6 +174,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
             status={status}
             onlyPlayable={onlyPlayable}
             holdSec={holdSec}
+            sharingKey={sharingKey}
+            onShare={(e) => {
+              setSharingKey(e ? e.key : null);
+            }}
             onPlay={(e) => {
               playTake(e.take);
             }}
@@ -186,6 +192,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             class="sd-btn sd-btn--primary sd-shape-open"
             onClick={() => {
               setNotice(null);
+              setSharingKey(null);
               setScreen({ kind: 'shape', editing: null });
             }}
           >

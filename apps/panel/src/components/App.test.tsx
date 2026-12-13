@@ -1,4 +1,9 @@
-import { encodeShareCode, PRESET_BY_ID, type Take } from '@shot-director/take-format';
+import {
+  decodeShareCode,
+  encodeShareCode,
+  PRESET_BY_ID,
+  type Take,
+} from '@shot-director/take-format';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
@@ -99,6 +104,39 @@ describe('App', () => {
     fireEvent.input(field, { target: { value: 'garbage' } });
     fireEvent.submit(field.closest('form')!);
     expect(screen.getByRole('status').textContent).toBe('A share code starts with SD1.');
+  });
+
+  it('shares an imported take as a code, and copies it', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const mine: Take = { ...PRESET_BY_ID.get('high-orbit')!, id: 'my-orbit', title: 'My orbit' };
+    const field = screen.getByLabelText('Share code');
+    fireEvent.input(field, { target: { value: encodeShareCode(mine) } });
+    fireEvent.submit(field.closest('form')!);
+    // Presets are in every library: only the player's and imported takes have Share.
+    expect(screen.queryByRole('button', { name: 'Share High orbit' })).toBeNull();
+
+    const share = screen.getByRole('button', { name: 'Share My orbit' });
+    fireEvent.click(share);
+    expect(share.getAttribute('aria-expanded')).toBe('true');
+    const code = screen.getByLabelText<HTMLInputElement>('Share code for “My orbit”');
+    const decoded = decodeShareCode(code.value);
+    expect(decoded.ok && decoded.value).toEqual({ kind: 'take', take: mine });
+
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(screen.getByText('Copied. Paste it in a chat or a comment.')).toBeTruthy();
+    execCommand.mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(screen.getByText('Could not copy: the code is selected, press Ctrl+C.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByLabelText('Share code for “My orbit”')).toBeNull();
+    fireEvent.click(share);
+    fireEvent.click(share);
+    expect(screen.queryByLabelText('Share code for “My orbit”')).toBeNull();
   });
 
   it('follows the aircraft and the simulator', async () => {

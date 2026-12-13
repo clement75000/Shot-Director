@@ -126,6 +126,9 @@ export function upsertEntry(entries: readonly LibraryEntry[], added: LibraryEntr
 /** Takes the player can remove: theirs and the imported ones, never the presets. */
 export const removable = (e: LibraryEntry): boolean => e.source !== 'preset';
 
+/** Takes the player can share: the same ones (every player already has the presets). */
+export const shareable = removable;
+
 /** 0:24, 1:05, 12:00. */
 export function formatSeconds(sec: number): string {
   const whole = Math.max(0, Math.round(sec));

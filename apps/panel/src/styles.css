@@ -37,6 +37,13 @@ ingame-ui,
   overflow: hidden;
 }
 
+/* Coherent GT does not resolve a percentage height inside the window's content: the root would take
+   its content's height, and the list would never scroll. A flex column gives it the window's. */
+.sd-mount {
+  display: flex;
+  flex-direction: column;
+}
+
 button,
 input {
   font: inherit;
@@ -51,9 +58,10 @@ input:focus-visible {
 
 .sd-root {
   display: flex;
+  flex: 1 1 0px;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+  min-height: 0;
   padding: 10px;
   background: var(--sd-bg);
   color: var(--sd-text);
@@ -370,6 +378,28 @@ input:focus-visible {
 }
 .sd-import .sd-note {
   margin: 6px 0 0;
+}
+
+/* ---- a take's share code, under its row */
+.sd-take-share {
+  margin: -2px 0 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--sd-surface);
+}
+.sd-take-share .sd-input {
+  font-family: monospace;
+  font-size: 12px;
+}
+.sd-take-share .sd-note {
+  margin: 6px 0 0;
+}
+.sd-btn--row-on {
+  border-color: var(--sd-accent);
+  color: var(--sd-text);
+}
+.sd-take-share .sd-btn--primary {
+  margin-right: 8px;
 }
 
 /* ---- notices with an action (Undo) */

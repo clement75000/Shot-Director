@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import {
   GROUP_LABELS,
   availability,
@@ -7,6 +8,7 @@ import {
   type LibraryEntry,
 } from '../model/library.ts';
 import type { Status } from '../protocol.ts';
+import { ShareCode } from './ShareCode.tsx';
 import { TakeRow } from './TakeRow.tsx';
 
 interface Props {
@@ -14,9 +16,12 @@ interface Props {
   readonly status: Status | null;
   readonly onlyPlayable: boolean;
   readonly holdSec: number;
+  /** The take whose share code is shown, by its library key. */
+  readonly sharingKey: string | null;
   readonly onPlay: (entry: LibraryEntry) => void;
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
+  readonly onShare: (entry: LibraryEntry | null) => void;
 }
 
 /** The library, grouped by where each take works. */
@@ -25,9 +30,11 @@ export function TakeList({
   status,
   onlyPlayable,
   holdSec,
+  sharingKey,
   onPlay,
   onEdit,
   onRemove,
+  onShare,
 }: Props) {
   const groups = groupEntries(entries, status, onlyPlayable);
   if (groups.length === 0) {
@@ -47,17 +54,32 @@ export function TakeList({
           <h2 class="sd-group-title">{GROUP_LABELS[group]}</h2>
           <ul class="sd-takes">
             {inGroup.map((e) => (
-              <TakeRow
-                key={e.key}
-                entry={e}
-                availability={availability(e.take, status)}
-                length={takeLength(e.take, holdSec)}
-                fit={fitLabel(e.take, status)}
-                active={playingId === e.take.id}
-                onPlay={onPlay}
-                onEdit={onEdit}
-                onRemove={onRemove}
-              />
+              <Fragment key={e.key}>
+                <TakeRow
+                  entry={e}
+                  availability={availability(e.take, status)}
+                  length={takeLength(e.take, holdSec)}
+                  fit={fitLabel(e.take, status)}
+                  active={playingId === e.take.id}
+                  sharing={sharingKey === e.key}
+                  onPlay={onPlay}
+                  onEdit={onEdit}
+                  onRemove={onRemove}
+                  onShare={(shared) => {
+                    onShare(sharingKey === shared.key ? null : shared);
+                  }}
+                />
+                {sharingKey === e.key && (
+                  <li class="sd-take-share">
+                    <ShareCode
+                      take={e.take}
+                      onClose={() => {
+                        onShare(null);
+                      }}
+                    />
+                  </li>
+                )}
+              </Fragment>
             ))}
           </ul>
         </section>

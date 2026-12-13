@@ -96,8 +96,10 @@ The seven templates:
 
 ## Share (Phase 2)
 
-- On a take: **Copy code** (to the clipboard, or shown selected for Ctrl+C) and **Export file**
-  (written to the work folder's Exports).
+- On the player's takes and imported ones (not the presets, which everyone has): **Share** opens
+  the take's `SD1.` code under its row. **Copy** puts it on the clipboard and gives the keys back
+  to the simulator; if the copy fails, the code stays selected for Ctrl+C. ✓
+- On a take: **Export file** (written to the work folder's Exports).
 - On the library: **Make a pack** of the selected takes, with title, author and licence.
 
 ## Direct (Phase 4)
