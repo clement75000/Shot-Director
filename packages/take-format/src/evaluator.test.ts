@@ -299,6 +299,24 @@ describe('createRun', () => {
       view: { type: 'pilot', index: 4 },
     });
   });
+
+  it('cuts through the 13 exterior aircraft cameras, CAM 1 to 13', () => {
+    const cams = preset('exterior-cams');
+    expect(takeDurationSec(cams)).toBe(13 * 6);
+    expect(cams.when).toEqual({});
+    const run = createRun(cams, { holdSec: 2 });
+    expect(run.frame(0, parked)).toEqual({
+      kind: 'view',
+      shot: 0,
+      view: { type: 'fixed', index: 0 },
+    });
+    expect(run.frame(24.5, parked)).toEqual({
+      kind: 'view',
+      shot: 12,
+      view: { type: 'fixed', index: 12 },
+    });
+    expect(run.frame(26.1, parked)).toBeNull();
+  });
 });
 
 describe('presets', () => {

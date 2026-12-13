@@ -3,7 +3,7 @@
 **Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the
 in-game toolbar, for any aircraft.**
 
-> Phase 0 (foundations). The package plays the 19 built-in takes and imports share codes. See
+> Phase 0 (foundations). The package plays the 20 built-in takes and imports share codes. See
 > [docs/roadmap.md](docs/roadmap.md) for what comes next, and [docs/spikes.md](docs/spikes.md) for
 > what is being checked in the simulators right now.
 

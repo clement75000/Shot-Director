@@ -2,7 +2,7 @@ import type { Vec3 } from './geometry.ts';
 import { FORMAT_VERSION, TAKE_FORMAT, type Look, type Shot, type Take } from './schema.ts';
 
 /**
- * The starter library: the 19 camera plans Remote-Cockpit flew live on the FlyByWire A32NX
+ * The starter library: the 20 camera plans Remote-Cockpit flew live on the FlyByWire A32NX
  * (ADR-0024 there), as takes. They were made on an A320 (wingspan 35.8 m, length 37.6 m) and scale
  * to the aircraft flown now. Not measured live yet, from A320 drawings: nose tip about 17.5 m ahead
  * of the reference point, tail cone 20 m behind, engine intakes 5.7 m out and 3 m ahead, main gear
@@ -492,6 +492,23 @@ export const PRESETS: readonly Take[] = [
       { kind: 'view', durationSec: 6, view: { type: 'fixed', index: 14 } },
       { kind: 'view', durationSec: 6, view: { type: 'pilot', index: 1 } },
     ],
+  }),
+  preset({
+    id: 'exterior-cams',
+    title: 'Exterior cams',
+    description:
+      'The aircraft’s own cameras around it, CAM 1 to 13, cutting from one to the next. Camera numbers are the A32NX’s: other aircraft may show other views.',
+    tags: ['exterior', 'cuts', 'a32nx'],
+    holds: true,
+    scaleBy: 'none',
+    when: {},
+    // A32NX, found live: fixed cameras 0 to 12 (CAM 1 to 13 in the simulator) are outside the
+    // aircraft, 13 to 18 are the passenger windows (Seats & windows).
+    shots: Array.from({ length: 13 }, (_, index): Shot => ({
+      kind: 'view',
+      durationSec: 6,
+      view: { type: 'fixed', index },
+    })),
   }),
 ];
 
