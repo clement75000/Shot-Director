@@ -109,7 +109,7 @@ std::string findWorkDir() {
 }
 
 struct Module {
-    HANDLE sim = nullptr;
+    HANDLE sim = 0;  // an integer in the MSFS WASM headers, not a pointer
     Director director;
     Controller controller{director};
     Context context;
@@ -136,7 +136,7 @@ struct Module {
     void shutdown() {
         fsCommBusUnregister(kCommandEvent, &Module::onCommBusThunk);
         if (sim) SimConnect_Close(sim);
-        sim = nullptr;
+        sim = 0;
         logLine("INFO", "Shot Director stopped after %lu frames", frames);
         if (g_logFile) std::fclose(g_logFile);
         g_logFile = nullptr;
@@ -147,9 +147,9 @@ struct Module {
     }
 
     void openSimConnect() {
-        if (FAILED(SimConnect_Open(&sim, "Shot Director", nullptr, 0, 0, 0))) {
+        if (FAILED(SimConnect_Open(&sim, "Shot Director", 0, 0, 0, 0))) {
             logLine("ERROR", "SimConnect_Open failed: nothing will work");
-            sim = nullptr;
+            sim = 0;
             return;
         }
         const char* vars[][2] = {
