@@ -173,7 +173,7 @@ and the zip contains `modules/shot-director.wasm`.
 
 | Spike                    | 2020                          | 2024           | Notes                                                                      |
 | ------------------------ | ----------------------------- | -------------- | -------------------------------------------------------------------------- |
-| S1 6DOF from WASM        |                               |                |                                                                            |
+| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)          |                | Gate orbit to the end, Stop, replace; driven over client data              |
 | S2 CommBus               |                               |                |                                                                            |
 | S3 panel lifecycle       |                               |                |                                                                            |
 | S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX)      |                | Eyepoint read live; shape estimated; checked by screenshots on both        |
