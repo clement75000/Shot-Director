@@ -1,4 +1,10 @@
-import { documentTakes, parseDocument, type Take } from '@shot-director/take-format';
+import {
+  PACK_FORMAT,
+  documentTakes,
+  parseDocument,
+  type Pack,
+  type Take,
+} from '@shot-director/take-format';
 import { importMessage } from './library.ts';
 
 /**
@@ -20,8 +26,20 @@ export const WORK_FOLDER_PATHS: readonly { readonly store: string; readonly path
   },
 ];
 
-/** The file a take is saved as: its id, which is already a safe file name. */
-export const exportFileName = (take: Take): string => `${take.id}.sdtake`;
+/**
+ * The file a take or pack is saved as: a take's id is already a safe name; a pack is named after
+ * its title (`[a-z0-9-]`, as the module wants). Saving again replaces the file.
+ */
+export function exportFileName(doc: Take | Pack): string {
+  if (doc.format !== PACK_FORMAT) return `${doc.id}.sdtake`;
+  const stem = doc.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+  return `${stem || 'pack'}.sdpack`;
+}
 
 export interface InboxResult {
   readonly takes: readonly Take[];

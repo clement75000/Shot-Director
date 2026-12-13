@@ -250,6 +250,28 @@ async function run(cdp: Cdp): Promise<void> {
       'the imported take is in the library',
     );
   }
+  // Make a pack: the browser packs the imported take; the sim only opens the page and comes back.
+  check((await cdp.eval(js.click('Make a pack'))) === true, 'Make a pack opens');
+  await sleep(300);
+  if (target === 'browser') {
+    await cdp.eval(js.click('Pick all'));
+    await cdp.eval(
+      `(function(){var f=document.getElementById('sd-pack-title');` +
+        `var set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;` +
+        `set.call(f,'Smoke pack');f.dispatchEvent(new Event('input',{bubbles:true}));return true})()`,
+    );
+    await sleep(300);
+    const code = text(await cdp.eval(js.values('#sd-share-code')));
+    check(
+      code.startsWith('SD1.'),
+      'the pack has a share code',
+      `${String(code.length)} characters`,
+    );
+    await screenshot(cdp, '4-pack');
+  }
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from the pack');
+  await sleep(300);
+
   const errors = cdp.console.filter((line) => line.startsWith('error'));
   check(errors.length === 0, 'no console errors', errors.join(' | '));
 }

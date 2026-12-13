@@ -1,4 +1,4 @@
-import { PRESETS, serializeDocument, type Take } from '@shot-director/take-format';
+import { PRESETS, serializeDocument, type Pack, type Take } from '@shot-director/take-format';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
@@ -27,6 +27,7 @@ import { ImportCode } from './ImportCode.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
 import type { SaveResult } from './ShareCode.tsx';
+import { PackView } from './PackView.tsx';
 import { SettingsView, type FolderList } from './SettingsView.tsx';
 import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
@@ -52,7 +53,8 @@ interface Notice {
 type Screen =
   | { readonly kind: 'library' }
   | { readonly kind: 'shape'; readonly editing: LibraryEntry | null }
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'pack' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
@@ -128,9 +130,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setEntries((current) => mergeImported(current, takes));
     setOnlyPlayable(false);
   };
-  const saveFile = (take: Take): Promise<SaveResult> =>
+  const saveFile = (doc: Take | Pack): Promise<SaveResult> =>
     bridge
-      .send({ op: 'export', file: exportFileName(take), text: serializeDocument(take) })
+      .send({ op: 'export', file: exportFileName(doc), text: serializeDocument(doc) })
       .then((reply) =>
         reply.ok
           ? { ok: true, text: `Saved ${reply.file ?? 'the file'} in ${WORK_FOLDER}.` }
@@ -204,7 +206,15 @@ export function App({ bridge, store, now = Date.now }: Props) {
           )}
         </div>
       )}
-      {screen.kind === 'settings' ? (
+      {screen.kind === 'pack' ? (
+        <PackView
+          entries={entries.filter((e) => e.source !== 'preset')}
+          onSave={saveFile}
+          onClose={() => {
+            setScreen({ kind: 'library' });
+          }}
+        />
+      ) : screen.kind === 'settings' ? (
         <SettingsView
           onList={listFolder}
           onInbox={importInbox}
@@ -271,6 +281,17 @@ export function App({ bridge, store, now = Date.now }: Props) {
               }}
             >
               Shape a new take
+            </button>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary sd-settings-open"
+              onClick={() => {
+                setNotice(null);
+                setSharingKey(null);
+                setScreen({ kind: 'pack' });
+              }}
+            >
+              Make a pack
             </button>
             <button
               type="button"

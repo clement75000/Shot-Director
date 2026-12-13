@@ -16,6 +16,8 @@ workflow publishes the section whose heading matches the tag.
   hold time, share-code import, and module and aircraft status.
 - Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
   **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
+- Make a pack: pick your own and imported takes, give a title, author and licence, then copy the
+  pack's share code or save it as an `.sdpack` in Exports.
 - A Settings page: the work folder's path with Copy, what is in its Inbox and Exports, the LOD ring
   of each aircraft with Reset, and the module's version.
 - Client data API for external apps (Remote Cockpit).
