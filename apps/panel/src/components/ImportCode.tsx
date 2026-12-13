@@ -1,15 +1,18 @@
 import { decodeShareCode, documentTakes, type Take } from '@shot-director/take-format';
 import { useState } from 'preact/hooks';
+import { importMessage } from '../model/library.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
+  /** The aircraft type flown now (`ATC MODEL`), when known. */
+  readonly model: string | undefined;
 }
 
 const FIELD_ID = 'sd-import-code';
 
 /** Paste a share code (SD1.…) to add its takes to the library. */
-export function ImportCode({ onImport }: Props) {
+export function ImportCode({ onImport, model }: Props) {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -23,13 +26,7 @@ export function ImportCode({ onImport }: Props) {
     const takes = documentTakes(result.value);
     onImport(takes);
     setCode('');
-    setMessage({
-      ok: true,
-      text:
-        takes.length === 1
-          ? `Added “${takes[0]?.title ?? ''}”.`
-          : `Added ${String(takes.length)} takes.`,
-    });
+    setMessage({ ok: true, text: importMessage(takes, model) });
   };
 
   return (

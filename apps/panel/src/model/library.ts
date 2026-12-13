@@ -1,4 +1,10 @@
-import { fitTo, takeDurationSec, takeMismatch, type Take } from '@shot-director/take-format';
+import {
+  fitTo,
+  takeDurationSec,
+  takeForAircraft,
+  takeMismatch,
+  type Take,
+} from '@shot-director/take-format';
 import type { EndReason, Status } from '../protocol.ts';
 
 /**
@@ -46,18 +52,48 @@ export function availability(take: Take, status: Status | null): Availability {
   return reason === null ? { playable: true } : { playable: false, reason };
 }
 
-/** Entries grouped in display order, optionally only those that can play now. */
+/**
+ * The entries for the aircraft flown now: takes bound to other aircraft types are not listed at
+ * all (nor before the aircraft is known).
+ */
+export function entriesForAircraft(
+  entries: readonly LibraryEntry[],
+  status: Status | null,
+): LibraryEntry[] {
+  const model = status?.aircraft?.model;
+  return entries.filter((e) => takeForAircraft(e.take, model));
+}
+
+/** Entries for this aircraft grouped in display order, optionally only those that can play now. */
 export function groupEntries(
   entries: readonly LibraryEntry[],
   status: Status | null,
   onlyPlayable: boolean,
 ): { readonly group: Group; readonly entries: readonly LibraryEntry[] }[] {
+  const listed = entriesForAircraft(entries, status);
   return GROUP_ORDER.map((group) => ({
     group,
-    entries: entries.filter(
+    entries: listed.filter(
       (e) => groupOf(e.take) === group && (!onlyPlayable || availability(e.take, status).playable),
     ),
   })).filter((g) => g.entries.length > 0);
+}
+
+/**
+ * What the panel says after an import. Takes for other aircraft are added but not listed, so it
+ * says where they went.
+ */
+export function importMessage(takes: readonly Take[], model: string | undefined): string {
+  const added =
+    takes.length === 1
+      ? `Added “${takes[0]?.title ?? ''}”.`
+      : `Added ${String(takes.length)} takes.`;
+  const hidden = takes.filter((t) => !takeForAircraft(t, model)).length;
+  if (hidden === 0) return added;
+  if (hidden === takes.length) {
+    return `${added} ${takes.length === 1 ? 'It is' : 'They are'} for other aircraft: shown when you fly one.`;
+  }
+  return `${added} ${String(hidden)} of them ${hidden === 1 ? 'is' : 'are'} for other aircraft: shown when you fly one.`;
 }
 
 /** Adds imported takes; a take imported again replaces the earlier copy. */

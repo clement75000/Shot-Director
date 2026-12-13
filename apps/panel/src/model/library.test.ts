@@ -7,7 +7,9 @@ import {
   entry,
   fitLabel,
   formatSeconds,
+  entriesForAircraft,
   groupEntries,
+  importMessage,
   groupOf,
   mergeImported,
   takeLength,
@@ -25,6 +27,14 @@ const a320 = { title: 'A320', model: 'A20N', wingspanM: 35.8 };
 const parked = status({ ...a320, onGround: true, groundSpeedKt: 0 });
 const flying = status({ ...a320, onGround: false, groundSpeedKt: 250 });
 const preset = (id: string): Take => PRESET_BY_ID.get(id)!;
+
+const ct = status({
+  title: 'FlightDesignCT Asobo',
+  model: 'FDCT',
+  wingspanM: 8.5,
+  onGround: true,
+  groundSpeedKt: 0,
+});
 
 describe('availability', () => {
   it('waits for the module, the simulator and a flight', () => {
@@ -50,20 +60,41 @@ describe('availability', () => {
     });
   });
 
-  it('greys out a take bound to other aircraft', () => {
-    const ct = status({
-      title: 'FlightDesignCT Asobo',
-      model: 'FDCT',
-      wingspanM: 8.5,
-      onGround: true,
-      groundSpeedKt: 0,
-    });
+  it('greys out a take bound to other aircraft, should one be played', () => {
     expect(availability(preset('engine'), parked)).toEqual({ playable: true });
     expect(availability(preset('engine'), ct)).toEqual({
       playable: false,
       reason: 'Only for the A19N, A20N, A21N, A319, A320, A321.',
     });
     expect(availability(preset('gate-orbit'), ct)).toEqual({ playable: true });
+  });
+});
+
+describe('takes for other aircraft', () => {
+  const entries = PRESETS.map((t) => entry('preset', t));
+  const ids = (s: Status | null) => entriesForAircraft(entries, s).map((e) => e.take.id);
+
+  it('are not listed at all', () => {
+    expect(ids(parked)).toHaveLength(PRESETS.length);
+    expect(ids(ct)).not.toContain('engine');
+    expect(ids(ct)).not.toContain('seats-and-windows');
+    expect(ids(ct)).toContain('gate-orbit');
+    const listed = groupEntries(entries, ct, false).flatMap((g) => g.entries.map((e) => e.take.id));
+    expect(listed).toEqual(ids(ct));
+    // Before the aircraft is known, only takes for any aircraft.
+    expect(ids(null)).toEqual(ids(ct));
+  });
+
+  it('are said to be imported but kept for their aircraft', () => {
+    const engine = preset('engine');
+    expect(importMessage([preset('gate-orbit')], 'FDCT')).toBe('Added “Gate orbit”.');
+    expect(importMessage([engine], 'A20N')).toBe('Added “Engine”.');
+    expect(importMessage([engine], 'FDCT')).toBe(
+      'Added “Engine”. It is for other aircraft: shown when you fly one.',
+    );
+    expect(importMessage([engine, preset('gate-orbit')], 'FDCT')).toBe(
+      'Added 2 takes. 1 of them is for other aircraft: shown when you fly one.',
+    );
   });
 });
 
