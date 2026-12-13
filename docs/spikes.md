@@ -162,17 +162,17 @@ and the zip contains `modules/shot-director.wasm`.
 
 ## Results
 
-| Spike                    | 2020         | 2024           | Notes                                                                      |
-| ------------------------ | ------------ | -------------- | -------------------------------------------------------------------------- |
-| S1 6DOF from WASM        |              |                |                                                                            |
-| S2 CommBus               |              |                |                                                                            |
-| S3 panel lifecycle       |              |                |                                                                            |
-| S4 eyepoint / size       |              |                |                                                                            |
-| S5 FOV                   |              |                |                                                                            |
-| S6 camera pose           |              |                |                                                                            |
-| S7 hotkeys               |              |                |                                                                            |
-| S8 paste                 |              |                |                                                                            |
-| S9 CI toolchain          | ✓ 2026-12-13 | ✓ same package | cargo-msfs + clang 17; the module imports SimConnect_CameraSetRelative6DOF |
-| S10 `.spb`               |              |                |                                                                            |
-| S11 one package          |              |                |                                                                            |
-| S12 other camera add-ons |              |                |                                                                            |
+| Spike                    | 2020                          | 2024           | Notes                                                                      |
+| ------------------------ | ----------------------------- | -------------- | -------------------------------------------------------------------------- |
+| S1 6DOF from WASM        |                               |                |                                                                            |
+| S2 CommBus               |                               |                |                                                                            |
+| S3 panel lifecycle       |                               |                |                                                                            |
+| S4 eyepoint / size       |                               |                |                                                                            |
+| S5 FOV                   |                               |                |                                                                            |
+| S6 camera pose           |                               |                |                                                                            |
+| S7 hotkeys               |                               |                |                                                                            |
+| S8 paste                 |                               |                |                                                                            |
+| S9 CI toolchain          | ✓ 2026-12-13                  | ✓ same package | cargo-msfs + clang 17; the module imports SimConnect_CameraSetRelative6DOF |
+| S10 `.spb`               | ✓ built 2026-12-13 (SDK 2020) |                | Toolbar button still to check in the sim                                   |
+| S11 one package          |                               |                |                                                                            |
+| S12 other camera add-ons |                               |                |                                                                            |
