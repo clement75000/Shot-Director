@@ -10,9 +10,9 @@ constexpr double kShowGraceSec = 1.5;
 constexpr double kViewGraceSec = 1.5;
 constexpr double kStopTimeoutSec = 0.5;
 constexpr double kRewriteSec[] = {0.3, 0.9};
-// After a mode change, the frames on which the view is written again as soon as the new mode
-// reads with the wrong view (its default, e.g. fixed 0): a cap, so a nearby seat the simulator
-// settles on is not fought.
+// After a mode change, how many times the view is written again at once when the new mode reads
+// with another view: a cap, so a view the simulator settles on (fixed 18 for a fixed 19 the
+// aircraft lacks) is not fought.
 constexpr int kModeRewrites = 3;
 
 bool sameView(const CameraReading& a, const CameraReading& b) {
@@ -77,6 +77,7 @@ void Director::play(const Take& take, const RunOptions& options, const CameraRea
         pending_.clear();
     }
     run_ = new Run(take, options);
+    lastCamera_ = camera;
     hasStart_ = false;
     playWall_ = wallSec;
     elapsed_ = 0;
@@ -102,6 +103,12 @@ void Director::writeView(const CameraReading& view, double wallSec, std::vector<
     c.view = view;
     out.push_back(c);
     for (double delay : kRewriteSec) pending_.push_back(PendingWrite{wallSec + delay, view});
+    // A mode change: watch the next frames (see onFrame).
+    settle_.active = lastCamera_.state != view.state;
+    settle_.view = view;
+    settle_.untilWall = wallSec + kViewGraceSec;
+    settle_.rewrites = kModeRewrites;
+    settle_.echoed = false;
 }
 
 void Director::end(EndReason reason, bool restore, double wallSec, std::vector<SimCommand>* out) {
@@ -114,6 +121,7 @@ void Director::end(EndReason reason, bool restore, double wallSec, std::vector<S
     run_ = nullptr;
     stopRequested_ = false;
     pending_.clear();
+    settle_.active = false;  // a view the player picked is not fought
     if (restore && out) writeView(restore_, wallSec, *out);
 }
 
@@ -136,6 +144,29 @@ void Director::onTick(double wallSec, std::vector<SimCommand>& out) {
 
 void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, const CameraReading& camera,
                        std::vector<SimCommand>& out) {
+    lastCamera_ = camera;
+    if (settle_.active) {
+        // Found live (MSFS 2020, A32NX): after a mode change the simulator reads our view for one
+        // frame, then falls back to that mode's default or last view (fixed 0 above the tail for
+        // window 13, seat 4 for seat 1), which showed until the 300 ms rewrite. Written again on
+        // the frame that first reads the new mode (to land with the fallback), then on any frame
+        // that reads another view, so it shows for a frame at most.
+        if (wallSec > settle_.untilWall || settle_.rewrites <= 0) {
+            settle_.active = false;
+        } else if (camera.state == settle_.view.state && !settle_.echoed) {
+            settle_.echoed = true;
+            SimCommand c;
+            c.kind = SimCommand::Kind::WriteView;
+            c.view = settle_.view;
+            out.push_back(c);
+        } else if (camera.state == settle_.view.state && !sameView(camera, settle_.view)) {
+            --settle_.rewrites;
+            SimCommand c;
+            c.kind = SimCommand::Kind::WriteView;
+            c.view = settle_.view;
+            out.push_back(c);
+        }
+    }
     if (!run_) return;
     if (stopRequested_) {
         end(EndReason::Stopped, true, wallSec, &out);
@@ -159,28 +190,11 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
             viewGraceEndWall_ = wallSec + kViewGraceSec;
             viewAdopted_ = false;
             shown_ = false;
-            modeRewrites_ = camera.state != view.state ? kModeRewrites : 0;
             pending_.clear();  // the last shot's rewrites would bring its view back
             writeView(view, wallSec, out);
             return;
         }
-        if (wallSec < viewGraceEndWall_) {
-            // A mode change completes after the view written with it: the new mode first shows
-            // its default view (fixed 0, above the aircraft, before window 13). Write ours again
-            // the moment the new mode reads, not 300 ms later.
-            if (modeRewrites_ > 0 && camera.state == expected_.state) {
-                if (sameView(camera, expected_)) {
-                    modeRewrites_ = 0;
-                } else {
-                    --modeRewrites_;
-                    SimCommand c;
-                    c.kind = SimCommand::Kind::WriteView;
-                    c.view = expected_;
-                    out.push_back(c);
-                }
-            }
-            return;
-        }
+        if (wallSec < viewGraceEndWall_) return;
         if (!viewAdopted_) {
             // The simulator sometimes settles on a nearby view (seat 3 for seat 4): it counts as ours.
             viewAdopted_ = true;
@@ -198,6 +212,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
         shown_ = false;
         shownSinceWall_ = wallSec;
         pending_.clear();
+        settle_.active = false;
     }
     if (!isOwnCameraState(camera.state)) {
         shown_ = true;

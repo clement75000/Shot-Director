@@ -118,6 +118,9 @@ struct Module {
     std::string lastStatus;
     std::vector<SimCommand> commands;
     unsigned long frames = 0;
+    // Camera log: each view written and each change of the view read, on the module's clock, to
+    // see what the simulator shows during a cut (a mode change shows another view first).
+    CameraReading loggedCamera{-1, -1, -1};
 
     void init() {
         const std::string work = findWorkDir();
@@ -219,6 +222,8 @@ struct Module {
                                                        static_cast<float>(c.bank), static_cast<float>(c.heading)),
                       "CameraSetRelative6DOF");
             } else {
+                logLine("CAMERA", "t=%.3f write %d/%d/%d", context.wallSec, c.view.state, c.view.viewType,
+                        c.view.viewIndex);
                 CameraWrite w{static_cast<double>(c.view.state), static_cast<double>(c.view.viewType),
                               static_cast<double>(c.view.viewIndex)};
                 check(SimConnect_SetDataOnSimObject(sim, DEF_CAMERA_WRITE, SIMCONNECT_OBJECT_ID_USER, 0, 0,
@@ -227,7 +232,7 @@ struct Module {
             }
         }
         commands.clear();
-        requestFrames(director.playing());
+        requestFrames(director.playing() || director.settling());
     }
 
     void pushStatus(bool force) {
@@ -267,6 +272,12 @@ struct Module {
         context.aircraft.wingspanM = d.wingspanFt > 0 ? d.wingspanFt * kFeetToMetres : 0;
         context.camera = CameraReading{static_cast<int>(d.cameraState + 0.5), static_cast<int>(d.viewType + 0.5),
                                        static_cast<int>(d.viewIndex + 0.5)};
+        if (context.camera.state != loggedCamera.state || context.camera.viewType != loggedCamera.viewType ||
+            context.camera.viewIndex != loggedCamera.viewIndex) {
+            loggedCamera = context.camera;
+            logLine("CAMERA", "t=%.3f read %d/%d/%d (frame %lu)", context.wallSec, loggedCamera.state,
+                    loggedCamera.viewType, loggedCamera.viewIndex, frames);
+        }
         const Pose pose{d.latitude, d.longitude, d.altitude, d.altitudeAboveGround, d.heading, d.groundSpeedKt};
         const bool wasPlaying = director.playing();
         director.onFrame(d.simTime, context.wallSec, pose, context.camera, commands);
