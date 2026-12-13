@@ -17,8 +17,8 @@ workflow publishes the section whose heading matches the tag.
 - Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
   **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
 - Client data API for external apps (Remote Cockpit).
-- `@shot-director/take-format` can be published to npm: ES modules with types, the schema,
-  migrations, share codes, the evaluator and the presets.
+- `@shot-director/take-format` builds as an npm package (ES modules with types: the schema,
+  migrations, share codes, the evaluator and the presets), ready to publish when needed.
 - Takes fit any aircraft: across by wingspan, along by length with the noses lined up. The
   module estimates the flown aircraft's shape from its eyepoint, engines and wingspan. Take format
   v2 adds `fit.noseM`; v1 files are migrated.

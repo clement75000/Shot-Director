@@ -55,8 +55,9 @@ cmake -S wasm -B wasm/build/native -DSD_SANITIZE=ON && cmake --build wasm/build/
 
 ### The npm package `@shot-director/take-format`
 
-It is versioned on its own (`packages/take-format/package.json`), because the file format and the
-add-on move at different speeds. `pnpm --filter @shot-director/take-format pack:check` (in CI)
+Not published yet: it will be when a tool outside this repository needs it. It is versioned on
+its own (`packages/take-format/package.json`), because the file format and the add-on move at
+different speeds. `pnpm --filter @shot-director/take-format pack:check` (in CI)
 shows what npm would get.
 
 1. Set `version` in `packages/take-format/package.json`.
