@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { entries, flatMap, fromEntries, includes, padStart, values } from './polyfills.ts';
+import {
+  at,
+  entries,
+  flat,
+  flatMap,
+  fromEntries,
+  includes,
+  padStart,
+  queueMicrotask,
+  values,
+} from './polyfills.ts';
 
 // Node has every native, so each polyfill is checked against it.
 describe('polyfills for Coherent GT', () => {
@@ -53,5 +63,28 @@ describe('polyfills for Coherent GT', () => {
     for (const [s, n, pad] of cases) {
       expect(padStart.call(s, n, pad)).toBe(s.padStart(n, pad));
     }
+  });
+
+  it('Array.prototype.at counts from either end', () => {
+    const a = [10, 20, 30];
+    for (const i of [0, 2, 3, -1, -3, -4, 1.7, NaN]) expect(at.call(a, i)).toBe(a.at(i));
+  });
+
+  it('Array.prototype.flat flattens to a depth and skips holes', () => {
+    // eslint-disable-next-line no-sparse-arrays
+    const a: unknown[] = [1, [2, [3, [4]]], , 5];
+    for (const depth of [undefined, 0, 1, 2, Infinity]) {
+      expect(flat.call(a, depth)).toEqual(a.flat(depth));
+    }
+  });
+
+  it('queueMicrotask runs after the current task, in order', async () => {
+    const seen: string[] = [];
+    queueMicrotask(() => seen.push('a'));
+    queueMicrotask(() => seen.push('b'));
+    seen.push('sync');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toEqual(['sync', 'a', 'b']);
   });
 });

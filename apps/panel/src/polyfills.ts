@@ -61,6 +61,44 @@ export function padStart(this: string, targetLength: number, padString = ' '): s
   return padString.repeat(Math.ceil(need / padString.length)).slice(0, need) + s;
 }
 
+/** Array.prototype.at (ES2022): negative indexes count from the end. */
+export function at(this: readonly unknown[], index: number): unknown {
+  const n = this.length;
+  const i = Math.trunc(index) || 0;
+  const k = i < 0 ? n + i : i;
+  return k < 0 || k >= n ? undefined : this[k];
+}
+
+/** Array.prototype.flat (ES2019): flattens `depth` levels (default 1) and skips holes. */
+export function flat(this: readonly unknown[], depth = 1): unknown[] {
+  const out: unknown[] = [];
+  const walk = (items: readonly unknown[], level: number): void => {
+    for (let i = 0; i < items.length; i++) {
+      if (!(i in items)) continue;
+      const v = items[i];
+      if (Array.isArray(v) && level > 0) walk(v, level - 1);
+      else out.push(v);
+    }
+  };
+  walk(this, Math.trunc(depth) || 0);
+  return out;
+}
+
+/**
+ * queueMicrotask (HTML, 2019): Preact 11 schedules every re-render with it. Without it the first
+ * setState throws and the panel never updates. An error in the task is rethrown on its own, as
+ * the native one reports it, instead of being lost in the promise.
+ */
+export function queueMicrotask(task: () => void): void {
+  void Promise.resolve()
+    .then(task)
+    .catch((error: unknown) => {
+      setTimeout(() => {
+        throw error;
+      }, 0);
+    });
+}
+
 function define(target: object, name: string, value: unknown): void {
   if (name in target) return;
   Object.defineProperty(target, name, { value, configurable: true, writable: true });
@@ -72,7 +110,10 @@ export function installPolyfills(): void {
   define(Object, 'fromEntries', fromEntries);
   define(Array.prototype, 'includes', includes);
   define(Array.prototype, 'flatMap', flatMap);
+  define(Array.prototype, 'at', at);
+  define(Array.prototype, 'flat', flat);
   define(String.prototype, 'padStart', padStart);
+  define(globalThis, 'queueMicrotask', queueMicrotask);
 }
 
 installPolyfills();
