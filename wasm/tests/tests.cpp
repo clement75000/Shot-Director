@@ -221,6 +221,10 @@ const Pose kParked{37.6188, -122.375, 7.1, 3.1, 284, 0};
 const CameraReading kCockpit{2, 1, 0};
 const CameraReading kOurs{7, 0, 0};
 
+bool sameView(const CameraReading& a, const CameraReading& b) {
+    return a.state == b.state && a.viewType == b.viewType && a.viewIndex == b.viewIndex;
+}
+
 int countKind(const std::vector<SimCommand>& out, SimCommand::Kind kind) {
     int n = 0;
     for (const SimCommand& c : out) n += c.kind == kind ? 1 : 0;
@@ -336,6 +340,53 @@ void testDirectorViews() {
     CHECK(d.lastEnd()->reason == EndReason::ViewPicked);
 }
 
+const char* kSeatToWindowTake =
+    R"({"format":"shot-director/take","version":1,"id":"seats","title":"Seats","when":{},)"
+    R"("fit":{"wingspanM":35.8,"lengthM":37.6,"scaleBy":"none"},"holds":true,)"
+    R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"pilot","index":4}},)"
+    R"({"kind":"view","durationSec":3,"view":{"type":"fixed","index":13}}]})";
+
+void testDirectorModeChange() {
+    g_test = "director: a mode change shows its default view; ours is written again at once";
+    Director d;
+    std::vector<SimCommand> out;
+    RunOptions o;
+    o.hasHold = true;
+    o.holdSec = 3;
+    const CameraReading seat4{2, 1, 4};
+    const CameraReading window13{5, 5, 13};
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 0);
+    d.onFrame(0, 0, kParked, seat4, out);  // same mode as before: no frame rewrites
+    d.onFrame(0.1, 0.1, kParked, seat4, out);
+    out.clear();
+    d.onFrame(1, 1, kParked, CameraReading{2, 1, 1}, out);  // seat 1 read in cockpit mode: not fought
+    CHECK(out.empty());
+    d.onFrame(2, 2, kParked, seat4, out);  // grace over: adopted
+
+    d.onFrame(3.1, 3.1, kParked, seat4, out);  // next shot: window 13
+    CHECK(out.size() == 1 && sameView(out[0].view, window13));
+    out.clear();
+    d.onFrame(3.12, 3.12, kParked, seat4, out);  // mode change not done yet
+    CHECK(out.empty());
+    d.onFrame(3.14, 3.14, kParked, CameraReading{5, 5, 0}, out);  // fixed mode, default view 0
+    CHECK(out.size() == 1 && out[0].kind == SimCommand::Kind::WriteView && sameView(out[0].view, window13));
+    out.clear();
+    d.onFrame(3.16, 3.16, kParked, window13, out);  // ours shows: no more frame rewrites
+    d.onFrame(3.18, 3.18, kParked, CameraReading{5, 5, 0}, out);
+    CHECK(out.empty());
+    d.onTick(3.45, out);  // the 300 ms rewrite still comes
+    CHECK(out.size() == 1);
+
+    // Capped: a mode that keeps reading another view is written at most three more times.
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 10);
+    out.clear();
+    d.onFrame(20, 10, kParked, seat4, out);
+    d.onFrame(23.1, 13.1, kParked, seat4, out);
+    out.clear();
+    for (int i = 1; i <= 6; ++i) d.onFrame(23.1 + 0.02 * i, 13.1 + 0.02 * i, kParked, CameraReading{5, 5, 0}, out);
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 3);
+}
+
 void testDirectorReplace() {
     g_test = "director: a new take replaces the one playing, keeping the view to give back";
     Director d;
@@ -434,6 +485,7 @@ int main() {
     testDirectorViewPicked();
     testDirectorNotShown();
     testDirectorViews();
+    testDirectorModeChange();
     testDirectorReplace();
     testController();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
