@@ -13,6 +13,7 @@
 // src/core and is tested natively.
 #include <MSFS/MSFS.h>
 #include <MSFS/MSFS_CommBus.h>
+#include <MSFS/MSFS_WindowsTypes.h>  // DWORD, HANDLE…: before SimConnect.h
 #include <SimConnect.h>
 
 #include <cstdarg>

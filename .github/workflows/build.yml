@@ -57,25 +57,39 @@ jobs:
           sudo apt-get install -y -q clang-17 lld-17
           clang-17 --version
 
+      # Restored and saved in separate steps: saved as soon as they exist, even when the build
+      # after them fails (a plain actions/cache only saves when the whole job succeeds).
       - name: Restore cargo-msfs
         id: cargo-msfs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-msfs
           key: cargo-msfs-${{ env.CARGO_MSFS_REF }}-${{ runner.os }}
       - name: Install cargo-msfs
         if: steps.cargo-msfs.outputs.cache-hit != 'true'
         run: cargo install --git https://github.com/navigraph/cargo-msfs --tag "$CARGO_MSFS_REF" --locked
+      - name: Save cargo-msfs
+        if: steps.cargo-msfs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-msfs
+          key: cargo-msfs-${{ env.CARGO_MSFS_REF }}-${{ runner.os }}
 
       - name: Restore the MSFS SDK
         id: sdk
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/cargo-msfs/msfs2020
           key: ${{ env.SDK_CACHE_KEY }}
       - name: Download the MSFS SDK
         if: steps.sdk.outputs.cache-hit != 'true'
         run: ~/.cargo/bin/cargo-msfs install msfs2020
+      - name: Save the MSFS SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/cargo-msfs/msfs2020
+          key: ${{ env.SDK_CACHE_KEY }}
 
       - name: Build the WASM module
         env:

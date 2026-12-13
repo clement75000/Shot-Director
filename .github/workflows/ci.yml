@@ -103,8 +103,8 @@ jobs:
           if gh release view dev-build >/dev/null 2>&1; then
             gh release delete dev-build --yes --cleanup-tag
           fi
-          cp "out/shot-director-$VERSION.zip" out/shot-director-dev.zip
-          gh release create dev-build out/shot-director-dev.zip \
+          # The versioned file name: App-Installer reads the version from it.
+          gh release create dev-build "out/shot-director-$VERSION.zip" \
             --target "$SHA" --prerelease --title "Dev build $VERSION" --notes "$notes"
 
   notify:
