@@ -1,5 +1,6 @@
 #include "take.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 
@@ -7,9 +8,11 @@ namespace sd {
 
 namespace {
 
-// Limits of format version 1 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 2 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
 constexpr double kShotMinSec = 0.5;
+constexpr size_t kMaxAircraft = 16;
+constexpr size_t kMaxAircraftLength = 32;
 constexpr double kShotMaxSec = 600;
 constexpr size_t kMaxShots = 64;
 constexpr size_t kMaxKeys = 64;
@@ -170,8 +173,10 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     if (!value.isObject()) return r.fail("take", "not an object");
     const JsonValue* format = value.get("format");
     if (!format || format->asString() != "shot-director/take") return r.fail("take.format", "not a take");
+    // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
-    if (!version || version->asNumber() != 1.0) return r.fail("take.version", "unsupported version");
+    const double v = version ? version->asNumber() : 0;
+    if (v != 1.0 && v != 2.0) return r.fail("take.version", "unsupported version");
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");
@@ -190,11 +195,26 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
         !r.number(*when, "maxGroundSpeedKt", 0, 1000, take.when.maxGroundSpeedKt, "take.when", false)) {
         return false;
     }
+    if (const JsonValue* aircraft = when->get("aircraft")) {
+        if (!aircraft->isArray() || aircraft->items().empty() || aircraft->items().size() > kMaxAircraft) {
+            return r.fail("take.when.aircraft", "needs 1 to 16 aircraft");
+        }
+        for (const JsonValue& a : aircraft->items()) {
+            const std::string model = aircraftModel(a.asString());
+            if (model.empty() || model.size() > kMaxAircraftLength) return r.fail("take.when.aircraft", "invalid");
+            take.when.aircraft.push_back(model);
+        }
+    }
 
     const JsonValue* fit = value.get("fit");
     if (!fit || !fit->isObject()) return r.fail("take.fit", "missing");
     if (!r.number(*fit, "wingspanM", 1, 120, take.fit.wingspanM, "take.fit") ||
         !r.number(*fit, "lengthM", 1, 120, take.fit.lengthM, "take.fit")) {
+        return false;
+    }
+    if (v == 1.0) {
+        take.fit.noseM = std::round(take.fit.lengthM * kV1NoseFraction * 100) / 100;
+    } else if (!r.number(*fit, "noseM", -120, 120, take.fit.noseM, "take.fit")) {
         return false;
     }
     const JsonValue* scaleBy = fit->get("scaleBy");
@@ -221,8 +241,37 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     return true;
 }
 
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt) {
+std::string aircraftModel(const std::string& raw) {
+    size_t begin = 0;
+    size_t end = raw.size();
+    while (begin < end && std::isspace(static_cast<unsigned char>(raw[begin]))) ++begin;
+    while (end > begin && std::isspace(static_cast<unsigned char>(raw[end - 1]))) --end;
+    std::string s = raw.substr(begin, end - begin);
+    std::string upper;
+    for (char c : s) upper += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string prefix = "TT:ATCCOM.AC_MODEL";
+    const std::string suffix = ".0.TEXT";
+    if (upper.size() >= prefix.size() + suffix.size() && upper.compare(0, prefix.size(), prefix) == 0 &&
+        upper.compare(upper.size() - suffix.size(), suffix.size(), suffix) == 0) {
+        upper = upper.substr(prefix.size(), upper.size() - prefix.size() - suffix.size());
+        if (!upper.empty() && (upper[0] == '_' || upper[0] == ' ')) upper.erase(0, 1);
+        return aircraftModel(upper);
+    }
+    return upper;
+}
+
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model) {
     const When& w = take.when;
+    if (!w.aircraft.empty()) {
+        const std::string flown = aircraftModel(model);
+        bool bound = false;
+        std::string list;
+        for (const std::string& m : w.aircraft) {
+            bound = bound || m == flown;
+            list += (list.empty() ? "" : ", ") + m;
+        }
+        if (!bound) return "Only for the " + list + ".";
+    }
     if (w.onGround == 1 && !onGround) return "Only on the ground.";
     if (w.onGround == 0 && onGround) return "Only in flight.";
     char buf[48];

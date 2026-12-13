@@ -1,4 +1,4 @@
-# Take format, version 1
+# Take format, version 2
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -29,7 +29,7 @@ description: `SD1.` followed by base64url (no padding) of the raw-deflate-compre
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
 **x** right, **y** up, **z** forward. The frame follows the aircraft's position and heading but
-stays level: the camera does not roll or pitch with the aircraft (version 1 has only this
+stays level: the camera does not roll or pitch with the aircraft (version 2 has only this
 anchor).
 
 Angles are in degrees:
@@ -43,7 +43,7 @@ Angles are in degrees:
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 1,
+  "version": 2,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -51,7 +51,7 @@ Angles are in degrees:
   "license": "CC-BY-4.0", // optional SPDX id, ≤ 40
   "tags": ["ground", "parked"], // optional, ≤ 12 tags of ≤ 24
   "when": { "onGround": true, "maxGroundSpeedKt": 2 },
-  "fit": { "wingspanM": 35.8, "lengthM": 37.6, "scaleBy": "wingspan" },
+  "fit": { "wingspanM": 35.8, "lengthM": 37.6, "noseM": 17.5, "scaleBy": "wingspan" },
   "holds": false, // optional: every shot lasts the player's hold time
   "shots": [/* 1–64 shots, played in order */],
 }
@@ -66,13 +66,32 @@ the reason, and the module refuses to play it.
 | --------------------------------------- | ---------------------------------------------------------------------- |
 | `onGround`                              | `true`: only on the ground. `false`: only in flight. Absent: anywhere. |
 | `minGroundSpeedKt` / `maxGroundSpeedKt` | Ground speed bounds, 0–1000 kt.                                        |
+| `aircraft`                              | Only on these aircraft types (1–16 codes of ≤ 32). Absent: any.        |
+
+`aircraft` binds a take to aircraft types, for shots of what only they have (engines under a low
+wing, an aircraft's own views). A code is the simulator's `ATC MODEL` (`A20N`, `C172`, `FDCT`),
+the same for every livery; an untranslated `TT:ATCCOM.AC_MODEL_A20N.0.text` reads as `A20N`.
+Codes compare case-insensitively. Unbound takes fit any aircraft (`fit`, below).
 
 ### `fit`: playing on another aircraft
 
-`wingspanM` and `lengthM` (1–120 m) describe the aircraft the take was made on. On another
-aircraft, positions are multiplied by the ratio of wingspans (`scaleBy: "wingspan"`) or lengths
-(`"length"`), clamped to 0.25–4. With `"none"`, the take plays as written: use it for view
-sequences and for moves that must not change size.
+`wingspanM` and `lengthM` (1–120 m) describe the aircraft the take was made on, and `noseM`
+(−120…120 m) how far its nose is ahead of its reference point. On another aircraft, each axis
+fits on its own, so that the nose, the tail and the wingtips of one land on those of the other:
+
+- **x** (across) is multiplied by the ratio of wingspans;
+- **z** (along) is multiplied by the ratio of lengths, then shifted so the noses line up:
+  `z' = z · (L' / L) + (nose' − nose · L' / L)`;
+- **y** (up) is multiplied by the ratio `scaleBy` names: `"wingspan"` or `"length"`.
+
+Each ratio is clamped to 0.1–4. When the player doesn't know the flown aircraft's length, z
+follows the wingspans too; when it doesn't know its nose, the reference points stay lined up.
+With `"none"`, the take plays as written: use it for view sequences and for moves that must not
+change size.
+
+The player measures the flown aircraft as it can. Shot Director's module estimates its length
+from its wingspan and engine type, and its nose from its eyepoint and a propeller on the
+centreline (see `docs/architecture.md`).
 
 These parts don't scale:
 
@@ -164,7 +183,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 1,
+  "version": 2,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -183,6 +202,11 @@ These are not part of the file, but every player applies them:
 
 A change that an older reader would misread needs a new version and a migration. Adding a
 **new optional field** counts as such a change, because objects are strict.
+
+| Version | Change                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------ |
+| 2       | `fit.noseM`, and each axis fits on its own. Version 1 takes get `noseM = 0.465 · lengthM`. |
+|         | `when.aircraft`, to bind a take to aircraft types.                                         |
 
 ## Golden vectors
 

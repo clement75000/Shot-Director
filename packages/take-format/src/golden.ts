@@ -138,13 +138,15 @@ const crafted = (id: string, shots: Take['shots'], extra: Partial<Take> = {}): T
   id,
   title: id,
   when: {},
-  fit: { wingspanM: 35.8, lengthM: 37.6, scaleBy: 'wingspan' },
+  fit: { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5, scaleBy: 'wingspan' },
   shots,
   ...extra,
 });
 
-const CESSNA: AircraftSize = { wingspanM: 11, lengthM: 8.3 };
-const B747: AircraftSize = { wingspanM: 68.4, lengthM: 76.3 };
+const CESSNA: AircraftSize = { wingspanM: 11, lengthM: 8.3, noseM: 2.4 };
+/** A light aircraft whose length is not known: it follows the wingspans along too. */
+const WINGSPAN_ONLY: AircraftSize = { wingspanM: 8.5 };
+const B747: AircraftSize = { wingspanM: 68.4, lengthM: 76.3, noseM: 35 };
 
 /** Every case: each preset as made, plus crafted ones for what presets don't exercise. */
 export function goldenCases(): GoldenCase[] {
@@ -156,6 +158,9 @@ export function goldenCases(): GoldenCase[] {
   if (roadside)
     cases.push(goldenCase('roadside on a 747', roadside, { aircraft: B747, maxDistanceM: 90 }));
   if (cuts) cases.push(goldenCase('fixed cuts held 3 s', cuts, { holdSec: 3 }));
+  const orbit = PRESETS.find((t) => t.id === 'gate-orbit');
+  if (orbit)
+    cases.push(goldenCase('gate orbit, wingspan only', orbit, { aircraft: WINGSPAN_ONLY }));
   cases.push(
     goldenCase(
       'eases, lead and direction',
@@ -205,7 +210,7 @@ export function goldenCases(): GoldenCase[] {
             anchor: { aheadSec: 4, side: -15, up: 3, aboveGround: false },
           },
         ],
-        { fit: { wingspanM: 35.8, lengthM: 37.6, scaleBy: 'length' } },
+        { fit: { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5, scaleBy: 'length' } },
       ),
       { aircraft: B747, minAboveGroundM: 2 },
       MOTIONS.taxi,

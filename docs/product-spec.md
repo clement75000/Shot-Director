@@ -29,8 +29,9 @@ nothing should need a manual.
   AGL height, touchdown, vacating the runway or parking brake set. Off by default, and one kill
   key always gives the view back. Unlike Remote Cockpit, which is used while flying, here the
   player is filming, so armed triggers are an opt-in feature.
-- **Aircraft fit**: each take records the size of the aircraft it was made on. On another
-  aircraft it scales by wingspan or length (0.25–4×). Named points of interest (nose, tail,
+- **Aircraft fit**: each take records the size of the aircraft it was made on and where its nose
+  is. On another aircraft it fits axis by axis: across by wingspan, along by length with the
+  noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. Named points of interest (nose, tail,
   wingtips, engines, gear) come from SimVars where possible, otherwise from a 20-second
   calibration wizard. Fit profiles can be shared.
 - **Guards**, shown live in the editor:

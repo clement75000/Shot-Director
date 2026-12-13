@@ -21,8 +21,9 @@ const status = (aircraft: Status['aircraft'], connected = true): Status => ({
   playing: null,
   last: null,
 });
-const parked = status({ title: 'A320', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 });
-const flying = status({ title: 'A320', onGround: false, groundSpeedKt: 250, wingspanM: 35.8 });
+const a320 = { title: 'A320', model: 'A20N', wingspanM: 35.8 };
+const parked = status({ ...a320, onGround: true, groundSpeedKt: 0 });
+const flying = status({ ...a320, onGround: false, groundSpeedKt: 250 });
 const preset = (id: string): Take => PRESET_BY_ID.get(id)!;
 
 describe('availability', () => {
@@ -47,6 +48,22 @@ describe('availability', () => {
       playable: false,
       reason: 'Only on the ground.',
     });
+  });
+
+  it('greys out a take bound to other aircraft', () => {
+    const ct = status({
+      title: 'FlightDesignCT Asobo',
+      model: 'FDCT',
+      wingspanM: 8.5,
+      onGround: true,
+      groundSpeedKt: 0,
+    });
+    expect(availability(preset('engine'), parked)).toEqual({ playable: true });
+    expect(availability(preset('engine'), ct)).toEqual({
+      playable: false,
+      reason: 'Only for the A19N, A20N, A21N, A319, A320, A321.',
+    });
+    expect(availability(preset('gate-orbit'), ct)).toEqual({ playable: true });
   });
 });
 

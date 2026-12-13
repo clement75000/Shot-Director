@@ -24,12 +24,36 @@ export type ParseResult<T> =
 export const MAX_DOCUMENT_CHARS = 2_000_000;
 
 /**
- * Migrations from version n to n + 1, keyed by n. Version 1 is the first: none yet. Each one takes
- * and returns plain JSON, so they never depend on the current types.
+ * Where version 1 takes put the nose: a version 1 fit gave only the wingspan and length, and the
+ * takes were made on an A320, whose nose is 17.5 m ahead of its reference point (46.5 % of 37.6 m).
  */
-const MIGRATIONS: Readonly<
-  Record<number, (doc: Record<string, unknown>) => Record<string, unknown>>
-> = {};
+export const V1_NOSE_FRACTION = 0.465;
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Version 1 to 2: the fit says where the nose is. */
+function addNose(take: Json): Json {
+  const { fit } = take;
+  if (!isObject(fit) || 'noseM' in fit || typeof fit.lengthM !== 'number') return take;
+  const noseM = Math.round(fit.lengthM * V1_NOSE_FRACTION * 100) / 100;
+  return { ...take, fit: { ...fit, noseM } };
+}
+
+/**
+ * Migrations from version n to n + 1, keyed by n. Each one takes and returns plain JSON, so they
+ * never depend on the current types.
+ */
+const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
+  1: (doc) =>
+    doc.format === PACK_FORMAT && Array.isArray(doc.takes)
+      ? {
+          ...doc,
+          takes: doc.takes.map((t: unknown) => (isObject(t) ? { ...addNose(t), version: 2 } : t)),
+        }
+      : addNose(doc),
+};
 
 const headerSchema = z.looseObject({
   format: z.enum([TAKE_FORMAT, PACK_FORMAT]),

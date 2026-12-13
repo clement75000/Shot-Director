@@ -41,11 +41,20 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
 - **Reading the simulator.** A frame data definition holds position, altitude, AGL, true heading,
   ground speed, simulation time, on-ground, camera state, view type and index, and wingspan. It
   is requested once a second while idle and on every simulation frame while a take plays.
-  `TITLE` is read separately, when it changes.
+  `TITLE` is read separately, when it changes, and so is the aircraft's shape (below).
+- **Fitting any aircraft.** The module reads `EYEPOINT POSITION`, `ENGINE TYPE`,
+  `NUMBER OF ENGINES` and `STRUCT ENGINE POSITION:1…4` (feet, from the reference point; engine
+  indexes start at 1). `core/aircraft` estimates the shape from them: the length is the wingspan
+  times what is usual for the engine type (jet 1.05, turboprop 0.82, piston 0.75, glider 0.4,
+  measured on the simulator's aircraft), and the nose is just ahead of a propeller on the
+  centreline ahead of the cockpit, otherwise 1–3 m ahead of the eyepoint. Each take then fits
+  axis by axis (`docs/take-format.md`, `fit`). On the A32NX this is the identity, so the presets
+  play as made. MSFS 2020 returns zeros for `CONTACT POINT POSITION`, and has no SimVar for the
+  length.
 - **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
-  eyepoint. `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+  eyepoint, the one `EYEPOINT POSITION` gives (until it is read, the A32NX's). `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -93,7 +102,8 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
 {
   "v": 1, "module": "0.1.0",
   "sim": { "connected": true },
-  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8 } | null,
+  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
+                "lengthM": 37.59, "noseM": 17.5 } | null,
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
   "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error" } | null
 }

@@ -1,7 +1,8 @@
 // Shot Director standalone WASM module (MSFS 2020 SDK; runs in MSFS 2020 and 2024).
 //
 // - Reads the aircraft and the camera through SimConnect: once a second while idle, on every
-//   simulator frame while a take plays (no per-frame cost otherwise).
+//   simulator frame while a take plays (no per-frame cost otherwise). The aircraft's eyepoint,
+//   engine type and engine positions give its shape (core/aircraft.h), so takes fit any aircraft.
 // - Places the camera with SimConnect_CameraSetRelative6DOF on each frame of a 6DOF shot, and
 //   writes the simulator's views for view shots and to give the view back.
 // - Talks to the toolbar panel over the CommBus (SD_CMD in; SD_REPLY, SD_STATUS out), and to
@@ -22,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/aircraft.h"
 #include "../core/controller.h"
 #include "../core/director.h"
 
@@ -36,14 +38,16 @@ constexpr const char* kCommandArea = "ShotDirector.Command";
 constexpr const char* kStatusArea = "ShotDirector.Status";
 constexpr DWORD kAreaSize = 8192;  // SimConnect's client data limit
 constexpr double kFeetToMetres = 0.3048;
+constexpr int kMaxEngines = 4;
 
 enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_FRAME = 1,
     DEF_TITLE,
     DEF_CAMERA_WRITE,
+    DEF_SHAPE,
     CDD_AREA,
 };
-enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA };
+enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE };
 enum Event : SIMCONNECT_CLIENT_EVENT_ID { EVT_FRAME = 1, EVT_SIM_START, EVT_SIM_STOP };
 enum ClientData : SIMCONNECT_CLIENT_DATA_ID { CD_COMMAND = 1, CD_STATUS };
 
@@ -64,6 +68,14 @@ struct FrameData {
 };
 struct TitleData {
     char title[256];
+    char model[64];  // ATC MODEL
+};
+/** Feet, from the reference point; engines 1 to 4 (zeros past the aircraft's last one). */
+struct ShapeData {
+    SIMCONNECT_DATA_XYZ eyepoint;
+    double engineType;
+    double engineCount;
+    SIMCONNECT_DATA_XYZ engines[kMaxEngines];
 };
 struct CameraWrite {
     double state;
@@ -118,6 +130,8 @@ struct Module {
     std::string lastStatus;
     std::vector<SimCommand> commands;
     unsigned long frames = 0;
+    AircraftReadings readings;
+    std::string loggedShape;
     // Camera log: each view written and each change of the view read, on the module's clock, to
     // see what the simulator shows during a cut (a mode change shows another view first).
     CameraReading loggedCamera{-1, -1, -1};
@@ -174,15 +188,34 @@ struct Module {
         }
         check(SimConnect_AddToDataDefinition(sim, DEF_TITLE, "TITLE", nullptr, SIMCONNECT_DATATYPE_STRING256),
               "TITLE");
+        check(SimConnect_AddToDataDefinition(sim, DEF_TITLE, "ATC MODEL", nullptr, SIMCONNECT_DATATYPE_STRING64),
+              "ATC MODEL");
+        check(SimConnect_AddToDataDefinition(sim, DEF_SHAPE, "EYEPOINT POSITION", "feet", SIMCONNECT_DATATYPE_XYZ),
+              "EYEPOINT POSITION");
+        check(SimConnect_AddToDataDefinition(sim, DEF_SHAPE, "ENGINE TYPE", "enum", SIMCONNECT_DATATYPE_FLOAT64),
+              "ENGINE TYPE");
+        check(SimConnect_AddToDataDefinition(sim, DEF_SHAPE, "NUMBER OF ENGINES", "number",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "NUMBER OF ENGINES");
+        for (int i = 1; i <= kMaxEngines; ++i) {
+            char name[40];
+            std::snprintf(name, sizeof name, "STRUCT ENGINE POSITION:%d", i);
+            check(SimConnect_AddToDataDefinition(sim, DEF_SHAPE, name, "feet", SIMCONNECT_DATATYPE_XYZ), name);
+        }
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA STATE", "number"), "CAMERA STATE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA VIEW TYPE AND INDEX:0", "number"),
               "CAMERA VIEW TYPE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA VIEW TYPE AND INDEX:1", "number"),
               "CAMERA VIEW INDEX");
         requestFrames(false);
+        // Title, type and shape every second, not only on a change: they are dropped on SimStop
+        // (another aircraft may come next), and an unchanged aircraft would not be sent again.
         check(SimConnect_RequestDataOnSimObject(sim, REQ_TITLE, DEF_TITLE, SIMCONNECT_OBJECT_ID_USER,
-                                                SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
+                                                SIMCONNECT_PERIOD_SECOND),
               "request title");
+        check(SimConnect_RequestDataOnSimObject(sim, REQ_SHAPE, DEF_SHAPE, SIMCONNECT_OBJECT_ID_USER,
+                                                SIMCONNECT_PERIOD_SECOND),
+              "request aircraft shape");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_FRAME, "Frame"), "subscribe Frame");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_START, "SimStart"), "subscribe SimStart");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_STOP, "SimStop"), "subscribe SimStop");
@@ -270,6 +303,10 @@ struct Module {
         context.aircraft.onGround = d.onGround > 0.5;
         context.aircraft.groundSpeedKt = d.groundSpeedKt;
         context.aircraft.wingspanM = d.wingspanFt > 0 ? d.wingspanFt * kFeetToMetres : 0;
+        if (readings.wingspanM != context.aircraft.wingspanM) {
+            readings.wingspanM = context.aircraft.wingspanM;
+            updateShape();
+        }
         context.camera = CameraReading{static_cast<int>(d.cameraState + 0.5), static_cast<int>(d.viewType + 0.5),
                                        static_cast<int>(d.viewIndex + 0.5)};
         if (context.camera.state != loggedCamera.state || context.camera.viewType != loggedCamera.viewType ||
@@ -289,6 +326,38 @@ struct Module {
         }
     }
 
+    static Vec3 metres(const SIMCONNECT_DATA_XYZ& p) {
+        return Vec3{p.x * kFeetToMetres, p.y * kFeetToMetres, p.z * kFeetToMetres};
+    }
+
+    void onShapeData(const ShapeData& d) {
+        readings.hasEyepoint = true;
+        readings.eyepoint = metres(d.eyepoint);
+        readings.engineType = static_cast<int>(d.engineType + 0.5);
+        readings.engines.clear();
+        const int count = static_cast<int>(d.engineCount + 0.5);
+        for (int i = 0; i < count && i < kMaxEngines; ++i) readings.engines.push_back(metres(d.engines[i]));
+        // 6DOF positions are relative to the eyepoint: this one, not the A32NX's.
+        director.setEyepoint(readings.eyepoint);
+        updateShape();
+    }
+
+    /** Estimates the shape again from the readings, and logs it when it changes. */
+    void updateShape() {
+        context.aircraft.shape = estimateShape(readings);
+        char line[256];
+        std::snprintf(line, sizeof line,
+                      "aircraft: wingspan %.2f m, engine type %d, %d engines, eyepoint (%.2f, %.2f, %.2f) -> "
+                      "length %.2f m, nose %.2f m",
+                      readings.wingspanM, readings.engineType, static_cast<int>(readings.engines.size()),
+                      readings.eyepoint.x, readings.eyepoint.y, readings.eyepoint.z, context.aircraft.shape.lengthM,
+                      context.aircraft.shape.noseM);
+        if (loggedShape != line) {
+            loggedShape = line;
+            logLine("INFO", "%s", line);
+        }
+    }
+
     void onTick(float frameRate) {
         // The wall clock: visual frames keep coming while the simulation is paused.
         const double dt = frameRate > 1.0f ? 1.0 / frameRate : 0.05;
@@ -304,9 +373,22 @@ struct Module {
                 auto* obj = reinterpret_cast<SIMCONNECT_RECV_SIMOBJECT_DATA*>(data);
                 if (obj->dwRequestID == REQ_FRAME) {
                     onFrameData(*reinterpret_cast<const FrameData*>(&obj->dwData));
+                } else if (obj->dwRequestID == REQ_SHAPE) {
+                    // A variable the simulator doesn't know is left out: then the block is short.
+                    // (offsetof is not portable here: the SimConnect structs inherit.)
+                    const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
+                                                              reinterpret_cast<const char*>(obj));
+                    if (data->dwSize >= header + sizeof(ShapeData)) {
+                        onShapeData(*reinterpret_cast<const ShapeData*>(&obj->dwData));
+                    } else {
+                        logLine("WARN", "aircraft shape: %lu bytes, expected %lu",
+                                static_cast<unsigned long>(data->dwSize - header),
+                                static_cast<unsigned long>(sizeof(ShapeData)));
+                    }
                 } else if (obj->dwRequestID == REQ_TITLE) {
                     const auto* t = reinterpret_cast<const TitleData*>(&obj->dwData);
                     context.aircraft.title.assign(t->title, boundedLength(t->title, sizeof t->title));
+                    context.aircraft.model.assign(t->model, boundedLength(t->model, sizeof t->model));
                 }
                 break;
             }
@@ -329,6 +411,7 @@ struct Module {
                     // Back to the menus: no aircraft, and no take survives it.
                     director.stop(context.wallSec);
                     context.aircraft = AircraftInfo{};
+                    readings = AircraftReadings{};
                     pushStatus(true);
                 }
                 break;

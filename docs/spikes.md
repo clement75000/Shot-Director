@@ -79,7 +79,16 @@ Editor → Build All in Developer Mode.
 
 ## S4: eyepoint and size
 
-The module assumes the A32NX eyepoint `[0, 2.5, 15]` and reads `WING SPAN`.
+The module reads `EYEPOINT POSITION` and `WING SPAN`, and estimates the length and nose
+(`docs/architecture.md`, "Fitting any aircraft").
+
+Found on 2026-12-13 (MSFS 2020, Flight Design CT): with the A32NX eyepoint assumed, every 6DOF
+camera landed 15 m aft and 2.35 m low, under the apron. `EYEPOINT POSITION` and
+`STRUCT ENGINE POSITION:n` (from 1) work from SimConnect, in feet from the reference point;
+`CONTACT POINT POSITION` returns zeros. On the A32NX (FlyByWire, Air France livery) the simulator
+gives the eyepoint (−0.53, 1.33, 13.33), not the `[0, 2.5, 15]` assumed before: cameras were 0.53 m
+left and 1.17 m low (the walk-around's eye at 0.5 m). Its estimated nose, 15.83 m, lines the
+presets up along the length exactly where they played before. `ATC MODEL` reads `A20N`.
 
 **Steps.** Play **Walk-around** on the A32NX, then on a small aircraft (for example the C172).
 
@@ -87,7 +96,7 @@ The module assumes the A32NX eyepoint `[0, 2.5, 15]` and reads `WING SPAN`.
 
 - On the A32NX, the camera walks at eye height around the aircraft and doesn't sit in the fuselage.
 - On the C172, the panel shows a scale of about ×0.31, and the walk-around stays around the
-  aircraft.
+  aircraft. The log has an `aircraft:` line with its estimated length (about 8.3 m) and nose.
 - Write down where the camera ends up wrong. For a DevMode check, these SimVars may give the
   eyepoint: `EYEPOINT POSITION` (if it exists in your SDK), `STATIC CG TO GROUND`.
 
@@ -167,7 +176,7 @@ and the zip contains `modules/shot-director.wasm`.
 | S1 6DOF from WASM        |                               |                |                                                                            |
 | S2 CommBus               |                               |                |                                                                            |
 | S3 panel lifecycle       |                               |                |                                                                            |
-| S4 eyepoint / size       |                               |                |                                                                            |
+| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX)      |                | Eyepoint read live; shape estimated; checked by screenshots on both        |
 | S5 FOV                   |                               |                |                                                                            |
 | S6 camera pose           |                               |                |                                                                            |
 | S7 hotkeys               |                               |                |                                                                            |

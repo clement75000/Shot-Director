@@ -1,4 +1,4 @@
-import { fitScale, takeDurationSec, takeMismatch, type Take } from '@shot-director/take-format';
+import { fitTo, takeDurationSec, takeMismatch, type Take } from '@shot-director/take-format';
 import type { EndReason, Status } from '../protocol.ts';
 
 /**
@@ -83,9 +83,14 @@ export const takeLength = (take: Take, holdSec: number): string =>
 
 /** "×0.31" when the take adapts to the aircraft flown now, `null` when it plays as made. */
 export function fitLabel(take: Take, status: Status | null): string | null {
-  const wingspanM = status?.aircraft?.wingspanM ?? 0;
-  if (wingspanM <= 0) return null;
-  const s = fitScale(take.fit, { wingspanM });
+  const aircraft = status?.aircraft;
+  if (!aircraft || aircraft.wingspanM <= 0) return null;
+  const { lengthM, noseM } = aircraft;
+  const s = fitTo(take.fit, {
+    wingspanM: aircraft.wingspanM,
+    ...(lengthM !== undefined && lengthM > 0 ? { lengthM } : {}),
+    ...(noseM !== undefined ? { noseM } : {}),
+  }).x;
   return Math.abs(s - 1) < 0.05 ? null : `×${s.toFixed(2)}`;
 }
 

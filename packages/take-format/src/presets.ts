@@ -8,7 +8,7 @@ import { FORMAT_VERSION, TAKE_FORMAT, type Look, type Shot, type Take } from './
  * of the reference point, tail cone 20 m behind, engine intakes 5.7 m out and 3 m ahead, main gear
  * 3.8 m out, wing tips 18 m.
  */
-const A320 = { wingspanM: 35.8, lengthM: 37.6 } as const;
+const A320 = { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5 } as const;
 
 type PresetInput = Omit<Take, 'format' | 'version' | 'fit' | 'author' | 'license'> & {
   readonly scaleBy?: Take['fit']['scaleBy'];
@@ -49,6 +49,14 @@ const still = (at: Vec3, target: Vec3): Shot => ({
 
 const target = ([x, y, z]: Vec3): Look => ({ kind: 'target', point: [x, y, z] });
 
+/**
+ * Shots of what only an airliner like the A320 has (engines under a low wing): elsewhere they would
+ * look at empty air. Its other takes fit any aircraft.
+ */
+const A320_FAMILY = ['A19N', 'A20N', 'A21N', 'A319', 'A320', 'A321'];
+/** The FlyByWire A32NX (and Asobo's A320neo, which shares its cameras): views found live on it. */
+const A32NX = ['A20N'];
+
 export const PRESETS: readonly Take[] = [
   preset({
     id: 'walk-around',
@@ -56,7 +64,7 @@ export const PRESETS: readonly Take[] = [
     description:
       'The pre-flight check on foot: nose, left engine, wing and gear, tail, then the right side back to the nose.',
     tags: ['ground', 'parked'],
-    when: { onGround: true, maxGroundSpeedKt: 2 },
+    when: { onGround: true, maxGroundSpeedKt: 2, aircraft: [...A320_FAMILY] },
     shots: [
       walk(
         6,
@@ -260,7 +268,7 @@ export const PRESETS: readonly Take[] = [
     title: 'Engine',
     description: 'In front of the left engine, slowly drawing back to show it with the wing.',
     tags: ['ground', 'detail', 'parked'],
-    when: { onGround: true, maxGroundSpeedKt: 2 },
+    when: { onGround: true, maxGroundSpeedKt: 2, aircraft: [...A320_FAMILY] },
     shots: [
       {
         kind: 'path',
@@ -325,13 +333,14 @@ export const PRESETS: readonly Take[] = [
     title: 'Wing view',
     description: 'A window-seat look at the left wing and engine, slowly drifting aft.',
     tags: ['air', 'detail'],
-    when: { onGround: false },
+    when: { onGround: false, aircraft: [...A320_FAMILY] },
     shots: [
       {
         kind: 'path',
         durationSec: 14,
         ease: 'linear',
-        // Measured live on the A32NX: below 3 m the camera grazes the wing's upper surface.
+        // Measured live on the A32NX when the module still guessed its eyepoint, 1.17 m too low:
+        // the camera grazed the wing below 3 m then, so these keys clear it by about 1.5 m now.
         keys: [
           [-3, 3.4, 2],
           [-3, 3.6, -1],
@@ -474,12 +483,11 @@ export const PRESETS: readonly Take[] = [
   preset({
     id: 'seats-and-windows',
     title: 'Seats & windows',
-    description:
-      'The cockpit seats, then the passenger windows. View numbers are the A32NX’s: other aircraft may show other views.',
+    description: 'The A32NX’s cockpit seats, then its passenger windows.',
     tags: ['interior', 'cuts', 'a32nx'],
     holds: true,
     scaleBy: 'none',
-    when: {},
+    when: { aircraft: [...A32NX] },
     // A32NX, found live: pilot seats 1 (captain) and 4 (copilot). Fixed cameras 0 to 12 are outside
     // the aircraft (0 above the tail); 13 to 18 are passenger windows, one side then the other:
     // 13/14 over the engine, 15/16 over the wing, 17/18 aft.
@@ -496,12 +504,11 @@ export const PRESETS: readonly Take[] = [
   preset({
     id: 'exterior-cams',
     title: 'Exterior cams',
-    description:
-      'The aircraft’s own cameras around it, CAM 1 to 13, cutting from one to the next. Camera numbers are the A32NX’s: other aircraft may show other views.',
+    description: 'The A32NX’s own cameras around it, CAM 1 to 13, cutting from one to the next.',
     tags: ['exterior', 'cuts', 'a32nx'],
     holds: true,
     scaleBy: 'none',
-    when: {},
+    when: { aircraft: [...A32NX] },
     // A32NX, found live: fixed cameras 0 to 12 (CAM 1 to 13 in the simulator) are outside the
     // aircraft, 13 to 18 are the passenger windows (Seats & windows).
     shots: Array.from({ length: 13 }, (_, index): Shot => ({

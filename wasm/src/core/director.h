@@ -88,7 +88,9 @@ private:
         CameraReading view;
     };
 
-    Vec3 eyepoint_{0, 2.5, 15};  // FlyByWire A32NX, measured live (Remote-Cockpit)
+    // Until EYEPOINT POSITION is read. Remote Cockpit's guess for the A32NX: the simulator says
+    // (-0.53, 1.33, 13.33) there.
+    Vec3 eyepoint_{0, 2.5, 15};
     Run* run_ = nullptr;
     CameraReading restore_;
     bool hasStart_ = false;
