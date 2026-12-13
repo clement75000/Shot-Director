@@ -75,9 +75,10 @@ Branch `feat/shape`.
 - 🟡 **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. Still to do:
   a per-aircraft LOD ring.
-- 🟡 **Shape templates.** Orbit, Flyby, Chase, Reveal and Roadside, with 3–4 sliders, top and side
-  vector previews, a live preview in the simulator, Save, Edit, and Remove with Undo. Takes are
-  kept between sessions (DataStorage). Still to do: the Walk-around and Fixed cuts templates.
+- ✅ **Shape templates.** Orbit, Flyby, Chase, Reveal, Roadside, Walk-around and Fixed cuts, with
+  3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
+  Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts
+  checked live on the A32NX in MSFS 2020, 2026-12-13.
 - ⬜ **Kill switch**: waits on spike S7.
 - ⬜ **Private beta**, and the exit test: a new player makes a good orbit within a minute.
 

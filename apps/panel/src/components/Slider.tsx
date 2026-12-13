@@ -7,9 +7,11 @@ interface Props {
   readonly onChange: (value: number) => void;
 }
 
-/** A slider value with its unit: "40 m", "180°", "14 s". */
+/** A slider value with its unit: "40 m", "180°", "14 s", or a count: "6". */
 export function formatValue(spec: SliderSpec, value: number): string {
-  return spec.unit === '°' ? `${String(value)}°` : `${String(value)} ${spec.unit}`;
+  return spec.unit === '°' || spec.unit === ''
+    ? `${String(value)}${spec.unit}`
+    : `${String(value)} ${spec.unit}`;
 }
 
 /** Big steps (Page Up/Down) move this many steps. */
