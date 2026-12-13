@@ -1,0 +1,70 @@
+# A tag take-format-vX.Y.Z (or take-format-vX.Y.Z-beta.N) publishes @shot-director/take-format to
+# npm, with provenance, through npm's trusted publishing (OIDC): no token is stored here. On
+# npmjs.com the package's trusted publisher must name this repository and this workflow file.
+# Stable tags must be on main and go to the `latest` dist-tag; pre-releases go to `next`.
+# The very first version can't use trusted publishing (the package must exist): see
+# CONTRIBUTING.md, "Releasing".
+name: Publish take-format
+
+on:
+  push:
+    tags: ['take-format-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#take-format-v}"
+          declared="$(node -p "require('./packages/take-format/package.json').version")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $TAG is not take-format-vX.Y.Z or take-format-vX.Y.Z-pre."; exit 1
+          fi
+          if [[ "$version" != "$declared" ]]; then
+            echo "::error::Tag $TAG does not match packages/take-format version $declared."; exit 1
+          fi
+          if [[ "$version" == "${version%%-*}" ]]; then
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Stable tag $TAG is not on main."; exit 1
+            fi
+            echo "dist-tag=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "dist-tag=next" >> "$GITHUB_OUTPUT"
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm golden:check
+      - run: pnpm --filter @shot-director/take-format pack:check
+      - name: Publish
+        env:
+          DIST_TAG: ${{ steps.v.outputs.dist-tag }}
+        run: |
+          # Trusted publishing needs npm 11.5.1 or later.
+          npm_version="$(npm --version)"
+          if [[ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -1)" != 11.5.1 ]]; then
+            echo "::error::npm $npm_version is too old for trusted publishing."; exit 1
+          fi
+          mkdir -p out
+          # pnpm pack applies publishConfig (exports from dist); npm publishes the tarball as is.
+          (cd packages/take-format && pnpm pack --pack-destination ../../out)
+          npm publish out/shot-director-take-format-*.tgz --provenance --access public --tag "$DIST_TAG"

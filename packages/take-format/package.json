@@ -3,13 +3,46 @@
   "license": "GPL-3.0-only",
   "version": "0.1.0",
   "description": "The Shot Director take file format: schema, migrations, share codes and the reference camera evaluator.",
+  "keywords": [
+    "msfs",
+    "flight-simulator",
+    "camera",
+    "shot-director",
+    "take-format"
+  ],
+  "homepage": "https://github.com/clement75000/Shot-Director/blob/main/docs/take-format.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/clement75000/Shot-Director.git",
+    "directory": "packages/take-format"
+  },
+  "bugs": "https://github.com/clement75000/Shot-Director/issues",
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.build.json && node scripts/finish-build.ts",
+    "prepack": "pnpm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "pack:check": "node scripts/pack-check.ts"
   },
   "dependencies": {
     "fflate": "0.8.4",

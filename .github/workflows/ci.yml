@@ -39,6 +39,8 @@ jobs:
       # The C++ runtime is tested against these: they must match the TypeScript reference.
       - run: pnpm golden:check
       - run: pnpm build
+      # What npm would get: only dist, types that resolve, and a consumer that runs.
+      - run: pnpm --filter @shot-director/take-format pack:check
       - run: pnpm audit --prod --audit-level high
 
   native:
