@@ -81,7 +81,9 @@ live (its ADR-0024):
 
 - Our 6DOF camera reads as a camera state outside 2–6 and 9.
 - When it doesn't show within 1.5 s (a menu, the replay), the take is dropped (`notShown`).
-- When the player picks a view, the take ends and that view is kept (`viewPicked`).
+- When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
+  the view keys do nothing while a take plays (spike S7), so this guards against anything else
+  that changes the camera; Stop is the player's way back.
 - When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
   ends and the view comes back (`outOfRing`).
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also

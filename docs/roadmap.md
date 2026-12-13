@@ -28,11 +28,12 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Take format with migrations (now v2: `fit.noseM`), `.sdtake` / `.sdpack`, `SD1.` share
   codes, 20 built-in takes (CC0).
 - ✅ WASM module: 6DOF moves and the aircraft's own views every frame, Stop gives the view back,
-  picking a view ends the take, client data API for external apps.
+  client data API for external apps. (Picking a view would end the take, but MSFS 2020 ignores
+  view keys while one plays: see S7.)
 - ✅ Minimal panel: library (Fits now / All, with reasons), play/stop, hold time, share-code
   import, module and aircraft status; runs in Coherent GT.
 - ✅ Toolbar `.spb` built and packaged (S10).
-- 🟡 Spikes: 4 of 12 recorded in [spikes.md](spikes.md).
+- 🟡 Spikes: 6 of 12 recorded in [spikes.md](spikes.md).
 
 | Spike                    | 2020 | 2024 | Note                                                         |
 | ------------------------ | ---- | ---- | ------------------------------------------------------------ |
@@ -42,8 +43,8 @@ The code is in place; what is left is running the spikes in the simulators and w
 | S4 eyepoint / size       | ✅   | ⬜   | Eyepoint read live; shape estimated (CT, A32NX)              |
 | S5 FOV                   | ⬜   | ⬜   |                                                              |
 | S6 camera pose           | ⬜   | ⬜   |                                                              |
-| S7 hotkeys               | ⬜   | ⬜   | Decides how the Phase 1 kill switch works                    |
-| S8 paste                 | ⬜   | ⬜   |                                                              |
+| S7 hotkeys               | ❌   | ⬜   | No key reaches a take in 2020; the kill switch is Stop       |
+| S8 paste                 | ✅   | ⬜   | Share → Copy, then paste into Import, 2026-12-13             |
 | S9 CI toolchain          | ✅   | ✅   | Same package for both                                        |
 | S10 `.spb`               | 🟡   | ⬜   | Built; the toolbar button is still to check in the simulator |
 | S11 one package          | ⬜   | ⬜   | Needs S1–S3 in 2024                                          |
@@ -58,15 +59,13 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 | Stop during a take               | ✅     | Ends with `stopped`; the cockpit view is back within 0.1 s                       |
 | A new take during a take         | ✅     | The first ends with `replaced`, the second plays                                 |
 | A take that can't play here      | ✅     | Air flyby on the ground is refused: "Only in flight."                            |
-| Picking a view during a take     | 🟡     | The `VIEW_MODE` event sent over SimConnect didn't end the take; check by hand    |
+| Picking a view during a take     | ❌     | By hand: End, Insert, F10, Ctrl+1, keypad 8 and the hat do nothing (S7)          |
 | Takes play with the panel closed | ✅     | All of the above ran without the panel open (part of S3)                         |
 
-**Next:** check a view pick by hand, then record S2, S3 and S10 in 2020 from the panel. After
-that, run S1–S3 in 2024 (S11), then S5–S8 and S12.
+**Next:** record S2, S3 and S10 in 2020 from the panel. After that, run S1–S3 in 2024 (S11),
+then S5, S6, S7 (2024 input events) and S12.
 
 ## Phase 1: Play + Shape — 🟡 in progress
-
-Branch `feat/shape`.
 
 - 🟡 **Fit.** Takes fit any aircraft axis by axis (wingspan across, length along with the noses
   lined up); the module reads the eyepoint, engines and wingspan and estimates length and nose.
@@ -79,7 +78,10 @@ Branch `feat/shape`.
   3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
   Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts
   checked live on the A32NX in MSFS 2020, 2026-12-13.
-- ⬜ **Kill switch**: waits on spike S7.
+- 🟡 **Kill switch.** Spike S7 found that no key reaches a take in MSFS 2020: neither a key
+  mapped through SimConnect nor the player's own view keys. Until 2024's input events are tried,
+  the way back is the panel's big Stop (the toolbar button reopens the panel), and Stop through
+  the client data API.
 - ⬜ **Private beta**, and the exit test: a new player makes a good orbit within a minute.
 
 ## Phase 2: Share → v1.0 — 🟡 groundwork

@@ -11,8 +11,7 @@ workflow publishes the section whose heading matches the tag.
   aircraft's own exterior cameras (CAM 1 to 13) in turn.
 - The WASM module plays takes every frame:
   - 6DOF moves and the aircraft's own views;
-  - Stop gives the view back;
-  - picking a view ends the take.
+  - Stop gives the view back.
 - The toolbar panel: the library ("Fits now / All", reasons for takes that don't fit), play/stop,
   hold time, share-code import, and module and aircraft status.
 - Client data API for external apps (Remote Cockpit).

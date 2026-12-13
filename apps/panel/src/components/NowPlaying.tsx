@@ -26,7 +26,8 @@ export function NowPlaying({ playing, onStop }: Props) {
         >
           <div class="sd-progress-fill" style={{ width: `${String(percent)}%` }} />
         </div>
-        <span class="sd-muted">{remaining} left · pick any view to take the camera back</span>
+        {/* MSFS 2020 ignores view keys while a take plays (spike S7): Stop is the way back. */}
+        <span class="sd-muted">{remaining} left · Stop gives your view back</span>
       </div>
       <button
         type="button"
