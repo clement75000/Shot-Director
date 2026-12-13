@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "aircraft.h"
 #include "director.h"
 
 #ifndef SD_VERSION
@@ -19,9 +20,11 @@ constexpr int kProtocolVersion = 1;
 struct AircraftInfo {
     bool known = false;
     std::string title;
+    std::string model;  // ATC MODEL: the aircraft type, e.g. A20N
     bool onGround = true;
     double groundSpeedKt = 0;
     double wingspanM = 0;  // 0: the aircraft does not say
+    AircraftShape shape;   // estimated (aircraft.h)
 };
 
 /** What the module knows when a command arrives. */

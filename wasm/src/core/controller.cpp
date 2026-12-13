@@ -54,7 +54,7 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         Take take;
         if (!takeValue || !parseTake(*takeValue, take, error)) return reply(id, false, "Invalid take: " + error);
         const std::string mismatch =
-            takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt);
+            takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt, context.aircraft.model);
         if (!mismatch.empty()) return reply(id, false, mismatch);
         RunOptions options;
         if (const JsonValue* hold = cmd.get("holdSec")) {
@@ -67,6 +67,9 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         if (context.aircraft.wingspanM > 0) {
             options.hasAircraft = true;
             options.aircraft.wingspanM = context.aircraft.wingspanM;
+            options.aircraft.lengthM = context.aircraft.shape.lengthM;
+            options.aircraft.hasNose = context.aircraft.shape.hasNose;
+            options.aircraft.noseM = context.aircraft.shape.noseM;
         }
         director_.play(take, options, context.camera, context.wallSec);
         statusChanged = true;
@@ -84,10 +87,13 @@ std::string Controller::statusJson(const Context& context) const {
     if (context.aircraft.known) {
         w.beginObject()
             .kv("title", context.aircraft.title)
+            .kv("model", aircraftModel(context.aircraft.model))
             .kv("onGround", context.aircraft.onGround)
             .kv("groundSpeedKt", context.aircraft.groundSpeedKt)
             .kv("wingspanM", context.aircraft.wingspanM)
-            .endObject();
+            .kv("lengthM", context.aircraft.shape.lengthM);
+        if (context.aircraft.shape.hasNose) w.kv("noseM", context.aircraft.shape.noseM);
+        w.endObject();
     } else {
         w.null();
     }

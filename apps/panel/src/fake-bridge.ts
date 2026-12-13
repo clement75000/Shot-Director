@@ -19,7 +19,14 @@ export const FAKE_AIRCRAFT = {
   parked: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 },
   taxi: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 14, wingspanM: 35.8 },
   flying: { title: 'FlyByWire A320neo', onGround: false, groundSpeedKt: 260, wingspanM: 35.8 },
-  cessna: { title: 'Cessna 172', onGround: true, groundSpeedKt: 0, wingspanM: 11 },
+  cessna: {
+    title: 'Cessna 172',
+    onGround: true,
+    groundSpeedKt: 0,
+    wingspanM: 11,
+    lengthM: 8.25,
+    noseM: 2.37,
+  },
 } as const satisfies Record<string, NonNullable<Status['aircraft']>>;
 
 export function createFakeBridge(now: () => number = () => Date.now()): FakeBridge {
@@ -89,7 +96,11 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           if (playing) end('replaced');
           const run = createRun(command.take, {
             ...(command.holdSec === undefined ? {} : { holdSec: command.holdSec }),
-            aircraft: { wingspanM: status.aircraft.wingspanM },
+            aircraft: {
+              wingspanM: status.aircraft.wingspanM,
+              ...(status.aircraft.lengthM ? { lengthM: status.aircraft.lengthM } : {}),
+              ...(status.aircraft.noseM === undefined ? {} : { noseM: status.aircraft.noseM }),
+            },
           });
           playing = {
             take: command.take,

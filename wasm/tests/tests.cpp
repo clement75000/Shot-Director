@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/core/aircraft.h"
 #include "../src/core/controller.h"
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
@@ -93,6 +94,10 @@ RunOptions optionsOf(const JsonValue& v) {
             o.hasAircraft = true;
             o.aircraft.wingspanM = aircraft->get("wingspanM")->asNumber();
             if (const JsonValue* length = aircraft->get("lengthM")) o.aircraft.lengthM = length->asNumber();
+            if (const JsonValue* nose = aircraft->get("noseM")) {
+                o.aircraft.hasNose = true;
+                o.aircraft.noseM = nose->asNumber();
+            }
         }
     }
     if (const JsonValue* d = v.get("maxDistanceM")) o.maxDistanceM = d->asNumber();
@@ -458,6 +463,7 @@ void testController() {
 
     ctx.aircraft.known = true;
     ctx.aircraft.title = "Cessna \"172\"";
+    ctx.aircraft.model = "TT:ATCCOM.AC_MODEL C172.0.text";
     ctx.aircraft.wingspanM = 11;
     ctx.camera = kCockpit;
     const char* groundOnly =
@@ -479,6 +485,7 @@ void testController() {
     CHECK(sv.get("v")->asNumber() == 1);
     CHECK(sv.get("sim")->get("connected")->asBool());
     CHECK(sv.get("aircraft")->get("title")->asString() == "Cessna \"172\"");
+    CHECK(sv.get("aircraft")->get("model")->asString() == "C172");
     CHECK(sv.get("playing")->get("takeId")->asString() == "orbit");
     CHECK_NEAR(sv.get("playing")->get("scale")->asNumber(), 11.0 / 35.8, 1e-5);
     CHECK(sv.get("last")->isNull());
@@ -499,11 +506,94 @@ void testController() {
     CHECK(r.find("Unknown command: dance") != std::string::npos);
 }
 
+void testFormatVersions() {
+    g_test = "take: version 2 needs the nose, version 1 gets the A320's";
+    Take take;
+    std::string error;
+    const char* v2 =
+        R"({"format":"shot-director/take","version":2,"id":"o","title":"O","when":{},)"
+        R"("fit":{"wingspanM":10,"lengthM":8,"noseM":2.25,"scaleBy":"wingspan"},)"
+        R"("shots":[{"kind":"orbit","durationSec":2,"radius":30,"height":4,"fromDeg":0,"toDeg":90}]})";
+    CHECK(parseTake(parse(v2), take, error));
+    CHECK_NEAR(take.fit.noseM, 2.25, 1e-12);
+    CHECK(parseTake(parse(kOrbitTake), take, error));  // version 1
+    CHECK_NEAR(take.fit.noseM, 17.48, 1e-12);
+    std::string noNose = v2;
+    noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
+    CHECK(!parseTake(parse(noNose.c_str()), take, error));
+    CHECK(error.find("take.fit.noseM") != std::string::npos);
+    std::string v3 = v2;
+    v3.replace(v3.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":3)");
+    CHECK(!parseTake(parse(v3.c_str()), take, error));
+}
+
+void testAircraftBinding() {
+    g_test = "take: bound to aircraft types";
+    CHECK(aircraftModel(" a20n ") == "A20N");
+    CHECK(aircraftModel("TT:ATCCOM.AC_MODEL_A20N.0.text") == "A20N");
+    CHECK(aircraftModel("TT:ATCCOM.AC_MODEL C172.0.text") == "C172");
+    Take take;
+    std::string error;
+    const char* bound =
+        R"({"format":"shot-director/take","version":2,"id":"b","title":"B","when":{"aircraft":["A20N","a320"]},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+        R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"pilot","index":1}}]})";
+    CHECK(parseTake(parse(bound), take, error));
+    CHECK(take.when.aircraft.size() == 2 && take.when.aircraft[1] == "A320");
+    CHECK(takeMismatch(take, true, 0, "A20N").empty());
+    CHECK(takeMismatch(take, true, 0, "TT:ATCCOM.AC_MODEL_A320.0.text").empty());
+    CHECK(takeMismatch(take, true, 0, "FDCT") == "Only for the A20N, A320.");
+    CHECK(takeMismatch(take, true, 0, "") == "Only for the A20N, A320.");
+    std::string none = bound;
+    none.replace(none.find(R"(["A20N","a320"])"), std::strlen(R"(["A20N","a320"])"), "[]");
+    CHECK(!parseTake(parse(none.c_str()), take, error));
+}
+
+void testAircraftShape() {
+    g_test = "aircraft: shape estimated from the simulator's readings";
+    AircraftReadings r;
+    CHECK(estimateShape(r).lengthM == 0);  // wingspan unknown
+    CHECK(!estimateShape(r).hasNose);
+
+    // Flight Design CT, as read live: one engine (a propeller) in the nose.
+    r.wingspanM = 8.5;
+    r.engineType = static_cast<int>(EngineType::Piston);
+    CHECK_NEAR(estimateShape(r).lengthM, 8.5 * 0.75, 1e-9);
+    CHECK(!estimateShape(r).hasNose);  // no eyepoint yet
+    r.hasEyepoint = true;
+    r.eyepoint = Vec3{-0.27, 0.15, -0.24};
+    r.engines = {Vec3{0, 0.09, 1.49}};
+    AircraftShape ct = estimateShape(r);
+    CHECK(ct.hasNose);
+    CHECK_NEAR(ct.noseM, 1.79, 1e-9);
+
+    // A32NX: two jets under the wings; the nose is 2.5 m ahead of the eyepoint.
+    AircraftReadings a;
+    a.wingspanM = 35.8;
+    a.engineType = static_cast<int>(EngineType::Jet);
+    a.hasEyepoint = true;
+    a.eyepoint = Vec3{0, 2.5, 15};
+    a.engines = {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}};
+    const AircraftShape a320 = estimateShape(a);
+    CHECK_NEAR(a320.lengthM, 37.59, 1e-9);
+    CHECK_NEAR(a320.noseM, 17.506, 1e-9);
+    // On it, the presets (made on an A320) play as made.
+    Fit fit;
+    AircraftSize size{a.wingspanM, a320.lengthM, a320.hasNose, a320.noseM};
+    const FitTransform f = fitTo(fit, true, size);
+    CHECK_NEAR(f.x, 1, 1e-9);
+    CHECK_NEAR(f.z, 1, 1e-3);
+    CHECK_NEAR(f.shiftZ, 0, 0.05);
+}
+
 }  // namespace
 
 int main() {
     testGolden();
     testJson();
+    testFormatVersions();
+    testAircraftBinding();
+    testAircraftShape();
     testDirectorFinishes();
     testDirectorStops();
     testDirectorViewPicked();

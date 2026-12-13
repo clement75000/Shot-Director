@@ -63,6 +63,7 @@ struct When {
     double minGroundSpeedKt = 0;
     bool hasMaxGroundSpeed = false;
     double maxGroundSpeedKt = 0;
+    std::vector<std::string> aircraft;  // ATC MODEL codes; empty: any aircraft
 };
 
 enum class ScaleBy { None, Wingspan, Length };
@@ -70,8 +71,12 @@ enum class ScaleBy { None, Wingspan, Length };
 struct Fit {
     double wingspanM = 35.8;
     double lengthM = 37.6;
+    double noseM = 17.5;  // ahead of the reference point
     ScaleBy scaleBy = ScaleBy::Wingspan;
 };
+
+/** Where version 1 takes put the nose, as a fraction of the length (document.ts, V1_NOSE_FRACTION). */
+constexpr double kV1NoseFraction = 0.465;
 
 struct Take {
     std::string id;
@@ -86,6 +91,10 @@ struct Take {
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
 /** Why the take does not fit what the aircraft is doing, or empty when it does. */
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt);
+/** An aircraft type code from ATC MODEL, translated (`A20N`) or not (`TT:ATCCOM.AC_MODEL_A20N.0.text`). */
+std::string aircraftModel(const std::string& raw);
+
+/** Why a take does not fit this aircraft or what it is doing now (empty when it does). */
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model);
 
 }  // namespace sd

@@ -34,15 +34,31 @@ export const MIN_ABOVE_GROUND_M = 1.5;
  * livery). Players set their own per aircraft.
  */
 export const DEFAULT_MAX_DISTANCE_M = 55;
-/** How far a take adapts to another aircraft's size. */
-export const FIT_SCALE_MIN = 0.25;
+/** How far a take adapts to another aircraft's size, on each axis. */
+export const FIT_SCALE_MIN = 0.1;
 export const FIT_SCALE_MAX = 4;
 
-/** The size of the aircraft flown now, when known. */
+/** The shape of the aircraft flown now, as far as it is known (the module measures it). */
 export interface AircraftSize {
   readonly wingspanM: number;
   readonly lengthM?: number;
+  /** How far the nose is ahead of the reference point. */
+  readonly noseM?: number;
 }
+
+/**
+ * How a take's positions map onto the aircraft flown now: `[x·x, y·y, z·z + shiftZ]`. Across
+ * follows the wingspans, along follows the lengths with the noses lined up, and up follows the
+ * ratio the take's `scaleBy` names.
+ */
+export interface Fit {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly shiftZ: number;
+}
+
+export const IDENTITY_FIT: Fit = { x: 1, y: 1, z: 1, shiftZ: 0 };
 
 export interface RunOptions {
   /** For takes with `holds`: every shot lasts this long (clamped to the format's limits). */
@@ -71,7 +87,9 @@ export type Frame =
 export interface Run {
   readonly take: Take;
   readonly durationSec: number;
+  /** The wingspan ratio (1 when the take plays as made). */
   readonly scale: number;
+  readonly fit: Fit;
   /** The frame `elapsedSec` into the take, or `null` once it is over. Call in time order. */
   frame(elapsedSec: number, pose: Pose): Frame | null;
 }
@@ -85,14 +103,23 @@ const EASE: Readonly<Record<Ease, (t: number) => number>> = {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** How much a take is scaled for the aircraft flown now (1 when unknown or not wanted). */
-export function fitScale(fit: TakeFit, aircraft: AircraftSize | null | undefined): number {
-  if (!aircraft || fit.scaleBy === 'none' || !(aircraft.wingspanM > 0)) return 1;
-  const ratio =
-    fit.scaleBy === 'length' && aircraft.lengthM !== undefined && aircraft.lengthM > 0
-      ? aircraft.lengthM / fit.lengthM
-      : aircraft.wingspanM / fit.wingspanM;
-  return clamp(ratio, FIT_SCALE_MIN, FIT_SCALE_MAX);
+const ratio = (flown: number, made: number): number =>
+  clamp(flown / made, FIT_SCALE_MIN, FIT_SCALE_MAX);
+
+/**
+ * How a take adapts to the aircraft flown now (the identity when that is unknown or not wanted).
+ * Without the flown aircraft's length, along follows the wingspans too; without its nose, the
+ * reference points stay lined up.
+ */
+export function fitTo(fit: TakeFit, aircraft: AircraftSize | null | undefined): Fit {
+  if (!aircraft || fit.scaleBy === 'none' || !(aircraft.wingspanM > 0)) return IDENTITY_FIT;
+  const x = ratio(aircraft.wingspanM, fit.wingspanM);
+  const z =
+    aircraft.lengthM !== undefined && aircraft.lengthM > 0
+      ? ratio(aircraft.lengthM, fit.lengthM)
+      : x;
+  const shiftZ = aircraft.noseM === undefined ? 0 : aircraft.noseM - fit.noseM * z;
+  return { x, y: fit.scaleBy === 'length' ? z : x, z, shiftZ };
 }
 
 /** A shot's length, with the hold time for takes of held shots. */
@@ -105,12 +132,31 @@ export function takeDurationSec(take: Take, holdSec?: number): number {
   return take.shots.reduce((total, shot) => total + shotDurationSec(take, shot, holdSec), 0);
 }
 
-/** Why a take does not fit what the aircraft is doing now, or `null` when it does. */
+/**
+ * An aircraft type code as takes write it: the simulator's `ATC MODEL`, which is either the code
+ * (`A20N`) or, when not translated, a key such as `TT:ATCCOM.AC_MODEL_A20N.0.text`.
+ */
+export function aircraftModel(raw: string): string {
+  const key = /^TT:ATCCOM\.AC_MODEL[_ ]?(.*?)\.0\.text$/i.exec(raw.trim());
+  return (key?.[1] ?? raw).trim().toUpperCase();
+}
+
+/** Why a take does not fit this aircraft or what it is doing now, or `null` when it does. */
 export function takeMismatch(
   take: Take,
-  aircraft: { readonly onGround: boolean; readonly groundSpeedKt: number },
+  aircraft: {
+    readonly onGround: boolean;
+    readonly groundSpeedKt: number;
+    /** `ATC MODEL`; empty or absent when unknown. */
+    readonly model?: string | undefined;
+  },
 ): string | null {
-  const { onGround, minGroundSpeedKt, maxGroundSpeedKt } = take.when;
+  const { onGround, minGroundSpeedKt, maxGroundSpeedKt, aircraft: models } = take.when;
+  if (models) {
+    const flown = aircraftModel(aircraft.model ?? '');
+    if (!models.some((m) => aircraftModel(m) === flown))
+      return `Only for the ${models.map(aircraftModel).join(', ')}.`;
+  }
   if (onGround === true && !aircraft.onGround) return 'Only on the ground.';
   if (onGround === false && aircraft.onGround) return 'Only in flight.';
   if (minGroundSpeedKt !== undefined && aircraft.groundSpeedKt < minGroundSpeedKt)
@@ -120,42 +166,43 @@ export function takeMismatch(
   return null;
 }
 
-const scaled = ([x, y, z]: Vec3, s: number, keepY = false): Vec3 => [
-  x * s,
-  keepY ? y : y * s,
-  z * s,
+const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
+  x * f.x,
+  keepY ? y : y * f.y,
+  z * f.z + f.shiftZ,
 ];
 
 /** Camera position (aircraft frame) of one shot at `u` (eased progress 0…1). */
 function shotPosition(
   shot: CameraShot,
   u: number,
-  s: number,
+  f: Fit,
   pose: Pose,
   anchor: WorldPoint | null,
 ): Vec3 {
   switch (shot.kind) {
     case 'orbit': {
       const a = lerp(shot.fromDeg, shot.toDeg, u) * RAD;
-      const r = shot.radius * s;
-      return [r * Math.sin(a), shot.height * s, r * Math.cos(a)];
+      const r = shot.radius;
+      return fitted([r * Math.sin(a), shot.height, r * Math.cos(a)], f);
     }
     case 'path':
       // Walk-around heights are a person's eye above the ground: they do not scale.
-      return scaled(spline(shot.keys, u), s, shot.fromGround === true);
+      return fitted(spline(shot.keys, u), f, shot.fromGround === true);
     case 'fixed':
       return anchor ? toAircraft(pose, anchor) : [0, 0, 0];
   }
 }
 
 /** Lays out a fixed shot's world point from the aircraft as it is when the shot starts. */
-function fixedAnchor(shot: CameraShot, s: number, pose: Pose): WorldPoint | null {
+function fixedAnchor(shot: CameraShot, f: Fit, pose: Pose): WorldPoint | null {
   if (shot.kind !== 'fixed') return null;
   const { ahead, aheadSec, side, up, aboveGround } = shot.anchor;
-  const distance = ahead !== undefined ? ahead * s : pose.groundSpeedKt * KT * (aheadSec ?? 0);
+  const distance =
+    ahead !== undefined ? ahead * f.z + f.shiftZ : pose.groundSpeedKt * KT * (aheadSec ?? 0);
   // A camera on a tripod keeps its height; one placed from the aircraft scales with it.
-  const height = aboveGround ? up - pose.altitudeAboveGround : up * s;
-  return toWorld(pose, [side * s, height, distance]);
+  const height = aboveGround ? up - pose.altitudeAboveGround : up * f.y;
+  return toWorld(pose, [side * f.x, height, distance]);
 }
 
 /**
@@ -163,7 +210,7 @@ function fixedAnchor(shot: CameraShot, s: number, pose: Pose): WorldPoint | null
  * shot's world anchor is laid out from the pose of the first frame that shot sees.
  */
 export function createRun(take: Take, options: RunOptions = {}): Run {
-  const s = fitScale(take.fit, options.aircraft);
+  const f = fitTo(take.fit, options.aircraft);
   const durations = take.shots.map((shot) => shotDurationSec(take, shot, options.holdSec));
   const durationSec = durations.reduce((a, b) => a + b, 0);
   const maxDistance = options.maxDistanceM ?? DEFAULT_MAX_DISTANCE_M;
@@ -172,7 +219,8 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   return {
     take,
     durationSec,
-    scale: s,
+    scale: f.x,
+    fit: f,
     frame(elapsedSec, pose) {
       if (elapsedSec >= durationSec || elapsedSec < 0) return null;
       let startSec = 0;
@@ -186,9 +234,9 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const shotSec = durations[index] ?? 0;
       if (!shot) return null;
       if (shot.kind === 'view') return { kind: 'view', shot: index, view: shot.view };
-      if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, s, pose));
+      if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
-      const raw = shotPosition(shot, u, s, pose, anchors.get(index) ?? null);
+      const raw = shotPosition(shot, u, f, pose, anchors.get(index) ?? null);
       if (shot.kind === 'fixed' && length3(raw) > maxDistance) return null;
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
@@ -198,7 +246,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       if (look.kind === 'direction') {
         return { kind: 'camera', shot: index, position, pitch: look.pitch, heading: look.heading };
       }
-      const t = scaled(look.point, s);
+      const t = fitted(look.point, f);
       const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
       return {
         kind: 'camera',

@@ -54,10 +54,16 @@ export const statusSchema = z.object({
   aircraft: z.nullable(
     z.object({
       title: z.string(),
+      /** `ATC MODEL`, the aircraft type (e.g. `A20N`); empty when unknown. */
+      model: z.optional(z.string()),
       onGround: z.boolean(),
       groundSpeedKt: z.number(),
       /** 0 when the aircraft does not say. */
       wingspanM: z.number(),
+      /** The module's estimate from the aircraft's size, engines and eyepoint; 0 when unknown. */
+      lengthM: z.optional(z.number()),
+      /** How far the nose is ahead of the reference point (estimated, like the length). */
+      noseM: z.optional(z.number()),
     }),
   ),
   playing: z.nullable(

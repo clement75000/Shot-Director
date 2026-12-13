@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 /**
- * The take file format, version 1 (docs/take-format.md is the public specification). Files are
+ * The take file format, version 2 (docs/take-format.md is the public specification). Files are
  * UTF-8 JSON: a single take (`.sdtake`) or a pack of takes (`.sdpack`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
  *
@@ -10,7 +10,7 @@ import * as z from 'zod/mini';
  */
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 /** Limits of the format (also enforced by the C++ runtime). */
 export const LIMITS = {
@@ -28,6 +28,9 @@ export const LIMITS = {
   maxCoordinateM: 2000,
   holdMinSec: 2,
   holdMaxSec: 30,
+  /** Aircraft a take can be bound to, and the length of each type code. */
+  aircraftPerTake: 16,
+  aircraftLength: 32,
 } as const;
 
 const between = (lo: number, hi: number) => z.number().check(z.gte(lo), z.lte(hi));
@@ -119,15 +122,27 @@ export const whenSchema = z.strictObject({
   onGround: z.optional(z.boolean()),
   minGroundSpeedKt: z.optional(between(0, 1000)),
   maxGroundSpeedKt: z.optional(between(0, 1000)),
+  /**
+   * Only on these aircraft types: the simulator's `ATC MODEL` (e.g. `A20N`, `C172`), the same for
+   * every livery. Absent: any aircraft, fitted to its shape.
+   */
+  aircraft: z.optional(
+    z
+      .array(z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.aircraftLength)))
+      .check(z.minLength(1), z.maxLength(LIMITS.aircraftPerTake)),
+  ),
 });
 
 /**
- * The aircraft the take was made on, and how it adapts to another one. Positions scale by the
- * ratio of wingspans (or lengths) unless `scaleBy` is `none`.
+ * The aircraft the take was made on, and how it adapts to another one (unless `scaleBy` is
+ * `none`): across by the ratio of wingspans, along by the ratio of lengths with the noses lined
+ * up, and up by the ratio `scaleBy` names.
  */
 export const fitSchema = z.strictObject({
   wingspanM: between(1, 120),
   lengthM: between(1, 120),
+  /** How far the nose is ahead of the reference point (negative: behind it). */
+  noseM: between(-120, 120),
   scaleBy: z.enum(['none', 'wingspan', 'length']),
 });
 
