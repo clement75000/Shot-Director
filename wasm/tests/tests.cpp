@@ -824,7 +824,7 @@ void testAircraftShape() {
     r.engines = {Vec3{0, 0.09, 1.49}};
     AircraftShape ct = estimateShape(r);
     CHECK(ct.hasNose);
-    CHECK_NEAR(ct.noseM, 1.79, 1e-9);
+    CHECK_NEAR(ct.noseM, 2.19, 1e-9);
 
     // A32NX: two jets under the wings; the nose is 2.5 m ahead of the eyepoint.
     AircraftReadings a;

@@ -38,7 +38,7 @@ export const FAKE_AIRCRAFT = {
     groundSpeedKt: 0,
     wingspanM: 11,
     lengthM: 8.25,
-    noseM: 2.37,
+    noseM: 2.77,
   },
 } as const satisfies Record<string, NonNullable<Status['aircraft']>>;
 

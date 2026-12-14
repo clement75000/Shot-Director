@@ -7,8 +7,11 @@ namespace sd {
 
 namespace {
 
-/** A propeller's spinner sticks out this far ahead of the engine's position. */
-constexpr double kSpinnerM = 0.3;
+/**
+ * A propeller's spinner sticks out this far ahead of the engine's position (the C172's, measured
+ * with Measure in MSFS 2020: engine at 2.07 m, spinner tip at 2.8 m).
+ */
+constexpr double kSpinnerM = 0.7;
 /** An engine this close to the centreline is the nose engine (when it is ahead of the cockpit). */
 constexpr double kCentrelineM = 0.5;
 

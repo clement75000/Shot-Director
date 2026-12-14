@@ -34,7 +34,7 @@ describe('sizeFromStatus', () => {
     expect(sizeFromStatus(status(FAKE_AIRCRAFT.cessna))).toEqual({
       wingspanM: 11,
       lengthM: 8.25,
-      noseM: 2.37,
+      noseM: 2.77,
     });
     expect(sizeFromStatus(status(FAKE_AIRCRAFT.parked)).wingspanM).toBe(35.8);
   });

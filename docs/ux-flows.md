@@ -154,7 +154,8 @@ Settings, finds them with Shot Director's camera, parked:
 2. **In** and **Out** move it along the axis by 1 m or 10 cm; **Up** and **Down** by 20 cm. The
    camera follows once the buttons rest. Inside the skin the view changes at once (the inside of
    the nose, or the world through it): the player moves in until that happens, then out until the
-   camera is just outside.
+   camera is just outside. A slim tip (a spinner, a fin) may pass beside the camera instead: then
+   the player stops where the tip is level with it.
 3. **Tail** does the same from behind, looking forward.
 4. **Save** keeps the nose and the length (nose to tail) for this aircraft; every take fits to
    them from then on, in Shape too. **Forget** goes back to the estimate. **Back** gives the view

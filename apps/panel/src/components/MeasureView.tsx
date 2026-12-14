@@ -183,8 +183,8 @@ export function MeasureView({
             </div>
             <p class="sd-muted sd-settings-text">
               {end === 'nose'
-                ? 'The camera looks back at the nose. Move it in until it goes inside the nose (the view changes at once), then out until it is just outside. Up and Down put it level with the tip.'
-                : 'The camera looks forward at the tail. Move it in until it goes inside the tail, then out until it is just outside. Up and Down put it level with the end of the tail: if it passes under or over the tail, move it up or down.'}
+                ? 'The camera looks back at the nose. Move it in until it goes inside the nose (the view changes at once), then out until it is just outside. Up and Down put it level with the tip. If it passes beside a slim tip (a spinner), stop where the tip is level with the camera.'
+                : 'The camera looks forward at the tail. Move it in until it goes inside the tail, then out until it is just outside. Up and Down put it level with the end of the tail: if it passes under or over the tail, move it up or down. If it passes beside a thin fin, stop where the fin’s end is level with the camera.'}
             </p>
             <div
               class="sd-measure-row"
