@@ -9,7 +9,9 @@ import {
   REQUIRED_WASM_EXPORTS,
   simVersion,
   sourceHash,
+  unsupportedWasmFeatures,
   wasmExportNames,
+  wasmTargetFeatures,
 } from './package-files.ts';
 
 describe('fileTime', () => {
@@ -120,5 +122,44 @@ describe('wasmExportNames', () => {
   it('returns no names without an export section, and refuses other files', () => {
     expect(wasmExportNames(Uint8Array.from(header))).toEqual([]);
     expect(() => wasmExportNames(Uint8Array.from([0x7f, 0x45, 0x4c, 0x46]))).toThrow(/not a WASM/);
+  });
+});
+
+describe('wasmTargetFeatures', () => {
+  const header = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  const name = (n: string): number[] => [n.length, ...new TextEncoder().encode(n)];
+  const custom = (n: string, payload: number[]): number[] => {
+    const body = [...name(n), ...payload];
+    return [0, body.length, ...body];
+  };
+
+  it('reads the target_features section, after skipping other custom sections', () => {
+    const features = [2, 0x2b, ...name('bulk-memory'), 0x2b, ...name('sign-ext')];
+    const bytes = Uint8Array.from([
+      ...header,
+      ...custom('producers', [0]),
+      ...custom('target_features', features),
+    ]);
+    expect(wasmTargetFeatures(bytes)).toEqual(['+bulk-memory', '+sign-ext']);
+  });
+
+  it('returns no features without the section', () => {
+    expect(wasmTargetFeatures(Uint8Array.from(header))).toEqual([]);
+  });
+});
+
+describe('unsupportedWasmFeatures', () => {
+  it('accepts what the SDK clang uses', () => {
+    expect(unsupportedWasmFeatures(['+bulk-memory'])).toEqual([]);
+    expect(unsupportedWasmFeatures([])).toEqual([]);
+  });
+
+  it('names what clang 17 adds by default, and ignores disallowed features', () => {
+    const clang17 = ['+bulk-memory', '+mutable-globals', '+sign-ext', '-atomics'];
+    expect(unsupportedWasmFeatures(clang17)).toEqual(['mutable-globals', 'sign-ext']);
+  });
+
+  it('counts required features as used', () => {
+    expect(unsupportedWasmFeatures(['=simd128'])).toEqual(['simd128']);
   });
 });
