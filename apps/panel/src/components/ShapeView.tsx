@@ -21,6 +21,8 @@ import type { Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { PathPreview } from './PathPreview.tsx';
 import { RingSetting } from './RingSetting.tsx';
+import { ScreenHeader } from './ScreenHeader.tsx';
+import { Segmented } from './Segmented.tsx';
 import { Slider } from './Slider.tsx';
 
 interface Props {
@@ -143,12 +145,7 @@ export function ShapeView({
 
   return (
     <section class="sd-shape" aria-label={editing ? `Edit ${editing.take.title}` : 'Shape a take'}>
-      <div class="sd-shape-head">
-        <h2 class="sd-shape-title">{editing ? editing.take.title : 'Shape a take'}</h2>
-        <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
-          Back to takes
-        </button>
-      </div>
+      <ScreenHeader title={editing ? editing.take.title : 'Shape a take'} onBack={onClose} />
       <div class="sd-shape-body">
         <div class="sd-templates" role="group" aria-label="Kind of move">
           {TEMPLATES.map((t) => (
@@ -176,21 +173,15 @@ export function ShapeView({
         ))}
         <div class="sd-side">
           <span class="sd-label">Side</span>
-          <div class="sd-segmented" role="group" aria-label="Side">
-            {SIDES.map((side) => (
-              <button
-                key={side}
-                type="button"
-                class={`sd-seg${values.side === side ? ' sd-seg--on' : ''}`}
-                aria-pressed={values.side === side}
-                onClick={() => {
-                  setSide(side);
-                }}
-              >
-                {side === 'left' ? 'Left' : 'Right'}
-              </button>
-            ))}
-          </div>
+          <Segmented<Side>
+            label="Side"
+            value={values.side}
+            options={SIDES.map((side) => ({
+              value: side,
+              label: side === 'left' ? 'Left' : 'Right',
+            }))}
+            onChange={setSide}
+          />
         </div>
         {template.sliders.map((spec) => (
           <Slider

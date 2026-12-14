@@ -1,24 +1,36 @@
 /*
  * Shot Director panel. Written for the sim's browser (Coherent GT): flexbox only (no grid), and
  * spacing with margins (it ignores `gap`). All colours live in the variables below; text pairs
- * keep at least 4.5:1 contrast. Touch targets are at least 44 px: the panel can be undocked to a
- * second screen or a touch monitor.
+ * keep at least 4.5:1 contrast, and the borders that show where a field is at least 3:1. Touch
+ * targets are at least 44 px: the panel can be undocked to a second screen or a touch monitor.
+ * Everything that can be pressed changes on hover and when pressed.
  */
 :root {
   --sd-bg: #0e141b;
   --sd-surface: #16202a;
   --sd-surface-2: #1d2a36;
   --sd-line: #2a3846;
+  /* 3:1 or more on every surface (WCAG 1.4.11): the edge of a text field. */
+  --sd-line-strong: #687b8c;
+  /* Hover on a secondary control. */
+  --sd-surface-3: #253545;
   --sd-text: #eef3f7;
   --sd-muted: #9fb0be;
   --sd-accent: #5cb2ff;
   --sd-accent-text: #04121f;
+  --sd-accent-hover: #7cc2ff;
   --sd-ok: #4fd17f;
   --sd-wait: #f5b13d;
   --sd-bad: #ff7a7a;
   --sd-stop: #c43c3c;
   --sd-stop-text: #ffffff;
   --sd-focus: #ffd166;
+
+  /* Spacing: a 4 px scale. */
+  --sd-space-1: 4px;
+  --sd-space-2: 8px;
+  --sd-space-3: 12px;
+  --sd-space-4: 16px;
 }
 
 * {
@@ -69,6 +81,16 @@ input:focus-visible {
   line-height: 1.35;
 }
 
+/* Read by screen readers, not shown. */
+.sd-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .sd-muted {
   color: var(--sd-muted);
   font-size: 13px;
@@ -84,6 +106,7 @@ input:focus-visible {
 
 /* ---- header */
 .sd-header {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -152,6 +175,16 @@ input:focus-visible {
   height: 100%;
   background: var(--sd-accent);
 }
+/* The module or the simulator went quiet while a take plays. */
+.sd-now--lost {
+  border-color: var(--sd-wait);
+}
+.sd-now--lost .sd-kicker {
+  color: var(--sd-wait);
+}
+.sd-now--lost .sd-progress-fill {
+  background: var(--sd-muted);
+}
 
 /* ---- notes */
 .sd-note {
@@ -173,9 +206,16 @@ input:focus-visible {
 .sd-bar {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: var(--sd-space-1);
+}
+/* No `gap`: in a narrow window the hold time goes under the filter, kept apart by margins. */
+.sd-bar > * {
+  margin-bottom: var(--sd-space-1);
+}
+.sd-bar .sd-segmented {
+  margin-right: var(--sd-space-2);
 }
 .sd-segmented {
   display: flex;
@@ -184,14 +224,18 @@ input:focus-visible {
   overflow: hidden;
 }
 .sd-seg {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 0;
+  /* The picked one is underlined in the accent, like a tab: not told by its fill alone. */
+  border-bottom: 3px solid transparent;
   background: transparent;
   color: var(--sd-muted);
+  white-space: nowrap;
   cursor: pointer;
 }
 .sd-seg--on {
+  border-bottom-color: var(--sd-accent);
   background: var(--sd-surface-2);
   color: var(--sd-text);
   font-weight: 600;
@@ -203,6 +247,7 @@ input:focus-visible {
 .sd-hold {
   display: flex;
   align-items: center;
+  margin-left: auto;
 }
 .sd-hold .sd-label {
   margin-right: 8px;
@@ -243,6 +288,24 @@ input:focus-visible {
 .sd-btn:disabled {
   cursor: default;
   opacity: 0.4;
+}
+.sd-btn:active,
+.sd-seg:active,
+.sd-template:active,
+.sd-pack-take:active {
+  transform: translateY(1px);
+}
+.sd-btn:disabled:active {
+  transform: none;
+}
+/* Waiting for the module after Play. */
+.sd-btn--busy:disabled {
+  opacity: 0.7;
+}
+.sd-busy-dots {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
 }
 .sd-btn--play {
   flex: 0 0 auto;
@@ -373,6 +436,12 @@ input:focus-visible {
   margin: 16px 4px;
   color: var(--sd-muted);
 }
+.sd-empty-text {
+  margin: 0 0 var(--sd-space-2);
+}
+.sd-empty .sd-btn {
+  display: inline-flex;
+}
 
 /* ---- import */
 .sd-import {
@@ -395,7 +464,7 @@ input:focus-visible {
   min-height: 44px;
   margin-right: 8px;
   padding: 0 10px;
-  border: 1px solid var(--sd-line);
+  border: 1px solid var(--sd-line-strong);
   border-radius: 8px;
   background: var(--sd-surface);
 }
@@ -434,6 +503,15 @@ input:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
   margin-right: 8px;
+}
+.sd-notice {
+  margin: var(--sd-space-2) 0 0;
+}
+.sd-notice .sd-btn + .sd-btn {
+  margin-left: 6px;
+}
+.sd-notice-close {
+  margin-left: 0;
 }
 .sd-note--warn {
   border-left: 3px solid var(--sd-wait);
@@ -493,6 +571,7 @@ input:focus-visible {
 }
 .sd-shape-open {
   flex: 1 1 auto;
+  white-space: nowrap;
 }
 .sd-settings-open {
   flex: 0 0 auto;
@@ -775,26 +854,420 @@ input:focus-visible {
   margin: 0 0 8px;
   font-size: 13px;
 }
-.sd-measure-row {
+/* The drawings: the whole aircraft, then the end measured close up with a ruler. */
+.sd-gauge {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 8px;
+  margin: 0 0 var(--sd-space-2);
+  padding: var(--sd-space-1) 0;
+  border-radius: 8px;
+  background: var(--sd-surface);
 }
-.sd-measure-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 6px;
-  white-space: nowrap;
+.sd-gauge-body {
+  fill: var(--sd-surface-3);
+  stroke: var(--sd-muted);
+  stroke-width: 1.5;
 }
-.sd-measure-btn + .sd-measure-btn {
-  margin-left: 6px;
+.sd-gauge-cam line {
+  stroke: var(--sd-muted);
+  stroke-width: 1;
+}
+.sd-gauge-cam circle {
+  fill: var(--sd-muted);
+}
+.sd-gauge-cam--on line {
+  stroke: var(--sd-accent);
+  stroke-width: 2;
+}
+.sd-gauge-cam--on circle {
+  fill: var(--sd-accent);
+}
+.sd-gauge-dim {
+  stroke: var(--sd-line-strong);
+  stroke-width: 1;
+}
+/* Where the module puts the end now. */
+.sd-gauge-tip {
+  stroke: var(--sd-wait);
+  stroke-width: 1.5;
+}
+.sd-gauge-sight {
+  stroke: var(--sd-accent);
+  stroke-width: 1.5;
+}
+.sd-gauge-cam-body {
+  fill: var(--sd-accent);
+}
+.sd-gauge-rule {
+  stroke: var(--sd-line-strong);
+  stroke-width: 1;
+}
+.sd-gauge-tick {
+  stroke: var(--sd-muted);
+  stroke-width: 1;
+}
+.sd-gauge-label {
+  fill: var(--sd-muted);
+  font-size: 11px;
+}
+.sd-gauge-cam-mark {
+  stroke: var(--sd-accent);
+  stroke-width: 2;
+}
+
+.sd-measure-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 var(--sd-space-1);
 }
 .sd-measure-spot {
-  flex: 2 1 0;
-  margin-left: 10px;
+  margin-right: var(--sd-space-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sd-measure-offset {
   font-size: 13px;
+}
+
+/* The pad: ◀◀ ◀ | ▲ ▼ | ▶ ▶▶, the way the drawing faces. */
+.sd-pad {
+  display: flex;
+  align-items: stretch;
+  margin: var(--sd-space-1) 0 var(--sd-space-2);
+}
+.sd-pad-side {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sd-pad-side .sd-pad-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sd-pad-side .sd-pad-btn + .sd-pad-btn {
+  margin-left: 6px;
+}
+.sd-pad-middle {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  margin: 0 var(--sd-space-2);
+}
+.sd-pad-middle .sd-pad-btn + .sd-pad-btn {
+  margin-top: 6px;
+}
+.sd-pad-btn {
+  padding: 0 6px;
+}
+.sd-pad-btn--vertical {
+  width: 72px;
+}
+.sd-pad-btn--vertical .sd-pad-step {
+  margin-left: 6px;
+}
+.sd-pad-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 6px;
+}
+.sd-pad-step {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sd-pad-way {
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+/* Arrows from borders: the sim's fonts have no arrow glyphs. */
+.sd-arrows {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.sd-arrow {
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
+}
+.sd-arrow + .sd-arrow {
+  margin-left: -1px;
+}
+.sd-arrow--left {
+  border-left-width: 0;
+  border-right: 11px solid currentColor;
+}
+.sd-arrow--right {
+  border-right-width: 0;
+  border-left: 11px solid currentColor;
+}
+.sd-arrow--up {
+  border-top-width: 0;
+  border-bottom: 11px solid currentColor;
+}
+.sd-arrow--down {
+  border-bottom-width: 0;
+  border-top: 11px solid currentColor;
 }
 .sd-measure-result {
   margin: 4px 0 8px;
   font-weight: 600;
+}
+.sd-gauge .sd-measure-result {
+  margin: 2px var(--sd-space-2) 0;
+  color: var(--sd-muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: center;
+}
+
+/* ---- hover: everything that can be pressed answers the pointer */
+.sd-btn--secondary:hover,
+.sd-btn--row:hover,
+.sd-btn--step:hover,
+.sd-seg:hover,
+.sd-template:hover,
+.sd-pack-take:hover,
+.sd-section-toggle:hover {
+  background: var(--sd-surface-3);
+  color: var(--sd-text);
+}
+.sd-btn--primary:hover,
+.sd-btn--play:hover {
+  background: var(--sd-accent-hover);
+}
+.sd-btn--stop:hover {
+  background: #d24a4a;
+}
+/* Disabled ones don't. */
+.sd-btn--secondary:disabled:hover,
+.sd-btn--step:disabled:hover {
+  background: var(--sd-surface-2);
+  color: inherit;
+}
+.sd-btn--row:disabled:hover {
+  background: transparent;
+}
+.sd-btn--primary:disabled:hover,
+.sd-btn--play:disabled:hover {
+  background: var(--sd-accent);
+}
+
+/* ---- a text button, for "Tips…" */
+.sd-btn--link {
+  min-height: 44px;
+  margin: 0 0 var(--sd-space-2);
+  padding: 0;
+  background: transparent;
+  color: var(--sd-accent);
+  text-decoration: underline;
+}
+
+/* ---- sections (Settings) */
+.sd-section-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sd-space-1);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sd-muted);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.sd-section-toggle::before {
+  content: '▸';
+  width: 16px;
+  margin-right: var(--sd-space-1);
+}
+.sd-section-toggle--open::before {
+  content: '▾';
+}
+.sd-settings h3.sd-settings-section {
+  display: flex;
+  align-items: center;
+}
+.sd-section-summary {
+  flex: 0 0 auto;
+  margin-left: var(--sd-space-2);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.sd-kept-size {
+  display: block;
+  font-size: 13px;
+}
+
+/* ---- import & share */
+.sd-inbox-count {
+  align-self: center;
+  margin-left: var(--sd-space-2);
+}
+.sd-exchange h3.sd-settings-section {
+  margin: var(--sd-space-4) 0 0;
+}
+.sd-exchange .sd-import {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---- measure: an end already moved */
+.sd-done {
+  color: var(--sd-ok);
+}
+
+/* ---- Settings: cards of rows (name and hint at the left, the control at the right) */
+.sd-card {
+  margin: 0 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--sd-line);
+  border-radius: 10px;
+  background: var(--sd-surface);
+}
+.sd-card-head {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sd-card-toggle,
+.sd-card-static {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--sd-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--sd-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.sd-card-toggle {
+  cursor: pointer;
+}
+.sd-card-toggle:hover {
+  background: var(--sd-surface-2);
+}
+.sd-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sd-card-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--sd-space-2);
+  overflow: hidden;
+  color: var(--sd-muted);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A chevron from two borders: right when folded, down when open. */
+.sd-chevron {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin: 0 2px 0 var(--sd-space-3);
+  border-right: 2px solid var(--sd-muted);
+  border-bottom: 2px solid var(--sd-muted);
+  transform: rotate(-45deg);
+}
+.sd-chevron--open {
+  transform: rotate(45deg);
+}
+.sd-card-body {
+  padding: 0 var(--sd-space-3) var(--sd-space-1);
+}
+.sd-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd-row,
+.sd-card .sd-ring {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--sd-space-2) 0;
+  border-top: 1px solid var(--sd-line);
+}
+.sd-row-text,
+.sd-card .sd-ring-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: var(--sd-space-3);
+}
+.sd-row-label,
+.sd-card .sd-ring .sd-label {
+  color: var(--sd-text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sd-row-hint,
+.sd-card .sd-ring-for {
+  margin-top: 2px;
+  color: var(--sd-muted);
+  font-size: 13px;
+  white-space: normal;
+}
+.sd-row-control {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.sd-row-control .sd-btn + .sd-btn {
+  margin-left: 6px;
+}
+.sd-row-empty {
+  margin: 0;
+  padding: var(--sd-space-3) 0;
+  border-top: 1px solid var(--sd-line);
+  color: var(--sd-muted);
+  font-size: 13px;
+}
+.sd-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+.sd-row--stacked > * + * {
+  margin-top: var(--sd-space-2);
+}
+.sd-row--stacked .sd-segmented {
+  align-self: flex-start;
+}
+.sd-card .sd-settings-path {
+  margin: 0;
+}
+.sd-card .sd-settings-path label {
+  font-size: 12px;
+}
+.sd-card .sd-notice {
+  margin: 0 0 var(--sd-space-2);
+}
+.sd-card .sd-share {
+  margin-bottom: var(--sd-space-2);
+}
+.sd-settings-about {
+  margin: var(--sd-space-1) var(--sd-space-1) var(--sd-space-2);
+  color: var(--sd-muted);
+  font-size: 12px;
+  text-align: center;
 }

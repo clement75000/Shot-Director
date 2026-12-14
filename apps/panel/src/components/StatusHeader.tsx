@@ -5,13 +5,21 @@ interface Props {
   readonly silent: boolean;
 }
 
-/** One line: is everything connected, and what is the aircraft doing. */
+type Tone = 'ok' | 'wait' | 'bad';
+
+/**
+ * One line: is everything connected, and what is the aircraft doing. Only the connection state is
+ * announced: the line itself changes with the ground speed, several times a second in flight.
+ */
 export function StatusHeader({ status, silent }: Props) {
-  const { tone, text } = describe(status, silent);
+  const { tone, text, state } = describe(status, silent);
   return (
-    <header class="sd-header" aria-live="polite">
+    <header class="sd-header">
       <span class={`sd-dot sd-dot--${tone}`} aria-hidden="true" />
       <span class="sd-header-text">{text}</span>
+      <span class="sd-visually-hidden" aria-live="polite">
+        {state}
+      </span>
     </header>
   );
 }
@@ -19,18 +27,28 @@ export function StatusHeader({ status, silent }: Props) {
 function describe(
   status: Status | null,
   silent: boolean,
-): { tone: 'ok' | 'wait' | 'bad'; text: string } {
-  if (silent || !status) {
-    return silent
-      ? {
-          tone: 'bad',
-          text: 'The Shot Director module is not answering. Is the package installed?',
-        }
-      : { tone: 'wait', text: 'Connecting…' };
+): { tone: Tone; text: string; state: string } {
+  if (silent) {
+    return {
+      tone: 'bad',
+      text: 'The Shot Director module is not answering. Is the package installed?',
+      state: 'No answer from the Shot Director module.',
+    };
   }
-  if (!status.sim.connected) return { tone: 'wait', text: 'Waiting for the simulator…' };
+  if (!status) return { tone: 'wait', text: 'Connecting…', state: 'Connecting.' };
+  if (!status.sim.connected) {
+    return {
+      tone: 'wait',
+      text: 'Waiting for the simulator…',
+      state: 'Waiting for the simulator.',
+    };
+  }
   const a = status.aircraft;
-  if (!a) return { tone: 'wait', text: 'Load a flight to film it.' };
+  if (!a) return { tone: 'wait', text: 'Load a flight to film it.', state: 'No flight loaded.' };
   const where = a.onGround ? 'On the ground' : 'In flight';
-  return { tone: 'ok', text: `${a.title} · ${where} · ${String(Math.round(a.groundSpeedKt))} kt` };
+  return {
+    tone: 'ok',
+    text: `${a.title} · ${where} · ${String(Math.round(a.groundSpeedKt))} kt`,
+    state: `Connected. ${a.title}, ${where.toLowerCase()}.`,
+  };
 }

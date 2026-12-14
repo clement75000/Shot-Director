@@ -19,11 +19,15 @@ interface Props {
   readonly holdSec: number;
   /** The take whose share code is shown, by its library key. */
   readonly sharingKey: string | null;
+  /** The take whose Play was pressed, until the module answers. */
+  readonly startingId: string | null;
   readonly onPlay: (entry: LibraryEntry) => void;
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
   readonly onShare: (entry: LibraryEntry | null) => void;
   readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
+  /** Switches to "All", from the empty "Fits now". */
+  readonly onShowAll: () => void;
 }
 
 /** The library, grouped by where each take works. */
@@ -33,20 +37,27 @@ export function TakeList({
   onlyPlayable,
   holdSec,
   sharingKey,
+  startingId,
   onPlay,
   onEdit,
   onRemove,
   onShare,
   onSave,
+  onShowAll,
 }: Props) {
   const groups = groupEntries(entries, status, onlyPlayable);
   if (groups.length === 0) {
-    return (
-      <p class="sd-empty">
-        {onlyPlayable
-          ? 'Nothing fits what the aircraft is doing right now. Show all takes to see why.'
-          : 'No takes yet.'}
-      </p>
+    return onlyPlayable ? (
+      <div class="sd-empty">
+        <p class="sd-empty-text">
+          Nothing fits what the aircraft is doing right now. All takes says why each one can't play.
+        </p>
+        <button type="button" class="sd-btn sd-btn--secondary" onClick={onShowAll}>
+          Show all takes
+        </button>
+      </div>
+    ) : (
+      <p class="sd-empty">No takes for this aircraft yet. Shape one, or import a share code.</p>
     );
   }
   const playingId = status?.playing?.takeId;
@@ -64,6 +75,7 @@ export function TakeList({
                   length={takeLength(e.take, holdSec)}
                   fit={fitLabel(e.take, status)}
                   active={playingId === e.take.id}
+                  starting={startingId === e.take.id}
                   sharing={sharingKey === e.key}
                   onPlay={onPlay}
                   onEdit={onEdit}

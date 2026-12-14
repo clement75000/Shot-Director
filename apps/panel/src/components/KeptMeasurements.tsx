@@ -2,6 +2,7 @@ import type { FitProfile, ShareableDocument } from '@shot-director/take-format';
 import { useEffect, useState } from 'preact/hooks';
 import { keptKey, keptName, keptSize, shareableFit } from '../model/fits.ts';
 import type { KeptProfile } from '../protocol.ts';
+import { Notice } from './Notice.tsx';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
 
 interface Said {
@@ -75,48 +76,58 @@ export function KeptMeasurements({ onList, onForget, onKeep, onSave, version }: 
 
   return (
     <div class="sd-settings-kept" role="group" aria-label="Measured aircraft">
-      <h4 class="sd-label sd-settings-subhead">Measured aircraft</h4>
       {list === null ? (
-        <p class="sd-muted sd-settings-text">Reading the measurements…</p>
+        <p class="sd-row-empty">Reading the measurements…</p>
       ) : 'error' in list ? (
-        <p class="sd-muted sd-settings-text">{list.error}</p>
+        <p class="sd-row-empty">{list.error}</p>
       ) : list.length === 0 ? (
-        <p class="sd-muted sd-settings-text">
+        <p class="sd-row-empty">
           None yet. Measure this aircraft, or import a measurement someone shared (a code, or an
           .sdfit file in the Inbox).
         </p>
       ) : (
-        <ul class="sd-settings-rings" aria-label="Measured aircraft">
+        <ul class="sd-rows" aria-label="Measured aircraft">
           {list.map((p) => {
             const key = keptKey(p);
             const name = keptName(p);
             return (
-              <li key={key} class="sd-settings-ring">
-                <span class="sd-settings-ring-name">
-                  {name} · <span class="sd-muted">{keptSize(p)}</span>
-                </span>
-                <button
-                  type="button"
-                  class="sd-btn sd-btn--secondary"
-                  aria-pressed={sharing === key}
-                  aria-label={`Share the measurement of the ${name}`}
-                  onClick={() => {
-                    setMessage(null);
-                    setSharing(sharing === key ? null : key);
-                  }}
-                >
-                  Share
-                </button>
-                <button
-                  type="button"
-                  class="sd-btn sd-btn--secondary sd-settings-forget"
-                  aria-label={`Forget the measurement of the ${name}`}
-                  onClick={() => {
-                    forget(p);
-                  }}
-                >
-                  Forget
-                </button>
+              <li key={key} class="sd-row">
+                <div class="sd-row-text">
+                  <span class="sd-row-label">
+                    {p.title !== undefined && p.model !== undefined && p.model !== '' ? (
+                      <>
+                        <span>{p.title}</span> <span class="sd-muted">({name})</span>
+                      </>
+                    ) : (
+                      name
+                    )}
+                  </span>
+                  <span class="sd-row-hint">{keptSize(p)}</span>
+                </div>
+                <div class="sd-row-control">
+                  <button
+                    type="button"
+                    class="sd-btn sd-btn--secondary"
+                    aria-pressed={sharing === key}
+                    aria-label={`Share the measurement of the ${name}`}
+                    onClick={() => {
+                      setMessage(null);
+                      setSharing(sharing === key ? null : key);
+                    }}
+                  >
+                    Share
+                  </button>
+                  <button
+                    type="button"
+                    class="sd-btn sd-btn--secondary"
+                    aria-label={`Forget the measurement of the ${name}`}
+                    onClick={() => {
+                      forget(p);
+                    }}
+                  >
+                    Forget
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -137,17 +148,7 @@ export function KeptMeasurements({ onList, onForget, onKeep, onSave, version }: 
           </p>
         ))}
       {message && (
-        <div
-          class={`sd-note ${message.ok ? 'sd-note--ok' : 'sd-note--bad'} sd-notice`}
-          role="status"
-        >
-          <span class="sd-notice-text">{message.text}</span>
-          {message.undo && (
-            <button type="button" class="sd-btn sd-btn--secondary" onClick={message.undo}>
-              Undo
-            </button>
-          )}
-        </div>
+        <Notice text={message.text} tone={message.ok ? 'ok' : 'bad'} undo={message.undo} />
       )}
     </div>
   );

@@ -7,7 +7,11 @@ import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
 import type { KeptProfile, Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { KeptMeasurements } from './KeptMeasurements.tsx';
+import { Notice } from './Notice.tsx';
 import { RingSetting } from './RingSetting.tsx';
+import { ScreenHeader } from './ScreenHeader.tsx';
+import { Section, SettingRow } from './Section.tsx';
+import { Segmented } from './Segmented.tsx';
 import type { SaveResult } from './ShareCode.tsx';
 
 /** What the work folder holds, by name; `null` while it is being read or could not be. */
@@ -49,8 +53,9 @@ const plural = (n: number, one: string): string => `${String(n)} ${one}${n === 1
 
 /**
  * Settings (docs/ux-flows.md, "Settings"): where the work folder is, what waits in its Inbox, the
- * LOD ring of each aircraft, and the length and nose of this one (Measure). Opening the folder or picking a file needs Windows, which the
- * panel can't reach: App-Installer does that.
+ * LOD ring of each aircraft, and the length and nose of this one (Measure). This aircraft comes
+ * first; the rest is folded until opened. Opening the folder or picking a file needs Windows,
+ * which the panel can't reach: App-Installer does that.
  */
 export function SettingsView({
   onList,
@@ -71,6 +76,20 @@ export function SettingsView({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [imports, setImports] = useState(0);
+  /** Which store's path shows: the module can't tell where MSFS 2020 came from. */
+  const [store, setStore] = useState(WORK_FOLDER_PATHS[0]?.store ?? '');
+  /** How many measurements are kept, for the folded card's header. */
+  const [kept, setKept] = useState<number | null>(null);
+  const keptVersion = `${aircraft?.fit ?? ''}:${String(aircraft?.lengthM ?? 0)}:${String(aircraft?.noseM ?? 0)}:${String(imports)}`;
+  useEffect(() => {
+    let live = true;
+    void onProfiles().then((result) => {
+      if (live) setKept('error' in result ? null : result.length);
+    });
+    return () => {
+      live = false;
+    };
+  }, [onProfiles, keptVersion]);
 
   const list = (): Promise<void> =>
     onList().then((result) => {
@@ -99,122 +118,166 @@ export function SettingsView({
     .filter((k) => k !== ringKey)
     .sort();
 
+  const inboxText =
+    folder === null || 'error' in folder
+      ? null
+      : folder.inbox.length === 0
+        ? 'empty'
+        : plural(folder.inbox.length, 'file');
+  const path = WORK_FOLDER_PATHS.find((p) => p.store === store) ?? WORK_FOLDER_PATHS[0];
+  const fitText =
+    aircraft === null
+      ? 'Waiting for the aircraft'
+      : aircraft.lengthM && aircraft.noseM !== undefined
+        ? `${aircraft.lengthM.toFixed(1)} m long, nose ${alongLabel(aircraft.noseM)} · ${aircraft.fit === 'measured' ? 'measured' : 'estimated'}`
+        : 'Size unknown: measure it';
+  const folderText =
+    folder === null
+      ? 'Reading the folder…'
+      : 'error' in folder
+        ? folder.error
+        : `Inbox: ${folder.inbox.length === 0 ? 'empty' : plural(folder.inbox.length, 'file')} · Exports: ${plural(folder.exports.length, 'file')}`;
+
   return (
     <section class="sd-shape sd-settings" aria-label="Settings">
-      <div class="sd-shape-head">
-        <h2 class="sd-shape-title">Settings</h2>
-        <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
-          Back to takes
-        </button>
-      </div>
+      <ScreenHeader title="Settings" onBack={onClose} />
       <div class="sd-shape-body">
-        <h3 class="sd-label">Work folder</h3>
-        <p class="sd-muted sd-settings-text">
-          Put .sdtake, .sdpack and .sdfit files in its Inbox to import them. Save file puts takes
-          and measurements in its Exports. Paste the path in File Explorer’s address bar to open it
-          (MSFS 2020).
-        </p>
-        {WORK_FOLDER_PATHS.map((p) => (
-          <CopyPath key={p.store} store={p.store} path={p.path} />
-        ))}
-        <div class="sd-settings-files" role="status">
-          {folder === null
-            ? 'Reading the folder…'
-            : 'error' in folder
-              ? folder.error
-              : `Inbox: ${folder.inbox.length === 0 ? 'empty' : plural(folder.inbox.length, 'file')} · Exports: ${plural(folder.exports.length, 'file')}`}
-        </div>
-        <div class="sd-share-file">
-          <button
-            type="button"
-            class="sd-btn sd-btn--secondary"
-            onClick={importInbox}
-            disabled={busy}
-            aria-label="Import the files in the Inbox folder"
-          >
-            Import Inbox files
-          </button>
-          <button
-            type="button"
-            class="sd-btn sd-btn--secondary sd-settings-refresh"
-            onClick={() => {
-              setMessage(null);
-              void list();
+        <Section
+          title="This aircraft"
+          summary={ringKey === null ? 'Waiting for the aircraft' : ringLabel(ringKey)}
+        >
+          <RingSetting
+            ringM={ringKey === null ? DEFAULT_RING_M : (rings[ringKey] ?? DEFAULT_RING_M)}
+            aircraft={ringKey === null ? null : ringLabel(ringKey)}
+            hint={`Full detail up to here; fixed cameras let go past it. ${String(DEFAULT_RING_M)} m until set.`}
+            onChange={(m) => {
+              if (ringKey !== null) onRing(ringKey, m);
             }}
-            aria-label="Read the work folder again"
-          >
-            Refresh
-          </button>
-        </div>
-        {message && (
-          <p class={message.ok ? 'sd-note sd-note--ok' : 'sd-note sd-note--bad'} role="status">
-            {message.text}
-          </p>
-        )}
-
-        <h3 class="sd-label sd-settings-section">Aircraft</h3>
-        <p class="sd-muted sd-settings-text">
-          How far out the simulator still draws the full aircraft. Fixed cameras let go past it, and
-          Shape warns. It is kept per aircraft type, {DEFAULT_RING_M} m until you set it.
-        </p>
-        <RingSetting
-          ringM={ringKey === null ? DEFAULT_RING_M : (rings[ringKey] ?? DEFAULT_RING_M)}
-          aircraft={ringKey === null ? null : ringLabel(ringKey)}
-          onChange={(m) => {
-            if (ringKey !== null) onRing(ringKey, m);
-          }}
-        />
-        <div class="sd-ring" role="group" aria-label="Length and nose of this aircraft">
-          <div class="sd-ring-text">
-            <span class="sd-label">Fit</span>
-            <span class="sd-muted sd-ring-for">
-              {aircraft?.lengthM && aircraft.noseM !== undefined
-                ? `${aircraft.lengthM.toFixed(1)} m long, nose ${alongLabel(aircraft.noseM)} · ${aircraft.fit === 'measured' ? 'measured' : 'estimated'}`
-                : 'Waiting for the aircraft'}
-            </span>
+          />
+          <div class="sd-ring" role="group" aria-label="Length and nose of this aircraft">
+            <div class="sd-ring-text">
+              <span class="sd-label">Fit</span>
+              <span class="sd-muted sd-ring-for">{fitText}</span>
+            </div>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              disabled={ringKey === null}
+              onClick={onMeasure}
+            >
+              {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
+            </button>
           </div>
-          <button
-            type="button"
-            class="sd-btn sd-btn--secondary"
-            disabled={ringKey === null}
-            onClick={onMeasure}
-          >
-            {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
-          </button>
-        </div>
-        <KeptMeasurements
-          onList={onProfiles}
-          onForget={onForgetProfile}
-          onKeep={onKeepProfiles}
-          onSave={onSave}
-          version={`${aircraft?.fit ?? ''}:${String(aircraft?.lengthM ?? 0)}:${String(aircraft?.noseM ?? 0)}:${String(imports)}`}
-        />
+        </Section>
+
+        <Section
+          title="Measured aircraft"
+          collapsible
+          defaultOpen={false}
+          summary={kept === null ? undefined : kept === 0 ? 'None yet' : `${String(kept)} aircraft`}
+        >
+          <KeptMeasurements
+            onList={onProfiles}
+            onForget={onForgetProfile}
+            onKeep={onKeepProfiles}
+            onSave={onSave}
+            version={keptVersion}
+          />
+        </Section>
+
         {others.length > 0 && (
-          <ul class="sd-settings-rings" aria-label="Rings set for other aircraft">
-            {others.map((k) => (
-              <li key={k} class="sd-settings-ring">
-                <span class="sd-settings-ring-name">
-                  {ringLabel(k)} · {rings[k]} m
-                </span>
-                <button
-                  type="button"
-                  class="sd-btn sd-btn--secondary"
-                  aria-label={`Reset the ring for the ${ringLabel(k)}`}
-                  onClick={() => {
-                    onRing(k, DEFAULT_RING_M);
-                  }}
-                >
-                  Reset
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Section
+            title="Other aircraft"
+            collapsible
+            defaultOpen={false}
+            summary={`${plural(others.length, 'ring')} set`}
+          >
+            <ul class="sd-rows" aria-label="Rings set for other aircraft">
+              {others.map((k) => (
+                <li key={k} class="sd-row">
+                  <div class="sd-row-text">
+                    <span class="sd-row-label">{ringLabel(k)}</span>
+                    <span class="sd-row-hint">LOD ring {rings[k]} m</span>
+                  </div>
+                  <div class="sd-row-control">
+                    <button
+                      type="button"
+                      class="sd-btn sd-btn--secondary"
+                      aria-label={`Reset the ring for the ${ringLabel(k)}`}
+                      onClick={() => {
+                        onRing(k, DEFAULT_RING_M);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
         )}
 
-        <h3 class="sd-label sd-settings-section">About</h3>
-        <p class="sd-muted sd-settings-text">
-          {module === undefined ? 'The module is not answering.' : `Module ${module}.`} Takes are
-          kept in the simulator’s storage; files are for sharing.
+        <Section
+          title="Work folder"
+          collapsible
+          defaultOpen={false}
+          summary={inboxText === null ? undefined : `Inbox: ${inboxText}`}
+        >
+          <SettingRow
+            label="Inbox"
+            hint={
+              <span class="sd-settings-files" role="status">
+                {folderText}
+              </span>
+            }
+          >
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              onClick={importInbox}
+              disabled={busy}
+              aria-label="Import the files in the Inbox folder"
+            >
+              {busy ? 'Importing…' : 'Import'}
+            </button>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              onClick={() => {
+                setMessage(null);
+                void list();
+              }}
+              aria-label="Read the work folder again"
+            >
+              Refresh
+            </button>
+          </SettingRow>
+          {message && <Notice text={message.text} tone={message.ok ? 'ok' : 'bad'} />}
+          <div class="sd-row sd-row--stacked">
+            <div class="sd-row-head">
+              <div class="sd-row-text">
+                <span class="sd-row-label">Where it is</span>
+                <span class="sd-row-hint">
+                  Paste the path in File Explorer’s address bar. Drop .sdtake, .sdpack and .sdfit
+                  files in Inbox; Save file writes to Exports.
+                </span>
+              </div>
+            </div>
+            {WORK_FOLDER_PATHS.length > 1 && (
+              <Segmented
+                label="Where MSFS 2020 came from"
+                value={store}
+                options={WORK_FOLDER_PATHS.map((p) => ({ value: p.store, label: p.store }))}
+                onChange={setStore}
+              />
+            )}
+            {path && <CopyPath key={path.store} store={path.store} path={path.path} />}
+          </div>
+        </Section>
+
+        <p class="sd-settings-about">
+          {module === undefined ? 'The module is not answering' : `Shot Director module ${module}`}{' '}
+          · takes are kept in the simulator’s storage; files are for sharing.
         </p>
       </div>
     </section>
@@ -257,7 +320,7 @@ function CopyPath({ store, path }: { readonly store: string; readonly path: stri
         />
         <button
           type="button"
-          class="sd-btn sd-btn--primary"
+          class="sd-btn sd-btn--secondary"
           aria-label={`Copy the ${store} path`}
           onClick={() => {
             if (field.current) setCopied(copyField(field.current));

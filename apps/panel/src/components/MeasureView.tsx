@@ -2,10 +2,8 @@ import type { Take } from '@shot-director/take-format';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { availability } from '../model/library.ts';
 import {
-  ALONG_STEPS_M,
   MEASURE_ENDS,
   MEASURE_ID,
-  UP_STEP_M,
   alongLabel,
   measureTake,
   measuredFit,
@@ -16,6 +14,10 @@ import {
   type Measurement,
 } from '../model/measure.ts';
 import type { Status } from '../protocol.ts';
+import { MeasureGauge, offsetLabel } from './MeasureGauge.tsx';
+import { MeasurePad } from './MeasurePad.tsx';
+import { ScreenHeader } from './ScreenHeader.tsx';
+import { Segmented } from './Segmented.tsx';
 
 export interface MeasureResult {
   readonly ok: boolean;
@@ -38,10 +40,17 @@ interface Props {
 export const MEASURE_MOVE_DELAY_MS = 150;
 
 const END_TITLES: Record<MeasureEnd, string> = { nose: 'Nose', tail: 'Tail' };
-const STEPS: readonly { readonly m: number; readonly label: string }[] = [
-  { m: ALONG_STEPS_M[0], label: '1 m' },
-  { m: ALONG_STEPS_M[1], label: '10 cm' },
-];
+/** What to do at each end, then the tips for unusual shapes (shown on request). */
+const END_HELP: Record<MeasureEnd, { readonly how: string; readonly tips: string }> = {
+  nose: {
+    how: 'The camera looks back at the nose. Move it in until it goes inside the nose (the view changes at once), then out until it is just outside. Up and Down put it level with the tip.',
+    tips: 'If it passes beside a slim tip (a spinner), stop where the tip is level with the camera.',
+  },
+  tail: {
+    how: 'The camera looks forward at the tail. Move it in until it goes inside the tail, then out until it is just outside. Up and Down put it level with the end of the tail.',
+    tips: 'If it passes under or over the tail, move it up or down. If it passes beside a thin fin, stop where the fin’s end is level with the camera.',
+  },
+};
 
 const metres = (m: number): string => `${m.toFixed(1)} m`;
 
@@ -61,12 +70,26 @@ export function MeasureView({
 }: Props) {
   const plane = status?.aircraft ?? null;
   const [measurement, setMeasurement] = useState<Measurement | null>(() => startMeasurement(plane));
+  /** Where the camera started: level with the tips, for the drawing. */
+  const [startAt, setStartAt] = useState<Measurement | null>(() => startMeasurement(plane));
   // The aircraft's nose may come a moment after the screen opens.
   const fresh = startMeasurement(plane);
-  if (measurement === null && fresh !== null) setMeasurement(fresh);
+  if (measurement === null && fresh !== null) {
+    setMeasurement(fresh);
+    setStartAt(fresh);
+  }
   const [end, setEnd] = useState<MeasureEnd>('nose');
   const [message, setMessage] = useState<MeasureResult | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The ends the player has moved the camera at: ✓ on their button. */
+  const [moved, setMoved] = useState<Readonly<Record<MeasureEnd, boolean>>>({
+    nose: false,
+    tail: false,
+  });
+  const [tips, setTips] = useState(false);
+  const markMoved = (): void => {
+    if (!moved[end]) setMoved({ ...moved, [end]: true });
+  };
 
   const take = useMemo(
     () => (measurement === null ? null : measureTake(end, measurement[end])),
@@ -114,11 +137,13 @@ export function MeasureView({
   const moveIn = (m: number): void => {
     if (measurement !== null) {
       setMeasurement({ ...measurement, [end]: movedIn(measurement[end], end, m) });
+      markMoved();
     }
   };
   const moveUp = (m: number): void => {
     if (measurement !== null) {
       setMeasurement({ ...measurement, [end]: movedUp(measurement[end], m) });
+      markMoved();
     }
   };
   const fit = measurement === null ? null : measuredFit(measurement);
@@ -136,22 +161,21 @@ export function MeasureView({
       ? `Now: length ${metres(plane.lengthM)}, nose ${alongLabel(plane.noseM)} (${plane.fit === 'measured' ? 'measured' : 'estimated'}).`
       : null;
   const spot = measurement === null ? null : measurement[end];
+  const result =
+    measurement === null
+      ? ''
+      : fit === null
+        ? 'The tail must be at least 1 m behind the nose, and the aircraft at most 120 m long.'
+        : `Nose ${alongLabel(fit.noseM)} · tail ${alongLabel(measurement.tail.alongM)} · length ${metres(fit.lengthM)}`;
 
   return (
     <section class="sd-shape sd-measure" aria-label="Measure the aircraft">
-      <div class="sd-shape-head">
-        <h2 class="sd-shape-title">
-          {aircraft === null ? 'Measure the aircraft' : `Measure the ${aircraft}`}
-        </h2>
-        <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
-          Back
-        </button>
-      </div>
+      <ScreenHeader
+        title={aircraft === null ? 'Measure the aircraft' : `Measure the ${aircraft}`}
+        onBack={onClose}
+        backLabel="Back"
+      />
       <div class="sd-shape-body">
-        <p class="sd-muted sd-settings-text">
-          Takes line up with the aircraft’s nose and tail. Shot Director guesses them from its size;
-          measure them with the camera so close shots hit them.
-        </p>
         {now !== null && (
           <p class="sd-measure-now" role="status">
             {now}
@@ -165,89 +189,70 @@ export function MeasureView({
           <>
             <div class="sd-side">
               <span class="sd-label">Measure</span>
-              <div class="sd-segmented" role="group" aria-label="End of the aircraft">
-                {MEASURE_ENDS.map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    class={`sd-seg${end === e ? ' sd-seg--on' : ''}`}
-                    aria-pressed={end === e}
-                    onClick={() => {
-                      setEnd(e);
-                    }}
-                  >
-                    {END_TITLES[e]}
-                  </button>
-                ))}
-              </div>
+              <Segmented<MeasureEnd>
+                label="End of the aircraft"
+                value={end}
+                options={MEASURE_ENDS.map((e) => ({
+                  value: e,
+                  label: END_TITLES[e],
+                  extra: moved[e] ? (
+                    <span class="sd-done">
+                      <span aria-hidden="true"> ✓</span>
+                      <span class="sd-visually-hidden"> (moved)</span>
+                    </span>
+                  ) : undefined,
+                }))}
+                onChange={setEnd}
+              />
             </div>
             <p class="sd-muted sd-settings-text">
-              {end === 'nose'
-                ? 'The camera looks back at the nose. Move it in until it goes inside the nose (the view changes at once), then out until it is just outside. Up and Down put it level with the tip. If it passes beside a slim tip (a spinner), stop where the tip is level with the camera.'
-                : 'The camera looks forward at the tail. Move it in until it goes inside the tail, then out until it is just outside. Up and Down put it level with the end of the tail: if it passes under or over the tail, move it up or down. If it passes beside a thin fin, stop where the fin’s end is level with the camera.'}
+              {END_HELP[end].how} {tips && END_HELP[end].tips}
             </p>
-            <div
-              class="sd-measure-row"
-              role="group"
-              aria-label="Move the camera along the aircraft"
+            {tips && (
+              <p class="sd-muted sd-settings-text">
+                Takes line up with the aircraft’s nose and tail. Shot Director guesses them from its
+                size; measuring them with the camera makes close shots hit them.
+              </p>
+            )}
+            <button
+              type="button"
+              class="sd-btn sd-btn--link"
+              aria-expanded={tips}
+              onClick={() => {
+                setTips(!tips);
+              }}
             >
-              {STEPS.map((s) => (
-                <button
-                  key={`in-${s.label}`}
-                  type="button"
-                  class="sd-btn sd-btn--secondary sd-measure-btn"
-                  aria-label={`Move the camera in ${s.label}`}
-                  onClick={() => {
-                    moveIn(s.m);
-                  }}
-                >
-                  In {s.label}
-                </button>
-              ))}
-              {[...STEPS].reverse().map((s) => (
-                <button
-                  key={`out-${s.label}`}
-                  type="button"
-                  class="sd-btn sd-btn--secondary sd-measure-btn"
-                  aria-label={`Move the camera out ${s.label}`}
-                  onClick={() => {
-                    moveIn(-s.m);
-                  }}
-                >
-                  Out {s.label}
-                </button>
-              ))}
-            </div>
-            <div class="sd-measure-row" role="group" aria-label="Move the camera up or down">
-              <button
-                type="button"
-                class="sd-btn sd-btn--secondary sd-measure-btn"
-                aria-label="Move the camera down 20 cm"
-                onClick={() => {
-                  moveUp(-UP_STEP_M);
-                }}
-              >
-                Down
-              </button>
-              <button
-                type="button"
-                class="sd-btn sd-btn--secondary sd-measure-btn"
-                aria-label="Move the camera up 20 cm"
-                onClick={() => {
-                  moveUp(UP_STEP_M);
-                }}
-              >
-                Up
-              </button>
+              {tips ? 'Hide the tips' : 'Tips: slim noses and fins, why measure'}
+            </button>
+            {plane?.noseM !== undefined && plane.lengthM ? (
+              <MeasureGauge
+                end={end}
+                measurement={measurement}
+                start={startAt ?? measurement}
+                noseM={plane.noseM}
+                lengthM={plane.lengthM}
+                caption={
+                  <figcaption class="sd-measure-result">
+                    <span role="status">{result}</span>
+                  </figcaption>
+                }
+              />
+            ) : (
+              <p class="sd-measure-result" role="status">
+                {result}
+              </p>
+            )}
+            <div class="sd-measure-readout">
               <span class="sd-measure-spot" aria-live="polite">
                 {alongLabel(spot.alongM)}, {metres(spot.upM)} up
               </span>
+              {plane?.noseM !== undefined && plane.lengthM ? (
+                <span class="sd-muted sd-measure-offset">
+                  {offsetLabel(end, spot, plane.noseM, plane.lengthM)}
+                </span>
+              ) : null}
             </div>
-            <p class="sd-measure-result" role="status">
-              {fit === null
-                ? 'The tail must be at least 1 m behind the nose, and the aircraft at most 120 m long.'
-                : `Nose ${alongLabel(fit.noseM)} · tail ${alongLabel(measurement.tail.alongM)} · length ${metres(fit.lengthM)}`}
-            </p>
+            <MeasurePad end={end} onIn={moveIn} onUp={moveUp} />
           </>
         )}
         {playable !== null && !playable.playable && (
@@ -276,7 +281,7 @@ export function MeasureView({
         )}
         <button
           type="button"
-          class="sd-btn sd-btn--secondary"
+          class={`sd-btn ${showing ? 'sd-btn--primary' : 'sd-btn--secondary'}`}
           disabled={fit === null || busy}
           onClick={() => {
             if (fit !== null) finish(onSave(fit));

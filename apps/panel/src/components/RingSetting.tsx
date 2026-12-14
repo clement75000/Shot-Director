@@ -5,19 +5,21 @@ interface Props {
   /** What the ring is set for, e.g. "A20N"; `null` while no aircraft is known. */
   readonly aircraft: string | null;
   readonly onChange: (m: number) => void;
+  /** Said under "LOD ring" instead of the aircraft (Settings names it in its header). */
+  readonly hint?: string;
 }
 
 /**
  * This aircraft's LOD ring: past it the simulator draws a simpler model, so the preview warns and
  * a fixed camera lets the aircraft go. Kept per aircraft type.
  */
-export function RingSetting({ ringM, aircraft, onChange }: Props) {
+export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
   return (
     <div class="sd-ring" role="group" aria-label="LOD ring for this aircraft">
       <div class="sd-ring-text">
         <span class="sd-label">LOD ring</span>
         <span class="sd-muted sd-ring-for">
-          {aircraft === null ? 'Waiting for the aircraft' : `For the ${aircraft}`}
+          {aircraft === null ? 'Waiting for the aircraft' : (hint ?? `For the ${aircraft}`)}
         </span>
       </div>
       <button
