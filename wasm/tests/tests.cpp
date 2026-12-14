@@ -876,7 +876,7 @@ void testAircraftShape() {
     CHECK_NEAR(a320.noseM, 17.506, 1e-9);
     // On it, the presets (made on an A320) play as made.
     Fit fit;
-    AircraftSize size{a.wingspanM, a320.lengthM, a320.hasNose, a320.noseM};
+    AircraftSize size{a.wingspanM, a320.lengthM, a320.hasNose, a320.noseM, {}};
     const FitTransform f = fitTo(fit, true, size);
     CHECK_NEAR(f.x, 1, 1e-9);
     CHECK_NEAR(f.z, 1, 1e-3);
