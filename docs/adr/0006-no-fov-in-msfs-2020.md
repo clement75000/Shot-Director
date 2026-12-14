@@ -10,8 +10,10 @@ MSFS 2020 on 2026-12-14 (A32NX, parked):
 - the player's zoom keys do nothing while a 6DOF take plays;
 - the `ZOOM_IN`, `ZOOM_OUT` and `ZOOM_1X` events sent through SimConnect are accepted but do
   nothing, even in the cockpit view with no take playing;
-- `SimConnect_CameraSetRelative6DOF` sets a position and angles only, and the SDK has no zoom or
-  FOV SimVar.
+- the zoom SimVars `COCKPIT CAMERA ZOOM`, `CHASE CAMERA ZOOM` and `DRONE CAMERA FOV` can be
+  written, and the cockpit one zooms the cockpit view, but none of them changes the 6DOF camera,
+  whether written during a take or before it;
+- `SimConnect_CameraSetRelative6DOF` sets a position and angles only.
 
 So neither the module nor the player can change the field of view during a take.
 

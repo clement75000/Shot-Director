@@ -33,7 +33,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Minimal panel: library (Fits now / All, with reasons), play/stop, hold time, share-code
   import, module and aircraft status; runs in Coherent GT.
 - ✅ Toolbar `.spb` built and packaged (S10).
-- 🟡 Spikes: 8 of 12 recorded in [spikes.md](spikes.md).
+- 🟡 Spikes: 9 of 12 recorded in [spikes.md](spikes.md).
 
 | Spike                    | What it checks                                                      | 2020 | 2024 | Note                                                         |
 | ------------------------ | ------------------------------------------------------------------- | ---- | ---- | ------------------------------------------------------------ |
@@ -41,8 +41,8 @@ The code is in place; what is left is running the spikes in the simulators and w
 | S2 CommBus               | The panel and the module talk over the CommBus                      | 🟡   | ⬜   | Panel and module talk in 2020, result not recorded yet       |
 | S3 panel lifecycle       | A take keeps playing when the panel is closed, reopened or undocked | ✅   | ⬜   | Closed, reopened, undocked during Walk-around, 2026-12-14    |
 | S4 eyepoint / size       | Cameras fit any aircraft from its eyepoint and size                 | ✅   | ⬜   | Eyepoint read live; shape estimated (CT, A32NX)              |
-| S5 FOV                   | Zoom can be set and stays applied during a 6DOF take                | ❌   | ⬜   | Zoom keys and events do nothing; no FOV in v1 (ADR-0006)     |
-| S6 camera pose           | The free camera's pose can be read, to capture a view as a keyframe | ⬜   | ⬜   |                                                              |
+| S5 FOV                   | Zoom can be set and stays applied during a 6DOF take                | ❌   | ⬜   | Nothing changes the zoom during a take; no FOV (ADR-0006)    |
+| S6 camera pose           | The free camera's pose can be read, to capture a view as a keyframe | ❌   | ⬜   | Drone pose unreadable; cockpit look readable (ADR-0007)      |
 | S7 hotkeys               | A bindable key can stop a take with the panel closed                | ❌   | ⬜   | No key reaches a take in 2020; the kill switch is Stop       |
 | S8 paste                 | A share code can be pasted into the panel                           | ✅   | ⬜   | Share → Copy, then paste into Import, 2026-12-13             |
 | S9 CI toolchain          | CI builds the WASM module with the SDK and clang 17                 | ✅   | ✅   | Same package for both                                        |
@@ -108,8 +108,9 @@ then S5, S6, S7 (2024 input events) and S12.
 
 ## Phase 3: Compose — ⬜
 
-Keyframe editor, timeline, scrub, live record, undo/redo, drafts. Spike S6 decides whether a
-keyframe can be captured from the free camera.
+Keyframe editor, timeline, scrub, live record, undo/redo, drafts. Spike S6 found that the free
+camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director's own camera
+(ADR-0007).
 
 ## Phase 4: Direct — ⬜
 
