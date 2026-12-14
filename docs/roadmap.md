@@ -45,7 +45,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 | S6 camera pose           | The free camera's pose can be read, to capture a view as a keyframe | ❌   | ⬜   | Drone pose unreadable; cockpit look readable (ADR-0007)      |
 | S7 hotkeys               | A bindable key can stop a take with the panel closed                | ❌   | ⬜   | No key reaches a take in 2020; the kill switch is Stop       |
 | S8 paste                 | A share code can be pasted into the panel                           | ✅   | ⬜   | Share → Copy, then paste into Import, 2026-12-13             |
-| S9 CI toolchain          | CI builds the WASM module with the SDK and clang 17                 | ✅   | ✅   | Same package for both                                        |
+| S9 CI toolchain          | CI builds the WASM module with the SDK and clang 17                 | ✅   | ✅   | CI's module starts in 2020 since `-mcpu=mvp`, 2026-12-14     |
 | S10 `.spb`               | The toolbar button shows up and opens the panel                     | ✅   | ⬜   | Opened the panel throughout the 2026-12-14 runs              |
 | S11 one package          | The package built with the 2020 SDK also runs in 2024               | ⬜   | ⬜   | Needs S1–S3 in 2024                                          |
 | S12 other camera add-ons | Takes work alongside ChasePlane or CineCam                          | ⬜   | ⬜   |                                                              |
