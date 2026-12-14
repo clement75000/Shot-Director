@@ -15,6 +15,7 @@ import {
   LIMITS,
   type CameraShot,
   type Ease,
+  type Points,
   type Shot,
   type Take,
   type TakeFit,
@@ -44,6 +45,8 @@ export interface AircraftSize {
   readonly lengthM?: number;
   /** How far the nose is ahead of the reference point. */
   readonly noseM?: number;
+  /** Its points of interest (the engines), as the module reads them. */
+  readonly points?: Points | undefined;
 }
 
 /**
@@ -180,11 +183,39 @@ const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
   z * f.z + f.shiftZ,
 ];
 
+/** Maps a take's point (a key or a look target) onto the aircraft flown now. */
+type Mapping = (p: Vec3, keepY?: boolean) => Vec3;
+
+/**
+ * How a shot's points map onto the aircraft flown now. A path `near` a point of interest that
+ * both aircraft have keeps its offset from that point, scaled like the rest of the take: a
+ * camera before the left engine of an A320 is before the left engine of any twin. Otherwise the
+ * take's fit.
+ */
+export function shotMapping(
+  take: Take,
+  shot: Shot,
+  f: Fit,
+  aircraft: AircraftSize | null | undefined,
+): Mapping {
+  const plain: Mapping = (p, keepY = false) => fitted(p, f, keepY);
+  if (shot.kind !== 'path' || shot.near === undefined || take.fit.scaleBy === 'none') return plain;
+  const made = take.fit.points?.[shot.near];
+  const flown = aircraft?.points?.[shot.near];
+  if (!made || !flown || !(aircraft.wingspanM > 0)) return plain;
+  return ([x, y, z], keepY = false) => [
+    flown[0] + (x - made[0]) * f.x,
+    keepY ? y : flown[1] + (y - made[1]) * f.y,
+    flown[2] + (z - made[2]) * f.z,
+  ];
+}
+
 /** Camera position (aircraft frame) of one shot at `u` (eased progress 0…1). */
 function shotPosition(
   shot: CameraShot,
   u: number,
   f: Fit,
+  map: Mapping,
   pose: Pose,
   anchor: WorldPoint | null,
 ): Vec3 {
@@ -196,7 +227,7 @@ function shotPosition(
     }
     case 'path':
       // Walk-around heights are a person's eye above the ground: they do not scale.
-      return fitted(spline(shot.keys, u), f, shot.fromGround === true);
+      return map(spline(shot.keys, u), shot.fromGround === true);
     case 'fixed':
       return anchor ? toAircraft(pose, anchor) : [0, 0, 0];
   }
@@ -224,6 +255,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const maxDistance = options.maxDistanceM ?? DEFAULT_MAX_DISTANCE_M;
   const minAbove = options.minAboveGroundM ?? MIN_ABOVE_GROUND_M;
   const anchors = new Map<number, WorldPoint | null>();
+  const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   return {
     take,
     durationSec,
@@ -244,7 +276,8 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       if (shot.kind === 'view') return { kind: 'view', shot: index, view: shot.view };
       if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
-      const raw = shotPosition(shot, u, f, pose, anchors.get(index) ?? null);
+      const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
+      const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
       if (shot.kind === 'fixed' && length3(raw) > maxDistance) return null;
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
@@ -254,7 +287,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       if (look.kind === 'direction') {
         return { kind: 'camera', shot: index, position, pitch: look.pitch, heading: look.heading };
       }
-      const t = fitted(look.point, f);
+      const t = map(look.point);
       const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
       return {
         kind: 'camera',

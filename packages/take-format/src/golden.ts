@@ -216,6 +216,55 @@ export function goldenCases(): GoldenCase[] {
       MOTIONS.taxi,
     ),
     goldenCase(
+      'near the engines, on a single',
+      crafted(
+        'engines',
+        [
+          {
+            kind: 'path',
+            durationSec: 4,
+            near: 'engine1',
+            keys: [
+              [-9, -1, 10],
+              [-12, 1, 16],
+            ],
+            look: { kind: 'target', point: [-5.75, -1.5, 3] },
+          },
+          {
+            kind: 'path',
+            durationSec: 3,
+            near: 'engine2',
+            keys: [
+              [9, -1, 10],
+              [12, 1, 16],
+            ],
+            look: { kind: 'target', point: [5.75, -1.5, 3] },
+          },
+          {
+            kind: 'path',
+            durationSec: 3,
+            near: 'engine1',
+            fromGround: true,
+            keys: [
+              [-7, 1.7, 6],
+              [-5, 1.7, 8],
+            ],
+            look: { kind: 'target', point: [-5.75, -1.5, 3] },
+          },
+        ],
+        {
+          fit: {
+            wingspanM: 35.8,
+            lengthM: 37.6,
+            noseM: 17.5,
+            scaleBy: 'wingspan',
+            points: { engine1: [-5.75, -1.5, 3], engine2: [5.75, -1.5, 3] },
+          },
+        },
+      ),
+      { aircraft: { ...CESSNA, points: { engine1: [0, 0.1, 2.07] } } },
+    ),
+    goldenCase(
       'views and moves mixed',
       crafted('mixed', [
         { kind: 'view', durationSec: 2, view: { type: 'pilot', index: 1 } },

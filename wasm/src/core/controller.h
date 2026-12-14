@@ -28,7 +28,8 @@ struct AircraftInfo {
     double wingspanM = 0;  // 0: the aircraft does not say
     AircraftShape shape;   // estimated (aircraft.h)
     bool hasEyepoint = false;
-    Vec3 eyepoint;  // EYEPOINT POSITION: camera positions are relative to it
+    Vec3 eyepoint;              // EYEPOINT POSITION: camera positions are relative to it
+    std::vector<Vec3> engines;  // STRUCT ENGINE POSITION:1…n: points of interest engine1…engine4
 };
 
 /** The shape a take fits to: the player's measurement when there is one, otherwise the estimate. */

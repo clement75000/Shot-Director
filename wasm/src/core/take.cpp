@@ -8,7 +8,7 @@ namespace sd {
 
 namespace {
 
-// Limits of format version 2 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 3 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
 constexpr double kShotMinSec = 0.5;
 constexpr size_t kMaxAircraft = 16;
@@ -135,6 +135,10 @@ struct Reader {
                 if (!vec3(&keys->items()[i], p, where + ".keys")) return false;
                 out.keys.push_back(p);
             }
+            if (const JsonValue* near = v.get("near")) {
+                out.near = near->isString() ? pointIndex(near->asString()) : -1;
+                if (out.near < 0) return fail(where + ".near", "unknown point");
+            }
             return boolean(v, "fromGround", out.fromGround, where);
         }
         if (k == "fixed") {
@@ -154,6 +158,19 @@ struct Reader {
         return fail(where + ".kind", "unknown");
     }
 };
+
+}  // namespace
+
+const char* const kPointNames[kPointCount] = {"engine1", "engine2", "engine3", "engine4"};
+
+int pointIndex(const std::string& name) {
+    for (int i = 0; i < kPointCount; ++i) {
+        if (name == kPointNames[i]) return i;
+    }
+    return -1;
+}
+
+namespace {
 
 bool validId(const std::string& id) {
     if (id.empty() || id.size() > kMaxIdLength) return false;
@@ -176,7 +193,7 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
     const double v = version ? version->asNumber() : 0;
-    if (v != 1.0 && v != 2.0) return r.fail("take.version", "unsupported version");
+    if (v != 1.0 && v != 2.0 && v != 3.0) return r.fail("take.version", "unsupported version");
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");
@@ -219,6 +236,15 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     }
     const JsonValue* scaleBy = fit->get("scaleBy");
     const std::string sb = scaleBy ? scaleBy->asString() : "";
+    if (const JsonValue* points = fit->get("points")) {
+        if (!points->isObject()) return r.fail("take.fit.points", "not an object");
+        for (int i = 0; i < kPointCount; ++i) {
+            const JsonValue* p = points->get(kPointNames[i]);
+            if (!p) continue;
+            if (!r.vec3(p, take.fit.points.at[i], std::string("take.fit.points.") + kPointNames[i])) return false;
+            take.fit.points.has[i] = true;
+        }
+    }
     if (sb == "none") take.fit.scaleBy = ScaleBy::None;
     else if (sb == "wingspan") take.fit.scaleBy = ScaleBy::Wingspan;
     else if (sb == "length") take.fit.scaleBy = ScaleBy::Length;

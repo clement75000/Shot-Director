@@ -5,7 +5,7 @@ Microsoft Flight Simulator add-on that plays camera moves ("takes") around any a
 package is the reference implementation: what the add-on itself uses to read, write and play
 takes.
 
-- **Schema** (format version 2) for `.sdtake` (one take) and `.sdpack` (1–200 takes), with
+- **Schema** (format version 3) for `.sdtake` (one take) and `.sdpack` (1–200 takes), with
   migrations from older versions. Objects are strict: an unknown key makes a file invalid.
 - **Share codes**: a take or pack as one line starting with `SD1.`.
 - **The evaluator**: where the camera is at any moment of a take, for a given aircraft pose and

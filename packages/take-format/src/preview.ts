@@ -141,7 +141,7 @@ function fromFuselage([x, y, z]: Vec3, noseM: number, lengthM: number): number {
 /** The guards for a traced take, on an aircraft of this size. */
 export function takeGuards(
   trace: TakeTrace,
-  aircraft: Required<AircraftSize>,
+  aircraft: Required<Omit<AircraftSize, 'points'>>,
   maxDistanceM: number = DEFAULT_MAX_DISTANCE_M,
 ): Guard[] {
   const guards: Guard[] = [];

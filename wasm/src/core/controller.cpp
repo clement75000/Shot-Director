@@ -167,6 +167,10 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
             options.aircraft.lengthM = shape.lengthM;
             options.aircraft.hasNose = shape.hasNose;
             options.aircraft.noseM = shape.noseM;
+            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kPointCount); ++i) {
+                options.aircraft.points.has[i] = true;
+                options.aircraft.points.at[i] = context.aircraft.engines[i];
+            }
         }
         director_.play(take, options, context.camera, context.wallSec);
         statusChanged = true;
@@ -197,6 +201,14 @@ std::string Controller::statusJson(const Context& context) const {
         if (fitted.shape.hasNose) w.kv("noseM", fitted.shape.noseM);
         w.kv("fit", fitted.measured ? "measured" : "estimated");
         if (context.aircraft.hasEyepoint) w.kv("eyeHeightM", context.aircraft.eyepoint.y);
+        if (!context.aircraft.engines.empty()) {
+            w.key("engines").beginArray();
+            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kPointCount); ++i) {
+                const Vec3& e = context.aircraft.engines[i];
+                w.beginArray().value(e.x).value(e.y).value(e.z).endArray();
+            }
+            w.endArray();
+        }
         w.endObject();
     } else {
         w.null();

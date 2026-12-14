@@ -41,18 +41,25 @@ function addNose(take: Json): Json {
   return { ...take, fit: { ...fit, noseM } };
 }
 
+/** A take migration applied to a take, or to every take of a pack, which get version `to`. */
+const eachTake =
+  (step: (take: Json) => Json, to: number) =>
+  (doc: Json): Json =>
+    doc.format === PACK_FORMAT && Array.isArray(doc.takes)
+      ? {
+          ...doc,
+          takes: doc.takes.map((t: unknown) => (isObject(t) ? { ...step(t), version: to } : t)),
+        }
+      : step(doc);
+
 /**
  * Migrations from version n to n + 1, keyed by n. Each one takes and returns plain JSON, so they
  * never depend on the current types.
  */
 const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
-  1: (doc) =>
-    doc.format === PACK_FORMAT && Array.isArray(doc.takes)
-      ? {
-          ...doc,
-          takes: doc.takes.map((t: unknown) => (isObject(t) ? { ...addNose(t), version: 2 } : t)),
-        }
-      : addNose(doc),
+  1: eachTake(addNose, 2),
+  // Version 3 only adds optional fields (points of interest): a version 2 file reads as it is.
+  2: eachTake((take) => take, 3),
 };
 
 const headerSchema = z.looseObject({

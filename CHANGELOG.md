@@ -29,6 +29,11 @@ workflow publishes the section whose heading matches the tag.
 - Measure the aircraft (Settings → Measure): move Shot Director's camera until it touches the nose,
   then the tail, and every take fits to that length and nose instead of the estimate. Kept per
   aircraft type in the work folder (`fit-profiles.json`).
+- Points of interest (take format v3): a path shot can be `near` an engine (`fit.points`), and
+  finds the engine on any aircraft. Shape has an Engine template. Version 2 files read as they
+  are.
+- Propeller aircraft: the estimated nose now sits 0.7 m ahead of the engine (measured on the
+  C172), not 0.3 m. Measure says what to do when a slim spinner or fin passes beside the camera.
 - Takes can be bound to aircraft types (`when.aircraft`, the simulator's `ATC MODEL`): Walk-around,
   Engine and Wing view play on the A320 family, Seats & windows and Exterior cams on the A32NX.
   On other aircraft the panel doesn't list them.

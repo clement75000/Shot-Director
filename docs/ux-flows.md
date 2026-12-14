@@ -39,7 +39,8 @@ already does.
 ```
 ┌ Shape a take ──────── [Back to takes]┐
 │ [Orbit] [Flyby] [Chase] [Reveal]     │  ← template
-│ [Roadside] [Walk-around] [Fixed cuts]│
+│ [Roadside] [Walk-around] [Engine]    │
+│ [Fixed cuts]                         │
 │ Circles the aircraft on one side…    │
 │  [from above]      [from the side]   │  ← vector preview, LOD ring dashed
 │ LOD RING  For the A20N   [−] 55 m [+]│  ← per aircraft type
@@ -70,17 +71,18 @@ already does.
 5. On the player's takes, **Edit** reopens Shape with the same values, and **✕** removes the take
    (imported ones too), with **Undo** in the notice.
 
-The seven templates:
+The eight templates:
 
-| Template    | Sliders                                  | Plays                                                                                               |
-| ----------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Orbit       | Distance, Height, Sweep, Duration        | A circle on one side, from behind round to the nose                                                 |
-| Flyby       | Distance, Height, Travel, Duration       | A camera beside the aircraft that it overtakes                                                      |
-| Chase       | Distance, Height, Push in, Duration      | Behind and above the tail, easing in                                                                |
-| Reveal      | Distance, Start height, End height, Dur. | A crane shot from low behind to high above the nose                                                 |
-| Roadside    | Distance, Height, Ahead, Duration        | A tripod beside the taxiway; the aircraft rolls past (rolling only)                                 |
-| Walk-around | Distance, Eye height, Duration           | On foot round the parked aircraft: nose, engine, wing tip, gear, tail, then the other side (parked) |
-| Fixed cuts  | Distance, Height, Cameras, Each camera   | 3–8 still cameras round the aircraft, alternately high and low, cutting from one to the next        |
+| Template    | Sliders                                  | Plays                                                                                                                                    |
+| ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Orbit       | Distance, Height, Sweep, Duration        | A circle on one side, from behind round to the nose                                                                                      |
+| Flyby       | Distance, Height, Travel, Duration       | A camera beside the aircraft that it overtakes                                                                                           |
+| Chase       | Distance, Height, Push in, Duration      | Behind and above the tail, easing in                                                                                                     |
+| Reveal      | Distance, Start height, End height, Dur. | A crane shot from low behind to high above the nose                                                                                      |
+| Roadside    | Distance, Height, Ahead, Duration        | A tripod beside the taxiway; the aircraft rolls past (rolling only)                                                                      |
+| Walk-around | Distance, Eye height, Duration           | On foot round the parked aircraft: nose, engine, wing tip, gear, tail, then the other side (parked)                                      |
+| Engine      | Start, Draw back, Height, Duration       | Close before an engine (the one on that side, or a single's propeller), drawing back along the wing; it finds the engine on any aircraft |
+| Fixed cuts  | Distance, Height, Cameras, Each camera   | 3–8 still cameras round the aircraft, alternately high and low, cutting from one to the next                                             |
 
 ## Compose (Phase 3)
 

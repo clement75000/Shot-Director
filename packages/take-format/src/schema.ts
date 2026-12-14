@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 /**
- * The take file format, version 2 (docs/take-format.md is the public specification). Files are
+ * The take file format, version 3 (docs/take-format.md is the public specification). Files are
  * UTF-8 JSON: a single take (`.sdtake`) or a pack of takes (`.sdpack`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
  *
@@ -10,7 +10,7 @@ import * as z from 'zod/mini';
  */
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 /** Limits of the format (also enforced by the C++ runtime). */
 export const LIMITS = {
@@ -38,6 +38,19 @@ const metres = between(-LIMITS.maxCoordinateM, LIMITS.maxCoordinateM);
 export const vec3Schema = z.tuple([metres, metres, metres]);
 
 export const easeSchema = z.enum(['linear', 'inOut', 'in', 'out']);
+
+/**
+ * Named points of interest: the aircraft's engines, numbered as the simulator numbers them (on a
+ * twin, 1 is the left one). Shots can be placed near one (`near`), so they find it on any aircraft.
+ */
+export const POINT_NAMES = ['engine1', 'engine2', 'engine3', 'engine4'] as const;
+export const pointNameSchema = z.enum(POINT_NAMES);
+export const pointsSchema = z.strictObject({
+  engine1: z.optional(vec3Schema),
+  engine2: z.optional(vec3Schema),
+  engine3: z.optional(vec3Schema),
+  engine4: z.optional(vec3Schema),
+});
 
 /** Where the camera looks. Default: the aircraft's reference point. */
 export const lookSchema = z.discriminatedUnion('kind', [
@@ -89,6 +102,11 @@ export const shotSchema = z.discriminatedUnion('kind', [
     keys: z.array(vec3Schema).check(z.minLength(2), z.maxLength(LIMITS.keysPerPath)),
     /** Heights (keys and target) are taken from the ground under the aircraft (a walk-around). */
     fromGround: z.optional(z.boolean()),
+    /**
+     * The keys and the look target are about this point of interest: on another aircraft they
+     * keep their offset from it (scaled like the rest of the take), when both aircraft have it.
+     */
+    near: z.optional(pointNameSchema),
   }),
   z.strictObject({
     /**
@@ -144,6 +162,8 @@ export const fitSchema = z.strictObject({
   /** How far the nose is ahead of the reference point (negative: behind it). */
   noseM: between(-120, 120),
   scaleBy: z.enum(['none', 'wingspan', 'length']),
+  /** Where the aircraft's points of interest are (version 3), for shots placed `near` one. */
+  points: z.optional(pointsSchema),
 });
 
 const text = (max: number) => z.string().check(z.maxLength(max));
@@ -197,5 +217,7 @@ export type ViewShot = Extract<Shot, { kind: 'view' }>;
 export type CameraViewType = z.infer<typeof cameraViewTypeSchema>;
 export type TakeWhen = z.infer<typeof whenSchema>;
 export type TakeFit = z.infer<typeof fitSchema>;
+export type PointName = z.infer<typeof pointNameSchema>;
+export type Points = z.infer<typeof pointsSchema>;
 export type Take = z.infer<typeof takeSchema>;
 export type Pack = z.infer<typeof packSchema>;

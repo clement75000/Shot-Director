@@ -37,6 +37,7 @@ struct AircraftSize {
     double lengthM = 0;    // 0: unknown
     bool hasNose = false;
     double noseM = 0;  // ahead of the reference point
+    Points points;     // its engines, as the module reads them
 };
 
 /** How a take's positions map onto the aircraft flown now: {x·x, y·y, z·z + shiftZ} (evaluator.ts, Fit). */
@@ -98,6 +99,9 @@ private:
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
     std::vector<WorldPoint> anchors_;
+
+    /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */
+    Vec3 map(const Shot& shot, const Vec3& p, bool keepY) const;
 };
 
 }  // namespace sd

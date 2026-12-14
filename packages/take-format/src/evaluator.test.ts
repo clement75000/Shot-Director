@@ -383,3 +383,72 @@ describe('presets', () => {
     },
   );
 });
+
+describe('points of interest', () => {
+  // Made on an A320: a camera 4 m out and 6 m ahead of its left engine, looking at it.
+  const engine1: [number, number, number] = [-5.75, -1.5, 3];
+  const nearEngine = take(
+    [
+      {
+        kind: 'path',
+        durationSec: 4,
+        ease: 'linear',
+        near: 'engine1',
+        keys: [
+          [-9.75, -1.5, 9],
+          [-9.75, -1.5, 9],
+        ],
+        look: { kind: 'target', point: engine1 },
+      },
+    ],
+    {
+      fit: {
+        wingspanM: 36,
+        lengthM: 38,
+        noseM: 18,
+        scaleBy: 'wingspan',
+        points: { engine1, engine2: [5.75, -1.5, 3] },
+      },
+    },
+  );
+  const high: Pose = { ...parked, altitudeAboveGround: 30 };
+
+  it('keeps a shot near the engine on another aircraft, offset scaled', () => {
+    // A single with its engine in the nose, half the size.
+    const aircraft = {
+      wingspanM: 18,
+      lengthM: 19,
+      noseM: 9,
+      points: { engine1: [0, 0.5, 8] as [number, number, number] },
+    };
+    const f = camera(createRun(nearEngine, { aircraft }).frame(1, high));
+    expect(f.position[0]).toBeCloseTo(0 - 4 * 0.5);
+    expect(f.position[1]).toBeCloseTo(0.5);
+    expect(f.position[2]).toBeCloseTo(8 + 6 * 0.5);
+    // Still looking at the engine.
+    const at = lookAt(f.position, [0, 0.5, 8]);
+    expect(f.heading).toBeCloseTo(at.heading);
+    expect(f.pitch).toBeCloseTo(at.pitch);
+  });
+
+  it('falls back to the fit when either aircraft lacks the point, or the take plays as made', () => {
+    const aircraft = { wingspanM: 18, lengthM: 19, noseM: 9 };
+    const plain = camera(createRun(nearEngine, { aircraft }).frame(1, high));
+    // Across by the wingspans: -9.75 × 0.5.
+    expect(plain.position[0]).toBeCloseTo(-4.875);
+    const asMade = take(nearEngine.shots, { fit: { ...nearEngine.fit, scaleBy: 'none' } });
+    const withEngine = {
+      ...aircraft,
+      points: { engine1: [0, 0.5, 8] as [number, number, number] },
+    };
+    expect(
+      camera(createRun(asMade, { aircraft: withEngine }).frame(1, high)).position[0],
+    ).toBeCloseTo(-9.75);
+    const unmarked = take(nearEngine.shots, {
+      fit: { wingspanM: 36, lengthM: 38, noseM: 18, scaleBy: 'wingspan' },
+    });
+    expect(
+      camera(createRun(unmarked, { aircraft: withEngine }).frame(1, high)).position[0],
+    ).toBeCloseTo(-4.875);
+  });
+});

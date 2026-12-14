@@ -439,6 +439,7 @@ struct Module {
         director.setEyepoint(readings.eyepoint);
         context.aircraft.hasEyepoint = true;
         context.aircraft.eyepoint = readings.eyepoint;
+        context.aircraft.engines = readings.engines;
         updateShape();
     }
 

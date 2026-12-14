@@ -1,9 +1,11 @@
 import {
+  POINT_NAMES,
   estimatedHeightAboveGroundM,
   shapeSize,
   takeGuards,
   traceTake,
   type Guard,
+  type Points,
   type ShapeSize,
   type Take,
   type TakeTrace,
@@ -20,12 +22,27 @@ export const TYPICAL_TAXI_KT = 15;
 export function sizeFromStatus(status: Status | null): ShapeSize {
   const aircraft = status?.aircraft;
   if (!aircraft) return shapeSize(null);
-  const { wingspanM, lengthM, noseM } = aircraft;
+  const { wingspanM, lengthM, noseM, engines } = aircraft;
+  const points = enginePoints(engines);
   return shapeSize({
     wingspanM,
     ...(lengthM === undefined ? {} : { lengthM }),
     ...(noseM === undefined ? {} : { noseM }),
+    ...(points === undefined ? {} : { points }),
   });
+}
+
+/** The engines the module reports, as points of interest (`engine1` first). */
+export function enginePoints(
+  engines: readonly (readonly [number, number, number])[] | undefined,
+): Points | undefined {
+  if (!engines || engines.length === 0) return undefined;
+  return Object.fromEntries(
+    POINT_NAMES.flatMap((name, i) => {
+      const e = engines[i];
+      return e ? [[name, [e[0], e[1], e[2]]] as const] : [];
+    }),
+  );
 }
 
 /**

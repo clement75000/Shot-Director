@@ -100,6 +100,15 @@ RunOptions optionsOf(const JsonValue& v) {
                 o.aircraft.hasNose = true;
                 o.aircraft.noseM = nose->asNumber();
             }
+            if (const JsonValue* points = aircraft->get("points")) {
+                for (int i = 0; i < kPointCount; ++i) {
+                    const JsonValue* p = points->get(kPointNames[i]);
+                    if (!p || p->items().size() != 3) continue;
+                    o.aircraft.points.has[i] = true;
+                    o.aircraft.points.at[i] = Vec3{p->items()[0].asNumber(), p->items()[1].asNumber(),
+                                                   p->items()[2].asNumber()};
+                }
+            }
         }
     }
     if (const JsonValue* d = v.get("maxDistanceM")) o.maxDistanceM = d->asNumber();
@@ -654,9 +663,28 @@ void testFormatVersions() {
     noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
     CHECK(!parseTake(parse(noNose.c_str()), take, error));
     CHECK(error.find("take.fit.noseM") != std::string::npos);
-    std::string v3 = v2;
-    v3.replace(v3.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":3)");
-    CHECK(!parseTake(parse(v3.c_str()), take, error));
+    std::string v4 = v2;
+    v4.replace(v4.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":4)");
+    CHECK(!parseTake(parse(v4.c_str()), take, error));
+
+    // Version 3: points of interest.
+    const char* v3 =
+        R"({"format":"shot-director/take","version":3,"id":"e","title":"E","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"wingspan",)"
+        R"("points":{"engine1":[-5.75,-1.5,3],"engine4":[1,2,3]}},)"
+        R"("shots":[{"kind":"path","durationSec":4,"near":"engine1","keys":[[-9,-1,10],[-12,1,16]]}]})";
+    CHECK(parseTake(parse(v3), take, error));
+    CHECK(take.fit.points.has[0] && !take.fit.points.has[1] && take.fit.points.has[3]);
+    CHECK_NEAR(take.fit.points.at[0].x, -5.75, 1e-12);
+    CHECK(take.shots[0].near == 0);
+    std::string badNear = v3;
+    badNear.replace(badNear.find(R"("near":"engine1")"), std::strlen(R"("near":"engine1")"), R"("near":"wing")");
+    CHECK(!parseTake(parse(badNear.c_str()), take, error));
+    CHECK(error.find("near") != std::string::npos);
+    std::string badPoint = v3;
+    badPoint.replace(badPoint.find(R"([1,2,3])"), std::strlen(R"([1,2,3])"), R"([1,2])");
+    CHECK(!parseTake(parse(badPoint.c_str()), take, error));
+    CHECK(error.find("take.fit.points.engine4") != std::string::npos);
 }
 
 void testAircraftBinding() {
@@ -783,6 +811,16 @@ void testControllerFit() {
     std::string play = playCommand(take, 4);
     CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
     CHECK(d.run() != nullptr && std::fabs(d.run()->scale() - 1) < 1e-9);
+
+    // The engines read go to the evaluator as points of interest, and out in the status.
+    ctx.aircraft.engines = {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}};
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK(d.run()->options().aircraft.points.has[0] && d.run()->options().aircraft.points.has[1]);
+    CHECK(!d.run()->options().aircraft.points.has[2]);
+    CHECK_NEAR(d.run()->options().aircraft.points.at[1].x, 5.75, 1e-12);
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("engines")->items().size() == 2);
+    CHECK_NEAR(sv.get("aircraft")->get("engines")->items()[0].items()[0].asNumber(), -5.75, 1e-9);
 
     // A measuring play lowers the ground floor while parked (checked through the run's options).
     std::string probe = playCommand(take, 5);
