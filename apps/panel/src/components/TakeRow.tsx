@@ -6,6 +6,8 @@ interface Props {
   readonly length: string;
   readonly fit: string | null;
   readonly active: boolean;
+  /** Play was pressed and the module has not answered yet. */
+  readonly starting: boolean;
   /** Its share code is shown under it. */
   readonly sharing: boolean;
   readonly onPlay: (entry: LibraryEntry) => void;
@@ -30,6 +32,7 @@ export function TakeRow({
   length,
   fit,
   active,
+  starting,
   sharing,
   onPlay,
   onEdit,
@@ -45,15 +48,22 @@ export function TakeRow({
     >
       <button
         type="button"
-        class="sd-btn sd-btn--play"
-        disabled={!availability.playable}
+        class={`sd-btn sd-btn--play${starting ? ' sd-btn--busy' : ''}`}
+        disabled={!availability.playable || starting}
+        aria-busy={starting}
         aria-label={`Play ${take.title}`}
         aria-describedby={availability.playable ? undefined : reasonId}
         onClick={() => {
           onPlay(entry);
         }}
       >
-        <span class="sd-icon-play" aria-hidden="true" />
+        {starting ? (
+          <span class="sd-busy-dots" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <span class="sd-icon-play" aria-hidden="true" />
+        )}
       </button>
       <div class="sd-take-text">
         <div class="sd-take-head">

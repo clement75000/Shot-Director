@@ -12,8 +12,9 @@ import { FAKE_AIRCRAFT, FAKE_EYEPOINT, createFakeBridge, type FakeBridge } from 
 import { entry } from '../model/library.ts';
 import { savedRings } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
+import type { Status } from '../protocol.ts';
 import { memoryStore, type KeyValueStore } from '../storage.ts';
-import { App } from './App.tsx';
+import { App, NOTICE_OK_MS } from './App.tsx';
 
 let clock = 0;
 let bridge: FakeBridge;
@@ -36,6 +37,24 @@ const tick = async (ms: number) => {
     clock += ms;
     await vi.advanceTimersByTimeAsync(ms);
   });
+};
+
+/** Import & share, from the library. */
+const openImport = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Import and share' }));
+};
+/** Pastes a share code in Import & share and imports it. */
+const importCode = (code: string) => {
+  const field = screen.getByLabelText('Share code');
+  fireEvent.input(field, { target: { value: code } });
+  fireEvent.submit(field.closest('form')!);
+};
+const backToTakes = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+};
+/** Opens a folded section of Settings. */
+const unfold = (title: string) => {
+  fireEvent.click(screen.getByRole('button', { name: title, expanded: false }));
 };
 
 describe('App', () => {
@@ -80,9 +99,12 @@ describe('App', () => {
     expect(screen.getByRole('alert').textContent).toBe('Stopped: you picked another view.');
   });
 
-  it('changes the hold time for cuts within its limits', async () => {
+  it('changes the hold time for cuts within its limits, when a take listed holds', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
+    // Parked, no take that fits holds its shots: the hold time is not shown.
+    expect(screen.queryByRole('button', { name: 'Longer cuts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
     const longer = screen.getByRole('button', { name: 'Longer cuts' });
     for (let i = 0; i < 40; i++) fireEvent.click(longer);
     expect(screen.getByText('30 s')).toBeTruthy();
@@ -99,23 +121,24 @@ describe('App', () => {
       id: 'my-orbit',
       title: 'My orbit',
     };
-    const field = screen.getByLabelText('Share code');
-    fireEvent.input(field, { target: { value: encodeShareCode(mine) } });
-    fireEvent.submit(field.closest('form')!);
-    expect(screen.getByRole('status').textContent).toBe('Added “My orbit”.');
-    expect(screen.getByText('My orbit')).toBeTruthy();
-    fireEvent.input(field, { target: { value: 'garbage' } });
-    fireEvent.submit(field.closest('form')!);
+    openImport();
+    importCode('');
+    expect(screen.getByRole('status').textContent).toBe('Paste a code first: it starts with SD1.');
+    importCode('garbage');
     expect(screen.getByRole('status').textContent).toBe('A share code starts with SD1.');
+    importCode(encodeShareCode(mine));
+    expect(screen.getByRole('status').textContent).toBe('Added “My orbit”.');
+    backToTakes();
+    expect(screen.getByText('My orbit')).toBeTruthy();
   });
 
   it('saves a take as a file in Exports', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     const mine: Take = { ...PRESET_BY_ID.get('high-orbit')!, id: 'my-orbit', title: 'My orbit' };
-    const field = screen.getByLabelText('Share code');
-    fireEvent.input(field, { target: { value: encodeShareCode(mine) } });
-    fireEvent.submit(field.closest('form')!);
+    openImport();
+    importCode(encodeShareCode(mine));
+    backToTakes();
     fireEvent.click(screen.getByRole('button', { name: 'Share My orbit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save “My orbit” as a file' }));
     await tick(0);
@@ -127,9 +150,12 @@ describe('App', () => {
     expect(JSON.parse(saved)).toEqual(mine);
   });
 
-  it('imports the take files in the Inbox', async () => {
+  it('imports the take files in the Inbox, and counts them', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
+    openImport();
+    await tick(0);
+    expect(screen.getByText('Inbox: empty')).toBeTruthy();
     const inbox = screen.getByRole('button', { name: 'Import the files in the Inbox folder' });
     fireEvent.click(inbox);
     await tick(0);
@@ -139,8 +165,11 @@ describe('App', () => {
     bridge.files.set('Inbox/From-File.SDTAKE', serializeDocument(mine));
     bridge.files.set('Inbox/broken.sdtake', '{');
     fireEvent.click(inbox);
+    expect(inbox.textContent).toBe('Importing…');
     await tick(0);
     expect(screen.getByText(/^Added “From file”\. Not imported: broken\.sdtake: /)).toBeTruthy();
+    expect(screen.getByText('Inbox: 2 files')).toBeTruthy();
+    backToTakes();
     expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
   });
 
@@ -148,9 +177,9 @@ describe('App', () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     const mine: Take = { ...PRESET_BY_ID.get('high-orbit')!, id: 'my-orbit', title: 'My orbit' };
-    const field = screen.getByLabelText('Share code');
-    fireEvent.input(field, { target: { value: encodeShareCode(mine) } });
-    fireEvent.submit(field.closest('form')!);
+    openImport();
+    importCode(encodeShareCode(mine));
+    backToTakes();
     // Presets are in every library: only the player's and imported takes have Share.
     expect(screen.queryByRole('button', { name: 'Share High orbit' })).toBeNull();
 
@@ -206,17 +235,104 @@ describe('App', () => {
   it('keeps imported takes for the next session', async () => {
     const first = render(<App bridge={bridge} store={store} />);
     await tick(300);
-    const field = screen.getByLabelText('Share code');
-    fireEvent.input(field, {
-      target: {
-        value: encodeShareCode({ ...PRESET_BY_ID.get('gate-orbit')!, id: 'kept', title: 'Kept' }),
-      },
-    });
-    fireEvent.submit(field.closest('form')!);
+    openImport();
+    importCode(encodeShareCode({ ...PRESET_BY_ID.get('gate-orbit')!, id: 'kept', title: 'Kept' }));
     first.unmount();
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     expect(screen.getByText('Kept')).toBeTruthy();
+  });
+
+  it('announces the connection, not every change of speed', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const live = document.querySelector('.sd-header [aria-live]');
+    expect(live?.textContent).toBe('Connected. FlyByWire A320neo, on the ground.');
+    expect(document.querySelector('.sd-header')?.getAttribute('aria-live')).toBeNull();
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.flying);
+    });
+    expect(screen.getByText(/FlyByWire A320neo · In flight · 260 kt/)).toBeTruthy();
+    expect(live?.textContent).toBe('Connected. FlyByWire A320neo, in flight.');
+  });
+
+  it('shows Play as starting until the module answers', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const play = screen.getByRole<HTMLButtonElement>('button', { name: 'Play Gate orbit' });
+    fireEvent.click(play);
+    expect(play.getAttribute('aria-busy')).toBe('true');
+    expect(play.disabled).toBe(true);
+    await tick(300);
+    expect(play.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('says when the status is lost while a take plays', async () => {
+    let deliver: ((status: Status) => void) | null = null;
+    const quiet = {
+      ...bridge,
+      onStatus: (listener: (status: Status) => void) => {
+        deliver = listener;
+        return () => undefined;
+      },
+    };
+    render(<App bridge={quiet} store={store} />);
+    const playing: Status = {
+      v: 1,
+      module: '0.0.0-test',
+      sim: { connected: true },
+      aircraft: FAKE_AIRCRAFT.parked,
+      playing: {
+        takeId: 'gate-orbit',
+        title: 'Gate orbit',
+        elapsedSec: 2,
+        durationSec: 24,
+        scale: 1,
+      },
+      last: null,
+    };
+    await act(() => {
+      deliver?.(playing);
+    });
+    expect(screen.getByText('Playing')).toBeTruthy();
+    await tick(4100);
+    expect(screen.getByText('Status lost')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'No news from the simulator: Stop may not reach it.',
+    );
+    expect(screen.getByRole('button', { name: 'Stop Gate orbit' })).toBeTruthy();
+  });
+
+  it('offers all takes when none fits now', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    await act(() => {
+      bridge.setAircraft(null);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show all takes' }));
+    expect(screen.getByRole('button', { name: /^All/, pressed: true })).toBeTruthy();
+    expect(screen.getAllByText('Load a flight first.').length).toBeGreaterThan(0);
+  });
+
+  it('lets a notice that went well go by itself, and keeps errors until dismissed', async () => {
+    render(<App bridge={bridge} store={store} now={() => 36} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Shape a take' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));
+    fireEvent.submit(screen.getByLabelText('Title').closest('form')!);
+    expect(screen.getByRole('status').textContent).toBe('Saved “Orbit”.');
+    await tick(NOTICE_OK_MS + 100);
+    expect(screen.queryByText('Saved “Orbit”.')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Gate orbit' }));
+    await tick(1000);
+    await act(() => {
+      bridge.pickView();
+    });
+    await tick(NOTICE_OK_MS + 100);
+    expect(screen.getByRole('alert').textContent).toBe('Stopped: you picked another view.');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('reads the saved takes only once the store is ready, and saves nothing before', async () => {
@@ -259,7 +375,7 @@ describe('Shape', () => {
   const openShape = async () => {
     render(<App bridge={bridge} store={store} now={() => 36} />);
     await tick(300);
-    fireEvent.click(screen.getByRole('button', { name: 'Shape a new take' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shape a take' }));
   };
   const slider = (name: string) => screen.getByRole('slider', { name });
 
@@ -394,6 +510,9 @@ describe('Shape', () => {
     await tick(300);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await tick(0);
+    // Folded, the work folder says what is in it.
+    expect(screen.getByText('Inbox: 1 file')).toBeTruthy();
+    unfold('Work folder');
 
     const steam = screen.getByLabelText<HTMLInputElement>('Steam');
     expect(steam.value).toBe(
@@ -404,6 +523,12 @@ describe('Shape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy the Steam path' }));
     expect(execCommand).toHaveBeenCalledWith('copy');
     expect(screen.getByLabelText('Steam · copied')).toBe(steam);
+    // One path at a time: the other store's is a tap away.
+    expect(screen.queryByLabelText('Microsoft Store')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Microsoft Store' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Microsoft Store').value).toMatch(
+      /^%LOCALAPPDATA%/,
+    );
 
     expect(screen.getByText('Inbox: 1 file · Exports: 1 file')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Import the files in the Inbox folder' }));
@@ -411,11 +536,15 @@ describe('Shape', () => {
     expect(screen.getByText('Added “From file”.')).toBeTruthy();
 
     // This aircraft's ring, and the others with Reset.
-    expect(screen.getByText('For the FlyByWire A320neo')).toBeTruthy();
+    // The card names the aircraft; the ring says what it does.
+    expect(screen.getByText('FlyByWire A320neo')).toBeTruthy();
+    expect(screen.getByText(/^Full detail up to here/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Larger ring' }));
-    expect(screen.getByText('B748 · 90 m')).toBeTruthy();
+    expect(screen.getByText('1 ring set')).toBeTruthy();
+    unfold('Other aircraft');
+    expect(screen.getByText('LOD ring 90 m')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reset the ring for the B748' }));
-    expect(screen.queryByText('B748 · 90 m')).toBeNull();
+    expect(screen.queryByText('LOD ring 90 m')).toBeNull();
     await tick(0);
     expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 60 });
 
@@ -531,9 +660,9 @@ describe('Shape', () => {
       lengthM: 38,
       noseM: 13.6,
     };
+    openImport();
     const field = screen.getByLabelText<HTMLInputElement>('Share code');
-    fireEvent.input(field, { target: { value: encodeShareCode(fitFile([a20n])) } });
-    fireEvent.submit(field.closest('form')!);
+    importCode(encodeShareCode(fitFile([a20n])));
     await tick(0);
     expect(bridge.sent.at(-1)).toEqual({ op: 'fit', profiles: [a20n] });
     expect(
@@ -542,10 +671,14 @@ describe('Shape', () => {
       ),
     ).toBeTruthy();
     expect(field.value).toBe('');
+    backToTakes();
 
     // Settings lists it, with Share (a code and a file) and Forget.
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await tick(0);
+    unfold('Measured aircraft');
+    await tick(0);
+    expect(screen.getByText('FlyByWire A320neo')).toBeTruthy();
     expect(screen.getByText('38.0 m long, nose 13.6 m ahead · measured')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Share the measurement of the A20N' }));
     const code = screen.getByLabelText<HTMLInputElement>('Share code for “A20N measurement”');
@@ -573,12 +706,46 @@ describe('Shape', () => {
         fitFile([{ model: 'C172', eyepoint: [0, 0.9, -0.3], lengthM: 8.3, noseM: 2.8 }]),
       ),
     );
+    unfold('Work folder');
     fireEvent.click(screen.getByRole('button', { name: 'Import the files in the Inbox folder' }));
     await tick(300);
     expect(screen.getByText('Kept the measurement of the C172, for when you fly it.')).toBeTruthy();
     await tick(0); // the list is read again once the import is done
     expect(screen.getByRole('button', { name: 'Forget the measurement of the C172' })).toBeTruthy();
     expect(bridge.profiles.map((p) => p.model)).toEqual(['A20N', 'C172']);
+  });
+
+  it('says when the size of a known aircraft is unknown', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('Size unknown: measure it')).toBeTruthy();
+  });
+
+  it('marks the ends moved, folds the tips, and makes Save the main action while showing', async () => {
+    bridge.setAircraft(FAKE_AIRCRAFT.a32nx);
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    expect(screen.queryByText(/slim tip/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tips: slim noses and fins, why measure' }));
+    expect(screen.getByText(/slim tip/)).toBeTruthy();
+
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.className).toContain('sd-btn--secondary');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the camera' }));
+    await tick(300);
+    expect(save.className).toContain('sd-btn--primary');
+
+    // The camera starts 1 m outside the nose the module knows, and says how far it is from it.
+    expect(screen.getByText('1.0 m outside the nose as known now')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 1 m' }));
+    expect(screen.getByText('At the nose as known now')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 10 cm' }));
+    expect(screen.getByText('0.1 m inside the nose as known now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Nose.*\(moved\)$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tail' })).toBeTruthy();
   });
 
   it('measures only parked', async () => {
@@ -596,15 +763,14 @@ describe('Shape', () => {
   it('makes a pack of imported takes, shares it as a code and saves it as a file', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
+    openImport();
     fireEvent.click(screen.getByRole('button', { name: 'Make a pack' }));
     expect(screen.getByText(/you have none yet/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+    // Back goes to Import & share, where the pack was opened.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    const field = screen.getByLabelText('Share code');
     for (const id of ['one', 'two']) {
-      const take: Take = { ...PRESET_BY_ID.get('gate-orbit')!, id, title: `Take ${id}` };
-      fireEvent.input(field, { target: { value: encodeShareCode(take) } });
-      fireEvent.submit(field.closest('form')!);
+      importCode(encodeShareCode({ ...PRESET_BY_ID.get('gate-orbit')!, id, title: `Take ${id}` }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Make a pack' }));
     expect(screen.getByText('Pick at least one take.')).toBeTruthy();
@@ -642,6 +808,6 @@ describe('Shape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByLabelText('Title')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
-    expect(screen.getByRole('button', { name: 'Shape a new take' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Shape a take' })).toBeTruthy();
   });
 });

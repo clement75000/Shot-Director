@@ -13,6 +13,7 @@ import {
   endMessage,
   entriesForAircraft,
   entry,
+  groupEntries,
   mergeImported,
   upsertEntry,
   type LibraryEntry,
@@ -31,9 +32,10 @@ import {
 } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
 import type { KeyValueStore } from '../storage.ts';
-import { ImportCode } from './ImportCode.tsx';
+import { ExchangeView } from './ExchangeView.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { MeasureView, type MeasureResult } from './MeasureView.tsx';
+import { Notice as NoticeLine } from './Notice.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
 import type { SaveResult } from './ShareCode.tsx';
 import { PackView } from './PackView.tsx';
@@ -52,6 +54,8 @@ interface Props {
 
 const PRESET_ENTRIES = PRESETS.map((t) => entry('preset', t));
 const DEFAULT_HOLD_SEC = 6;
+/** How long a notice that only says something went well stays (one with Undo stays until replaced). */
+export const NOTICE_OK_MS = 6000;
 
 interface Notice {
   readonly text: string;
@@ -64,6 +68,7 @@ type Screen =
   | { readonly kind: 'shape'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'settings' }
   | { readonly kind: 'measure' }
+  | { readonly kind: 'exchange' }
   | { readonly kind: 'pack' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
@@ -78,6 +83,19 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const [holdSec, setHoldSec] = useState(DEFAULT_HOLD_SEC);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sharingKey, setSharingKey] = useState<string | null>(null);
+  /** The take whose Play was pressed, until the module answers. */
+  const [startingId, setStartingId] = useState<string | null>(null);
+
+  // A notice that only says something went well goes by itself; errors and Undo stay.
+  useEffect(() => {
+    if (notice?.tone !== 'ok' || notice.undo) return;
+    const timer = setTimeout(() => {
+      setNotice(null);
+    }, NOTICE_OK_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [notice]);
 
   // The sim's storage answers only once the page is attached: read the saved takes then (keeping
   // any added meanwhile), and never save before they are read, or the library would be emptied.
@@ -126,10 +144,20 @@ export function App({ bridge, store, now = Date.now }: Props) {
       playable: listed.filter((e) => availability(e.take, status).playable).length,
     };
   }, [entries, status]);
+  // The hold time only matters when a take listed holds its shots.
+  const showHold = useMemo(
+    () =>
+      groupEntries(entries, status, onlyPlayable).some((g) =>
+        g.entries.some((e) => e.take.holds === true),
+      ),
+    [entries, status, onlyPlayable],
+  );
 
   const playTake = (take: Take): void => {
     setNotice(null);
+    setStartingId(take.id);
     void bridge.send({ op: 'play', take, holdSec, maxDistanceM: ringM }).then((reply) => {
+      setStartingId(null);
       if (!reply.ok) setNotice({ text: reply.error ?? 'The take could not start.', tone: 'bad' });
     });
   };
@@ -254,29 +282,47 @@ export function App({ bridge, store, now = Date.now }: Props) {
     });
   };
 
+  const goTo = (next: Screen): void => {
+    setNotice(null);
+    setSharingKey(null);
+    setScreen(next);
+  };
+  const noticeSlot = notice && (
+    <NoticeLine
+      text={notice.text}
+      tone={notice.tone}
+      undo={notice.undo}
+      onDismiss={() => {
+        setNotice(null);
+      }}
+    />
+  );
+  const lost = silent || (status !== null && !status.sim.connected);
+
   return (
     <div class="sd-root">
       <StatusHeader status={status} silent={silent} />
-      {status?.playing && <NowPlaying playing={status.playing} onStop={stop} />}
-      {notice && (
-        <div
-          class={`sd-note ${notice.tone === 'ok' ? 'sd-note--ok' : 'sd-note--bad'} sd-notice`}
-          role={notice.tone === 'ok' ? 'status' : 'alert'}
-        >
-          <span class="sd-notice-text">{notice.text}</span>
-          {notice.undo && (
-            <button type="button" class="sd-btn sd-btn--secondary" onClick={notice.undo}>
-              Undo
-            </button>
-          )}
-        </div>
-      )}
-      {screen.kind === 'pack' ? (
+      {status?.playing && <NowPlaying playing={status.playing} lost={lost} onStop={stop} />}
+      {screen.kind === 'exchange' ? (
+        <ExchangeView
+          onImport={imported}
+          onImportFit={(fit) => keepFits(fit.aircraft)}
+          onInbox={importInbox}
+          onList={listFolder}
+          model={status?.aircraft?.model}
+          onPack={() => {
+            setScreen({ kind: 'pack' });
+          }}
+          onClose={() => {
+            setScreen({ kind: 'library' });
+          }}
+        />
+      ) : screen.kind === 'pack' ? (
         <PackView
           entries={entries.filter((e) => e.source !== 'preset')}
           onSave={saveFile}
           onClose={() => {
-            setScreen({ kind: 'library' });
+            setScreen({ kind: 'exchange' });
           }}
         />
       ) : screen.kind === 'measure' ? (
@@ -340,6 +386,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onlyPlayable={onlyPlayable}
             counts={counts}
             holdSec={holdSec}
+            showHold={showHold}
             onOnlyPlayable={setOnlyPlayable}
             onHold={setHoldSec}
           />
@@ -349,6 +396,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onlyPlayable={onlyPlayable}
             holdSec={holdSec}
             sharingKey={sharingKey}
+            startingId={startingId}
             onShare={(e) => {
               setSharingKey(e ? e.key : null);
             }}
@@ -356,55 +404,51 @@ export function App({ bridge, store, now = Date.now }: Props) {
               playTake(e.take);
             }}
             onEdit={(e) => {
-              setNotice(null);
-              setScreen({ kind: 'shape', editing: e });
+              goTo({ kind: 'shape', editing: e });
             }}
             onRemove={remove}
             onSave={saveFile}
-          />
-          <div class="sd-library-actions">
-            <button
-              type="button"
-              class="sd-btn sd-btn--primary sd-shape-open"
-              onClick={() => {
-                setNotice(null);
-                setSharingKey(null);
-                setScreen({ kind: 'shape', editing: null });
-              }}
-            >
-              Shape a new take
-            </button>
-            <button
-              type="button"
-              class="sd-btn sd-btn--secondary sd-settings-open"
-              onClick={() => {
-                setNotice(null);
-                setSharingKey(null);
-                setScreen({ kind: 'pack' });
-              }}
-            >
-              Make a pack
-            </button>
-            <button
-              type="button"
-              class="sd-btn sd-btn--secondary sd-settings-open"
-              onClick={() => {
-                setNotice(null);
-                setSharingKey(null);
-                setScreen({ kind: 'settings' });
-              }}
-            >
-              Settings
-            </button>
-          </div>
-          <ImportCode
-            onImport={imported}
-            onImportFit={(fit) => keepFits(fit.aircraft)}
-            onInbox={importInbox}
-            model={status?.aircraft?.model}
+            onShowAll={() => {
+              setOnlyPlayable(false);
+            }}
           />
         </>
       )}
+      {/* Notices sit above the page's own buttons, so nothing above them moves. */}
+      {screen.kind === 'library' && noticeSlot}
+      {screen.kind === 'library' && (
+        <div class="sd-library-actions">
+          <button
+            type="button"
+            class="sd-btn sd-btn--primary sd-shape-open"
+            onClick={() => {
+              goTo({ kind: 'shape', editing: null });
+            }}
+          >
+            Shape a take
+          </button>
+          <button
+            type="button"
+            class="sd-btn sd-btn--secondary sd-settings-open"
+            aria-label="Import and share"
+            onClick={() => {
+              goTo({ kind: 'exchange' });
+            }}
+          >
+            Import
+          </button>
+          <button
+            type="button"
+            class="sd-btn sd-btn--secondary sd-settings-open"
+            onClick={() => {
+              goTo({ kind: 'settings' });
+            }}
+          >
+            Settings
+          </button>
+        </div>
+      )}
+      {screen.kind !== 'library' && noticeSlot}
     </div>
   );
 }

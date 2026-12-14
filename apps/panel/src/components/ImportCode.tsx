@@ -11,6 +11,8 @@ interface Props {
   readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** The aircraft type flown now (`ATC MODEL`), when known. */
   readonly model: string | undefined;
+  /** What waits in the Inbox, e.g. "3 files", when known. */
+  readonly inboxCount?: string | undefined;
 }
 
 const FIELD_ID = 'sd-import-code';
@@ -19,7 +21,7 @@ const FIELD_ID = 'sd-import-code';
  * Paste a share code (SD1.…), or import the Inbox files, to add takes to the library, or keep an
  * aircraft's measurement.
  */
-export function ImportCode({ onImport, onImportFit, onInbox, model }: Props) {
+export function ImportCode({ onImport, onImportFit, onInbox, model, inboxCount }: Props) {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [reading, setReading] = useState(false);
@@ -35,6 +37,10 @@ export function ImportCode({ onImport, onImportFit, onInbox, model }: Props) {
 
   const submit = (event: Event): void => {
     event.preventDefault();
+    if (code.trim() === '') {
+      setMessage({ ok: false, text: 'Paste a code first: it starts with SD1.' });
+      return;
+    }
     const result = decodeShareCode(code);
     if (!result.ok) {
       setMessage({ ok: false, text: result.error });
@@ -84,7 +90,7 @@ export function ImportCode({ onImport, onImportFit, onInbox, model }: Props) {
             setSimInputFocus(FIELD_ID, false);
           }}
         />
-        <button type="submit" class="sd-btn sd-btn--secondary" disabled={code.trim() === ''}>
+        <button type="submit" class="sd-btn sd-btn--primary">
           Import
         </button>
       </div>
@@ -96,8 +102,11 @@ export function ImportCode({ onImport, onImportFit, onInbox, model }: Props) {
           disabled={reading}
           aria-label="Import the files in the Inbox folder"
         >
-          Import Inbox files
+          {reading ? 'Importing…' : 'Import Inbox files'}
         </button>
+        {inboxCount !== undefined && (
+          <span class="sd-muted sd-inbox-count">Inbox: {inboxCount}</span>
+        )}
       </div>
       {message && (
         <p class={message.ok ? 'sd-note sd-note--ok' : 'sd-note sd-note--bad'} role="status">

@@ -203,6 +203,11 @@ async function run(cdp: Cdp): Promise<void> {
     await cdp.eval(js.click('Parked'));
     await sleep(300);
   }
+  // The panel may have been left on another page (Measure is two pages deep): back to the library.
+  for (let i = 0; i < 3 && Number(await cdp.eval(js.count('.sd-library-actions'))) === 0; i++) {
+    if ((await cdp.eval(js.click('Back'))) !== true) await cdp.eval(js.click('Back to takes'));
+    await sleep(300);
+  }
   const plays = Number(await cdp.eval(js.count('.sd-btn--play')));
   check(plays > 0, 'the library lists takes', `${String(plays)} play buttons`);
   await screenshot(cdp, '1-library');
@@ -214,6 +219,8 @@ async function run(cdp: Cdp): Promise<void> {
     await cdp.eval(js.click('Inbox: add a broken file'));
   }
   check((await cdp.eval(js.click('Settings'))) === true, 'Settings opens');
+  // Settings opens on this aircraft; the rest is folded.
+  check((await cdp.eval(js.click('Work folder'))) === true, 'the work folder unfolds');
   const files = await until('the work folder to be read', 10_000, async () => {
     const t = text(await cdp.eval(js.text('.sd-settings-files')));
     return t.startsWith('Reading') ? '' : t;
@@ -230,11 +237,16 @@ async function run(cdp: Cdp): Promise<void> {
       1,
     'Settings shows the LOD ring',
   );
+  check((await cdp.eval(js.click('Measured aircraft'))) === true, 'the measurements unfold');
   const kept = await until('the measurements to be read', 10_000, async () => {
     const t = text(await cdp.eval(js.text('.sd-settings-kept')));
-    return t.includes('Reading') ? '' : t;
+    return t === '' || t.includes('Reading') ? '' : t;
   });
-  check(kept.startsWith('Measured aircraft'), 'Settings lists the measured aircraft', kept);
+  check(
+    kept.startsWith('None yet') || kept.includes('m long'),
+    'Settings lists the measured aircraft',
+    kept,
+  );
   await screenshot(cdp, '2-settings');
 
   if (target === 'browser') {
@@ -303,7 +315,14 @@ async function run(cdp: Cdp): Promise<void> {
       'the imported take is in the library',
     );
   }
-  // Make a pack: the browser packs the imported take; the sim only opens the page and comes back.
+  // Import & share: the Inbox count; then Make a pack, where the browser packs the imported take
+  // (the sim only opens the page and comes back).
+  check((await cdp.eval(js.click('Import and share'))) === true, 'Import & share opens');
+  const count = await until('the Inbox count', 5_000, async () =>
+    text(await cdp.eval(js.text('.sd-inbox-count'))),
+  );
+  check(count.startsWith('Inbox:'), 'Import & share counts the Inbox', count);
+  await screenshot(cdp, '4-import');
   check((await cdp.eval(js.click('Make a pack'))) === true, 'Make a pack opens');
   await sleep(300);
   if (target === 'browser') {
@@ -322,8 +341,33 @@ async function run(cdp: Cdp): Promise<void> {
     );
     await screenshot(cdp, '4-pack');
   }
-  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from the pack');
+  check((await cdp.eval(js.click('Back'))) === true, 'Back from the pack');
   await sleep(300);
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Import & share');
+  await sleep(300);
+
+  // A narrow window (the panel can be undocked and resized): the filter stays on one line.
+  if (target === 'browser') {
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='340px';return true})()`,
+    );
+    await sleep(300);
+    const tallest = Number(
+      await cdp.eval(
+        `(function(){var b=document.querySelectorAll('.sd-seg, .sd-shape-open'),m=0;` +
+          `for(var i=0;i<b.length;i++)m=Math.max(m,b[i].offsetHeight);return m})()`,
+      ),
+    );
+    check(
+      tallest <= 48,
+      'at 340 px the filter and Shape a take keep one line',
+      `${String(tallest)} px`,
+    );
+    await screenshot(cdp, '6-narrow');
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='';return true})()`,
+    );
+  }
 
   const errors = cdp.console.filter((line) => line.startsWith('error'));
   check(errors.length === 0, 'no console errors', errors.join(' | '));

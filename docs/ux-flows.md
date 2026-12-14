@@ -9,26 +9,41 @@ already does.
 ┌ Shot Director ─────────────── 0.1.0 ┐
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
-│ [Fits now] [All]       Hold  − 6 s +│
+│ PLAYING  Gate orbit         [■ Stop]│  ← now playing, with a big Stop
+│ ███████░░░  6 s left                │
+│ [Fits now 4][All 15] Cut every −6 s+│  ← hold time only when a take listed holds
 │ ON THE GROUND                       │
 │ ▶ Gate orbit        20 s            │
 │ ▶ Walk-around       85 s            │
 │ ▷ Taxi roadside     Above 3 kt only │  ← greyed, with the reason
 │ IN FLIGHT                           │
 │ …                                   │
-├─────────────────────────────────────┤
-│ ■ Gate orbit   ███████░░░  14/20 s  │  ← now playing, with a big Stop
+│ ┃ Stopped: you picked another view ✕│  ← notices, above the buttons
+│ [Shape a take]  [Import] [Settings] │
 └─────────────────────────────────────┘
 ```
 
-1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take.
-2. ▶ plays the take. The row becomes the now-playing bar, and ■ stops it.
+1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take. When nothing
+   fits, **Show all takes** says why each one can't play.
+2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
+   progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
+   card says "Status lost: Stop may not reach it".
 3. When the take ends, a one-line notice says why: finished, stopped, "you picked another view",
-   or "the simulator did not show the camera (menu or replay?)".
+   or "the simulator did not show the camera (menu or replay?)". Notices sit above the buttons,
+   so the list never moves. One that only says something went well goes after 6 s; errors and
+   Undo stay until replaced or closed with ✕.
+4. In a narrow window (the panel can be undocked and resized), the hold time goes under the
+   filter.
+5. Everything that can be pressed changes on hover and when pressed. The status line is read out
+   by screen readers only when the connection changes, not with every change of speed.
 
 ## Import a share code ✓
 
-1. Paste `SD1.…` into the Import field. While the field has focus, the simulator stops reading
+**Import**, under the library, opens **Import & share**: the share-code field, **Import Inbox
+files** with what waits in the Inbox ("Inbox: 2 files"), and **Make a pack**. The library keeps its
+room for the takes.
+
+1. Paste `SD1.…` into the Share code field. While the field has focus, the simulator stops reading
    keys.
 2. Import validates the code. The take, or every take of a pack, joins the library with an
    "Imported" chip.
@@ -55,7 +70,7 @@ already does.
 └──────────────────────────────────────┘
 ```
 
-1. **Shape a new take** under the library opens Shape on an Orbit. Each template has three or
+1. **Shape a take** under the library opens Shape on an Orbit. Each template has three or
    four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
    side (left or right).
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
@@ -106,10 +121,10 @@ The eight templates:
   the take's `SD1.` code under its row. **Copy** puts it on the clipboard and gives the keys back
   to the simulator; if the copy fails, the code stays selected for Ctrl+C. ✓
 - Under the share code, **Save file** writes the take to the work folder's `Exports` as
-  `<take id>.sdtake`. Next to the share-code field, **Import Inbox files** reads every `.sdtake`,
+  `<take id>.sdtake`. In Import & share, **Import Inbox files** reads every `.sdtake`,
   `.sdpack` and `.sdfit` in its `Inbox` and says which files could not be read (see
   [take-format.md](take-format.md#the-work-folder)).
-- **Make a pack**, next to **Shape a new take**: pick the player's and imported takes (the presets
+- **Make a pack**, in Import & share (its **Back** goes back there): pick the player's and imported takes (the presets
   are in every library), give a title, an optional author and how others may reuse them (Credit
   me = CC-BY-4.0, Credit, share alike = CC-BY-SA-4.0, No conditions = CC0-1.0, or All rights
   reserved, which leaves the licence out). The pack's share code shows below, with **Copy** and
@@ -118,18 +133,41 @@ The eight templates:
 
 ## Settings ✓
 
-**Settings**, next to **Shape a new take**, opens a page with **Back to takes**:
+**Settings**, under the library, opens a page with **Back to takes**. It is made of cards, each a
+list of rows: the setting's name and a one-line hint at the left, its control at the right. What
+matters in flight comes first; the other cards are folded until opened, and their header says what
+they hold while folded:
 
-- **Work folder**: its path for Steam and for the Microsoft Store (MSFS 2020), each with **Copy**,
-  to paste in File Explorer's address bar. The module can't tell which store it runs from, so both
-  are shown. Then what is in it ("Inbox: 2 files · Exports: 1 file"), **Import Inbox files** and
-  **Refresh**. Opening the folder or picking a file needs Windows: App-Installer offers "Open
-  takes folder" and "Import file…".
-- **Aircraft**: this aircraft's LOD ring, and the rings set for other aircraft, each with **Reset**.
-  Then its **Fit**: its length and nose and whether they are estimated or measured, with
-  **Measure** (below). Then **Measured aircraft**: every measurement kept, with **Share** and
+```
+┌ Settings ───────────── [Back to takes]┐
+│ ┌ This aircraft ─────────── A20N ───┐ │
+│ │ LOD ring                [−] 45 m [+]│ │
+│ │ Full detail up to here…           │ │
+│ │ Fit                  [Measure again]│ │
+│ │ 38.1 m long, nose 15.3 m · measured│ │
+│ └───────────────────────────────────┘ │
+│ ┌ Measured aircraft ── 2 aircraft  › ┐ │
+│ ┌ Other aircraft ───── 1 ring set  › ┐ │
+│ ┌ Work folder ──────── Inbox: empty › ┐ │
+│ Shot Director module 0.1.0 · takes are │
+│ kept in the simulator's storage…      │
+└───────────────────────────────────────┘
+```
+
+- **This aircraft**, named in its header: its LOD ring (how far out the simulator still draws the
+  full aircraft; fixed cameras let go past it; 55 m until set), and its **Fit**: its length and
+  nose and whether they are estimated or measured ("Size unknown: measure it" when the aircraft
+  does not say), with **Measure** (below).
+- **Measured aircraft** (folded, "2 aircraft"): every measurement kept, with **Share** and
   **Forget** (below).
-- **About**: the module's version.
+- **Other aircraft** (folded, "2 rings set"): the rings set for other aircraft, each with
+  **Reset**.
+- **Work folder** (folded, "Inbox: 2 files"): the **Inbox** row ("Inbox: 2 files · Exports: 1
+  file") with **Import** and **Refresh**; then where the folder is: a **Steam** / **Microsoft
+  Store** switch (the module can't tell which store MSFS 2020 came from) and that path with
+  **Copy**, to paste in File Explorer's address bar. Opening the folder or picking a file needs
+  Windows: App-Installer offers "Open takes folder" and "Import file…".
+- A footer gives the module's version.
 
 ## Measure the aircraft ✓
 
@@ -141,20 +179,30 @@ Settings, finds them with Shot Director's camera, parked:
 │ Measure the A20N              Back  │
 │ Now: length 37.6 m, nose 15.8 m     │
 │ ahead (estimated).                  │
-│ MEASURE              [Nose] [Tail]  │
+│ MEASURE            [Nose ✓] [Tail]  │  ← ✓ once the camera moved there
 │ The camera looks back at the nose…  │
-│ [In 1 m][In 10 cm][Out 10 cm][Out 1 m]│
-│ [Down] [Up]   13.6 m ahead, 1.0 m up│
-│ Nose 13.6 m ahead · tail 24.4 m     │
-│ behind · length 38.0 m              │
-│ [Hide the camera]   [Save]  [Forget]│
+│ Tips: slim noses and fins, why…     │  ← on request
+│ ●─═══════════════════════════════●  │  ← whole aircraft, both cameras
+│ ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒╲  ┊                 │  ← the end close up: where the
+│ - - - - - - - -▶■ ┊                 │    module puts it now (┊), the
+│ ╵╵╵╵┴╵╵╵╵┴╵╵╵╵╵┴╵╵╵╵┴╵╵╵╵┴╵╵╵╵╵     │    camera and its sight, a ruler
+│ 2 m      1 m   0    1 m     2 m     │    in metres from that end
+│ 15.8 m ahead, 1.0 m up   1.0 m out… │
+│ [◀◀ 1 m][◀ 10 cm][▲][10 cm ▶][1 m ▶▶]│  ← the way the drawing faces
+│                  [▼]                │
+│ [Hide the camera]  [Save]   [Forget]│  ← Save is the main button once shown
 └─────────────────────────────────────┘
 ```
 
 1. **Show the camera** puts it on the aircraft's axis 1 m ahead of the nose it knows, a little
    below the eyepoint, looking back at the nose. (The tail camera starts 1 m above the eyepoint,
    where an airliner's tail cone ends.)
-2. **In** and **Out** move it along the axis by 1 m or 10 cm; **Up** and **Down** by 20 cm. The
+2. The pad moves it: ◀◀ and ▶▶ by 1 m, ◀ and ▶ by 10 cm along the axis, ▲ and ▼ by 20 cm. The
+   arrows point the way the camera moves in the drawing, nose to the right, and each says
+   whether that is in or out (in is ◀ at the nose, ▶ at the tail). The drawing shows the whole
+   aircraft with both cameras, then the end close up: where the module puts it now, the camera,
+   where it looks, and a ruler in metres and tenths from that end, so every step can be seen.
+   Under it, how far the camera is from that end ("0.4 m outside the nose as known now"). The
    camera follows once the buttons rest. Inside the skin the view changes at once (the inside of
    the nose, or the world through it): the player moves in until that happens, then out until the
    camera is just outside. A slim tip (a spinner, a fin) may pass beside the camera instead: then
@@ -169,10 +217,11 @@ Settings, finds them with Shot Director's camera, parked:
 Measuring takes a minute, and everyone flying the same aircraft would find the same nose and
 tail. So a measurement can be shared like a take:
 
-- In Settings, **Measured aircraft** lists each one ("A20N · 38.0 m long, nose 13.6 m ahead").
+- In Settings, **Measured aircraft** lists each one ("FlyByWire A320neo (A20N)", then "38.0 m
+  long, nose 13.6 m ahead").
   **Share** shows its `SD1.` code (about 180 characters) with **Copy**, and **Save file** writes
   it to `Exports/<aircraft>-measurement.sdfit`. **Forget** drops it, with **Undo**.
-- Pasting the code in the library's **Share code** field, or dropping the `.sdfit` in the Inbox
+- Pasting the code in Import & share's **Share code** field, or dropping the `.sdfit` in the Inbox
   and importing, keeps it. The note says what it changes: "Takes now fit this aircraft as
   measured" when it is the aircraft flown now; "for when you fly it" otherwise; and when it is
   the same type but measured with another eyepoint (another version of the aircraft), that it

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { LibraryEntry } from '../model/library.ts';
 import { DEFAULT_LICENCE, PACK_LICENCES, makePack } from '../model/pack.ts';
 import { setSimInputFocus } from '../sim-input.ts';
+import { ScreenHeader } from './ScreenHeader.tsx';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
 
 interface Props {
@@ -64,12 +65,7 @@ export function PackView({ entries, onSave, onClose }: Props) {
 
   return (
     <section class="sd-shape sd-pack" aria-label="Make a pack">
-      <div class="sd-shape-head">
-        <h2 class="sd-shape-title">Make a pack</h2>
-        <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
-          Back to takes
-        </button>
-      </div>
+      <ScreenHeader title="Make a pack" onBack={onClose} backLabel="Back" />
       <div class="sd-shape-body">
         {entries.length === 0 ? (
           <p class="sd-muted">
