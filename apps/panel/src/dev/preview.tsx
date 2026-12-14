@@ -1,4 +1,4 @@
-import { PRESET_BY_ID, serializeDocument } from '@shot-director/take-format';
+import { PRESET_BY_ID, fitFile, serializeDocument } from '@shot-director/take-format';
 import { render } from 'preact';
 import { App } from '../components/App.tsx';
 import { FAKE_AIRCRAFT, createFakeBridge } from '../fake-bridge.ts';
@@ -76,6 +76,15 @@ function Controls() {
         const n = [...bridge.files.keys()].filter((k) => k.startsWith('Inbox/')).length + 1;
         const take = { ...preset, id: `from-inbox-${String(n)}`, title: `From Inbox ${String(n)}` };
         bridge.files.set(`Inbox/from-inbox-${String(n)}.sdtake`, serializeDocument(take));
+      },
+    ],
+    [
+      'Inbox: add a measurement',
+      () => {
+        const fit = fitFile([
+          { model: 'A20N', eyepoint: [0, 1.33, 15.83], lengthM: 38, noseM: 13.6 },
+        ]);
+        bridge.files.set('Inbox/a20n-measurement.sdfit', serializeDocument(fit));
       },
     ],
     [

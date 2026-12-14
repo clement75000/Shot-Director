@@ -1,7 +1,7 @@
-import { createRun, type Take } from '@shot-director/take-format';
+import { createRun, fitProfileKey, type Take } from '@shot-director/take-format';
 import type { Bridge } from './bridge.ts';
 import { enginePoints } from './model/shape.ts';
-import type { Command, EndReason, Reply, Status } from './protocol.ts';
+import type { Command, EndReason, KeptProfile, Reply, Status } from './protocol.ts';
 
 /**
  * A stand-in for the WASM module, for the browser preview (`pnpm --filter @shot-director/panel
@@ -16,7 +16,12 @@ export interface FakeBridge extends Bridge {
   readonly sent: readonly Command[];
   /** The work folder: `Exports/…` and `Inbox/…` file texts. */
   readonly files: Map<string, string>;
+  /** The measurements kept (fit profiles), oldest first. */
+  readonly profiles: KeptProfile[];
 }
+
+/** The eyepoint every fake aircraft has, so a shared measurement fits it when its type matches. */
+export const FAKE_EYEPOINT: readonly [number, number, number] = [0, 1.33, 15.83];
 
 export const FAKE_AIRCRAFT = {
   parked: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 },
@@ -63,8 +68,32 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   let id = 0;
   let seq = 0;
   const files = new Map<string, string>();
+  const profiles: KeptProfile[] = [];
   /** The aircraft as the module estimates it, before any measurement. */
   let estimated: Status['aircraft'] = status.aircraft;
+
+  const sameAircraft = (p: KeptProfile, key: string, eyepoint: readonly number[]): boolean =>
+    fitProfileKey(p) === key && p.eyepoint.every((c, i) => Math.abs(c - (eyepoint[i] ?? 0)) <= 0.1);
+  const flownKey = (): string | null => {
+    const a = status.aircraft;
+    return a ? fitProfileKey({ model: a.model ?? '', title: a.title }) : null;
+  };
+  const keep = (p: KeptProfile): void => {
+    const at = profiles.findIndex((q) => sameAircraft(q, fitProfileKey(p), p.eyepoint));
+    if (at >= 0) profiles.splice(at, 1);
+    profiles.push(p);
+  };
+  /** The status's fit, from the measurement of the aircraft flown now (or the estimate). */
+  const refit = (): void => {
+    const key = flownKey();
+    const p = key === null ? undefined : profiles.find((q) => sameAircraft(q, key, FAKE_EYEPOINT));
+    const base = estimated;
+    if (!base) return;
+    status = {
+      ...status,
+      aircraft: p ? { ...base, lengthM: p.lengthM, noseM: p.noseM, fit: 'measured' } : base,
+    };
+  };
 
   const publish = (): void => {
     if (playing) {
@@ -106,6 +135,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   return {
     sent,
     files,
+    profiles,
     send(command) {
       sent.push(command);
       switch (command.op) {
@@ -147,7 +177,9 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
         case 'folder': {
           const names = (dir: string) =>
             [...files.keys()]
-              .filter((path) => new RegExp(`^${dir}/[^/]+\\.(sdtake|sdpack)$`, 'i').test(path))
+              .filter((path) =>
+                new RegExp(`^${dir}/[^/]+\\.(sdtake|sdpack|sdfit)$`, 'i').test(path),
+              )
               .map((path) => path.slice(dir.length + 1))
               .sort();
           return Promise.resolve({
@@ -157,21 +189,49 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           });
         }
         case 'fit': {
+          if ('profiles' in command) {
+            for (const p of command.profiles) keep(p);
+            const key = flownKey();
+            refit();
+            publish();
+            const fitsNow =
+              key !== null && command.profiles.some((p) => sameAircraft(p, key, FAKE_EYEPOINT));
+            return Promise.resolve({ ...reply(true), fitsNow });
+          }
+          if ('eyepoint' in command) {
+            const key = fitProfileKey(command);
+            const at = profiles.findIndex((p) => sameAircraft(p, key, command.eyepoint));
+            if (at < 0) return Promise.resolve(reply(false, 'No such measurement.'));
+            profiles.splice(at, 1);
+            refit();
+            publish();
+            return Promise.resolve(reply(true));
+          }
           const aircraft = status.aircraft;
-          if (!aircraft || !estimated) return Promise.resolve(reply(false, 'Load a flight first.'));
-          status = {
-            ...status,
-            aircraft:
-              'forget' in command
-                ? estimated
-                : { ...aircraft, lengthM: command.lengthM, noseM: command.noseM, fit: 'measured' },
-          };
+          const key = flownKey();
+          if (!aircraft || key === null)
+            return Promise.resolve(reply(false, 'Load a flight first.'));
+          if ('forget' in command) {
+            const at = profiles.findIndex((p) => sameAircraft(p, key, FAKE_EYEPOINT));
+            if (at >= 0) profiles.splice(at, 1);
+          } else {
+            keep({
+              ...(aircraft.model ? { model: aircraft.model } : {}),
+              title: aircraft.title,
+              eyepoint: [...FAKE_EYEPOINT],
+              lengthM: command.lengthM,
+              noseM: command.noseM,
+            });
+          }
+          refit();
           publish();
           return Promise.resolve(reply(true));
         }
+        case 'profiles':
+          return Promise.resolve({ ...reply(true), profiles: [...profiles] });
         case 'inbox': {
           const inbox = [...files.entries()]
-            .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack)$/i.test(path))
+            .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack|sdfit)$/i.test(path))
             .map(([path, text]) => ({ name: path.slice('Inbox/'.length), text }))
             .sort((a, b) => (a.name < b.name ? -1 : 1));
           return Promise.resolve({ ...reply(true), files: inbox, skipped: [] });
@@ -189,6 +249,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
     setAircraft(aircraft) {
       estimated = aircraft;
       status = { ...status, aircraft };
+      refit();
       publish();
     },
     setConnected(connected) {

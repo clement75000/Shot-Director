@@ -1,15 +1,17 @@
 import {
-  PACK_FORMAT,
+  FIT_FORMAT,
+  TAKE_FORMAT,
   documentTakes,
   parseDocument,
-  type Pack,
+  type FitProfile,
+  type ShareableDocument,
   type Take,
 } from '@shot-director/take-format';
 import { importMessage } from './library.ts';
 
 /**
  * Take files in the module's work folder (docs/ux-flows.md, "Share"): the panel saves a take to
- * Exports, and imports every `.sdtake` / `.sdpack` the player drops in Inbox. The module only moves
+ * Exports, and imports every `.sdtake` / `.sdpack` / `.sdfit` the player drops in Inbox. The module only moves
  * the text; the files are checked here, with the format's own parser.
  */
 export const WORK_FOLDER = 'Shot Director’s work folder';
@@ -27,22 +29,26 @@ export const WORK_FOLDER_PATHS: readonly { readonly store: string; readonly path
 ];
 
 /**
- * The file a take or pack is saved as: a take's id is already a safe name; a pack is named after
- * its title (`[a-z0-9-]`, as the module wants). Saving again replaces the file.
+ * The file a take, pack or measurement is saved as: a take's id is already a safe name; the others
+ * are named after their title (`[a-z0-9-]`, as the module wants). Saving again replaces the file.
  */
-export function exportFileName(doc: Take | Pack): string {
-  if (doc.format !== PACK_FORMAT) return `${doc.id}.sdtake`;
+export function exportFileName(doc: ShareableDocument): string {
+  if (doc.format === TAKE_FORMAT) return `${doc.id}.sdtake`;
+  const fit = doc.format === FIT_FORMAT;
   const stem = doc.title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+/, '')
     .slice(0, 64)
     .replace(/-+$/, '');
+  if (fit) return `${stem || 'measurement'}.sdfit`;
   return `${stem || 'pack'}.sdpack`;
 }
 
 export interface InboxResult {
   readonly takes: readonly Take[];
+  /** Measurements from `.sdfit` files, for the module to keep. */
+  readonly profiles: readonly FitProfile[];
   readonly files: number;
   /** Files that could not be imported, with why. */
   readonly problems: readonly { readonly name: string; readonly error: string }[];
@@ -54,6 +60,7 @@ export function readInbox(
   skipped: readonly { readonly name: string; readonly error: string }[] = [],
 ): InboxResult {
   const takes: Take[] = [];
+  const profiles: FitProfile[] = [];
   const problems = [...skipped];
   let read = 0;
   for (const file of files) {
@@ -64,24 +71,35 @@ export function readInbox(
     }
     read += 1;
     takes.push(...documentTakes(doc.value));
+    if (doc.value.kind === 'fit') profiles.push(...doc.value.fit.aircraft);
   }
-  return { takes, files: read, problems };
+  return { takes, profiles, files: read, problems };
 }
 
-/** What the panel says after an Inbox import; `ok` is false when nothing came in. */
+/**
+ * What the panel says after an Inbox import; `ok` is false when nothing came in. `fits` is what
+ * keeping the measurements said, when there were some (`ok` false: the module refused them).
+ */
 export function inboxMessage(
   result: InboxResult,
   model: string | undefined,
+  fits: { readonly ok: boolean; readonly text: string } | null = null,
 ): { readonly ok: boolean; readonly text: string } {
   const problems = result.problems.map((p) => `${p.name}: ${p.error}`).join(' ');
-  if (result.takes.length === 0 && result.problems.length === 0) {
+  if (result.takes.length === 0 && result.profiles.length === 0 && result.problems.length === 0) {
     return {
       ok: false,
-      text: `The Inbox is empty. Put .sdtake or .sdpack files in the Inbox folder of ${WORK_FOLDER}.`,
+      text: `The Inbox is empty. Put .sdtake, .sdpack or .sdfit files in the Inbox folder of ${WORK_FOLDER}.`,
     };
   }
-  if (result.takes.length === 0) return { ok: false, text: `Nothing imported. ${problems}` };
+  const said = [
+    ...(result.takes.length > 0 ? [importMessage(result.takes, model)] : []),
+    ...(fits ? [fits.text] : []),
+  ];
+  const ok = result.takes.length > 0 || (fits?.ok ?? false);
+  if (!ok)
+    return { ok: false, text: ['Nothing imported.', ...said, problems].filter(Boolean).join(' ') };
   const read = result.files === 1 ? '' : ` Read ${String(result.files)} files.`;
   const left = problems ? ` Not imported: ${problems}` : '';
-  return { ok: true, text: `${importMessage(result.takes, model)}${read}${left}` };
+  return { ok: true, text: `${said.join(' ')}${read}${left}` };
 }

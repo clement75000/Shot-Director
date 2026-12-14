@@ -210,6 +210,7 @@ async function run(cdp: Cdp): Promise<void> {
   if (target === 'browser') {
     await cdp.eval(js.click('Inbox: empty it'));
     await cdp.eval(js.click('Inbox: add a take'));
+    await cdp.eval(js.click('Inbox: add a measurement'));
     await cdp.eval(js.click('Inbox: add a broken file'));
   }
   check((await cdp.eval(js.click('Settings'))) === true, 'Settings opens');
@@ -218,7 +219,7 @@ async function run(cdp: Cdp): Promise<void> {
     return t.startsWith('Reading') ? '' : t;
   });
   check(files.startsWith('Inbox:'), 'Settings reads the work folder', files);
-  if (target === 'browser') check(files.startsWith('Inbox: 2 files'), 'it counts the Inbox');
+  if (target === 'browser') check(files.startsWith('Inbox: 3 files'), 'it counts the Inbox');
   const paths = text(await cdp.eval(js.values('.sd-settings-path input')));
   check(
     paths.includes('%APPDATA%\\Microsoft Flight Simulator\\Packages\\shot-director\\work'),
@@ -229,6 +230,11 @@ async function run(cdp: Cdp): Promise<void> {
       1,
     'Settings shows the LOD ring',
   );
+  const kept = await until('the measurements to be read', 10_000, async () => {
+    const t = text(await cdp.eval(js.text('.sd-settings-kept')));
+    return t.includes('Reading') ? '' : t;
+  });
+  check(kept.startsWith('Measured aircraft'), 'Settings lists the measured aircraft', kept);
   await screenshot(cdp, '2-settings');
 
   if (target === 'browser') {
@@ -240,6 +246,23 @@ async function run(cdp: Cdp): Promise<void> {
       note.startsWith('Added “From Inbox 1”.') && note.includes('broken.sdtake'),
       'Import Inbox files adds the take and names the broken file',
       note,
+    );
+    check(
+      note.includes('Kept the measurement of the A20N'),
+      'Import Inbox files keeps the .sdfit measurement',
+      note,
+    );
+    await until('the measurement in the list', 5_000, async () =>
+      Number(await cdp.eval(js.count('[aria-label="Share the measurement of the A20N"]'))) === 1
+        ? 'listed'
+        : '',
+    );
+    await cdp.eval(js.click('Share the measurement of the A20N'));
+    await sleep(300);
+    const fitCode = text(await cdp.eval(js.values('#sd-share-code')));
+    check(fitCode.startsWith('SD1.'), 'a measurement has a share code', fitCode.slice(0, 24));
+    await cdp.eval(
+      `(function(){var e=document.querySelector('.sd-settings-kept');if(e)e.scrollIntoView();return true})()`,
     );
     await screenshot(cdp, '3-imported');
   }

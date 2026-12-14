@@ -1,11 +1,14 @@
+import type { FitProfile, ShareableDocument } from '@shot-director/take-format';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { WORK_FOLDER_PATHS } from '../model/files.ts';
 import { alongLabel } from '../model/measure.ts';
 import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
-import type { Status } from '../protocol.ts';
+import type { KeptProfile, Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
+import { KeptMeasurements } from './KeptMeasurements.tsx';
 import { RingSetting } from './RingSetting.tsx';
+import type { SaveResult } from './ShareCode.tsx';
 
 /** What the work folder holds, by name; `null` while it is being read or could not be. */
 export interface FolderList {
@@ -27,6 +30,16 @@ interface Props {
   readonly aircraft: Status['aircraft'];
   /** Opens Measure, for this aircraft's length and nose. */
   readonly onMeasure: () => void;
+  /** The measurements the module keeps (stable: read on opening). */
+  readonly onProfiles: () => Promise<readonly KeptProfile[] | { readonly error: string }>;
+  readonly onForgetProfile: (
+    profile: KeptProfile,
+  ) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  readonly onKeepProfiles: (
+    profiles: readonly FitProfile[],
+  ) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  /** Saves a shared measurement as a file in Exports. */
+  readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
   /** The module's version, when it answers. */
   readonly module: string | undefined;
   readonly onClose: () => void;
@@ -47,12 +60,17 @@ export function SettingsView({
   onRing,
   aircraft,
   onMeasure,
+  onProfiles,
+  onForgetProfile,
+  onKeepProfiles,
+  onSave,
   module,
   onClose,
 }: Props) {
   const [folder, setFolder] = useState<FolderList | { readonly error: string } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [imports, setImports] = useState(0);
 
   const list = (): Promise<void> =>
     onList().then((result) => {
@@ -69,6 +87,7 @@ export function SettingsView({
     void onInbox()
       .then((result) => {
         setMessage(result);
+        setImports((n) => n + 1);
         return list();
       })
       .then(() => {
@@ -91,8 +110,9 @@ export function SettingsView({
       <div class="sd-shape-body">
         <h3 class="sd-label">Work folder</h3>
         <p class="sd-muted sd-settings-text">
-          Put .sdtake and .sdpack files in its Inbox to import them. Save file puts takes in its
-          Exports. Paste the path in File Explorer’s address bar to open it (MSFS 2020).
+          Put .sdtake, .sdpack and .sdfit files in its Inbox to import them. Save file puts takes
+          and measurements in its Exports. Paste the path in File Explorer’s address bar to open it
+          (MSFS 2020).
         </p>
         {WORK_FOLDER_PATHS.map((p) => (
           <CopyPath key={p.store} store={p.store} path={p.path} />
@@ -162,6 +182,13 @@ export function SettingsView({
             {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
           </button>
         </div>
+        <KeptMeasurements
+          onList={onProfiles}
+          onForget={onForgetProfile}
+          onKeep={onKeepProfiles}
+          onSave={onSave}
+          version={`${aircraft?.fit ?? ''}:${String(aircraft?.lengthM ?? 0)}:${String(aircraft?.noseM ?? 0)}:${String(imports)}`}
+        />
         {others.length > 0 && (
           <ul class="sd-settings-rings" aria-label="Rings set for other aircraft">
             {others.map((k) => (

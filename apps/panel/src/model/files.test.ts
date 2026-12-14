@@ -1,6 +1,7 @@
 import {
   FORMAT_VERSION,
   PACK_FORMAT,
+  fitFile,
   PRESET_BY_ID,
   serializeDocument,
   type Take,
@@ -43,7 +44,7 @@ describe('take files', () => {
     const message = inboxMessage(readInbox([]), undefined);
     expect(message).toEqual({
       ok: false,
-      text: 'The Inbox is empty. Put .sdtake or .sdpack files in the Inbox folder of Shot Director’s work folder.',
+      text: 'The Inbox is empty. Put .sdtake, .sdpack or .sdfit files in the Inbox folder of Shot Director’s work folder.',
     });
   });
 
@@ -51,5 +52,21 @@ describe('take files', () => {
     const message = inboxMessage(readInbox([{ name: 'x.sdtake', text: '{}' }]), undefined);
     expect(message.ok).toBe(false);
     expect(message.text).toMatch(/^Nothing imported\. x\.sdtake: /);
+  });
+
+  it('reads measurements from .sdfit files, and names their file', () => {
+    const fit = fitFile([{ model: 'A20N', eyepoint: [0, 1.33, 15.83], lengthM: 38, noseM: 13.6 }]);
+    expect(exportFileName(fit)).toBe('a20n-measurement.sdfit');
+    const result = readInbox([{ name: 'a20n.sdfit', text: serializeDocument(fit) }]);
+    expect(result.takes).toEqual([]);
+    expect(result.profiles).toEqual(fit.aircraft);
+    expect(inboxMessage(result, undefined, { ok: true, text: 'Kept it.' })).toEqual({
+      ok: true,
+      text: 'Kept it.',
+    });
+    expect(inboxMessage(result, undefined, { ok: false, text: 'Refused.' })).toEqual({
+      ok: false,
+      text: 'Nothing imported. Refused.',
+    });
   });
 });

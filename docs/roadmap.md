@@ -73,8 +73,10 @@ its Camera API, S7 with its input events.
   and tail with Shot Director's own camera and keeps them per aircraft type in the work folder,
   because the estimate can be metres off (the A32NX's eyepoint sits at its nose, S4). **Points of
   interest** (format v3): shots can be placed near an engine and find it on any aircraft, with
-  the Engine template in Shape. Still to do: sharing fit profiles, and the gear as a point of
-  interest (MSFS 2020 returns zeros for contact points). Measure was checked
+  the Engine template in Shape. **Measurements are shared** as `.sdfit` files and `SD1.` codes
+  (Settings → Measured aircraft → Share), and import from a pasted code or the Inbox (checked live
+  in MSFS 2020, 2026-12-14: an imported A20N measurement applied at once to the parked A320neo). Still to
+  do: the gear as a point of interest (MSFS 2020 returns zeros for contact points). Measure was checked
   live in MSFS 2020, 2026-12-14, on the A32NX (nose 13.6 m, length 38.0 m) and the C172 (spinner
   tip at 2.8 m; slim tips pass beside the camera, which runs 0.1–0.2 m right of the centreline, so
   the player stops where the tip is level with it).

@@ -21,9 +21,12 @@ bool endsWith(const std::string& s, const char* suffix, bool anyCase) {
 }  // namespace
 
 bool isExportName(const std::string& name) {
-    if (!endsWith(name, ".sdtake", false) && !endsWith(name, ".sdpack", false)) return false;
-    const size_t stem = name.size() - 7;  // both extensions are 7 characters
-    if (stem < 1 || stem > 64) return false;
+    size_t extension = 0;
+    if (endsWith(name, ".sdtake", false) || endsWith(name, ".sdpack", false)) extension = 7;
+    if (endsWith(name, ".sdfit", false)) extension = 6;
+    if (extension == 0 || name.size() <= extension) return false;
+    const size_t stem = name.size() - extension;
+    if (stem > 64) return false;
     for (size_t i = 0; i < stem; ++i) {
         const char c = name[i];
         const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c == '-' && i > 0);
@@ -33,7 +36,7 @@ bool isExportName(const std::string& name) {
 }
 
 bool isTakeFileName(const std::string& name) {
-    return endsWith(name, ".sdtake", true) || endsWith(name, ".sdpack", true);
+    return endsWith(name, ".sdtake", true) || endsWith(name, ".sdpack", true) || endsWith(name, ".sdfit", true);
 }
 
 bool listTakeFiles(Folder& folder, const char* dir, std::vector<std::string>& names) {

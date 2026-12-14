@@ -1,13 +1,14 @@
 import {
   decodeShareCode,
   encodeShareCode,
+  fitFile,
   PRESET_BY_ID,
   serializeDocument,
   type Take,
 } from '@shot-director/take-format';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
+import { FAKE_AIRCRAFT, FAKE_EYEPOINT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
 import { entry } from '../model/library.ts';
 import { savedRings } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
@@ -515,6 +516,69 @@ describe('Shape', () => {
     expect(bridge.sent.at(-1)).toEqual({ op: 'fit', forget: true });
     expect(screen.getByText('Now: length 37.6 m, nose 15.8 m ahead (estimated).')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
+  });
+
+  it('keeps a shared measurement, shares it on, forgets it and undoes that', async () => {
+    bridge.setAircraft({ ...FAKE_AIRCRAFT.a32nx, model: 'A20N' });
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+
+    // A code someone shared, for this aircraft and eyepoint: takes fit it at once.
+    const a20n = {
+      model: 'A20N',
+      title: 'FlyByWire A320neo',
+      eyepoint: [...FAKE_EYEPOINT] as [number, number, number],
+      lengthM: 38,
+      noseM: 13.6,
+    };
+    const field = screen.getByLabelText<HTMLInputElement>('Share code');
+    fireEvent.input(field, { target: { value: encodeShareCode(fitFile([a20n])) } });
+    fireEvent.submit(field.closest('form')!);
+    await tick(0);
+    expect(bridge.sent.at(-1)).toEqual({ op: 'fit', profiles: [a20n] });
+    expect(
+      screen.getByText(
+        'Kept the measurement of the A20N. Takes now fit this aircraft as measured.',
+      ),
+    ).toBeTruthy();
+    expect(field.value).toBe('');
+
+    // Settings lists it, with Share (a code and a file) and Forget.
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await tick(0);
+    expect(screen.getByText('38.0 m long, nose 13.6 m ahead · measured')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Share the measurement of the A20N' }));
+    const code = screen.getByLabelText<HTMLInputElement>('Share code for “A20N measurement”');
+    const decoded = decodeShareCode(code.value);
+    expect(decoded.ok && decoded.value.kind === 'fit' && decoded.value.fit.aircraft).toEqual([
+      a20n,
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save “A20N measurement” as a file' }));
+    await tick(0);
+    expect(bridge.files.has('Exports/a20n-measurement.sdfit')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forget the measurement of the A20N' }));
+    await tick(300);
+    expect(screen.getByText('Forgot the measurement of the A20N.')).toBeTruthy();
+    expect(screen.getByText('37.6 m long, nose 15.8 m ahead · estimated')).toBeTruthy();
+    expect(screen.queryByLabelText('Share code for “A20N measurement”')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await tick(300);
+    expect(screen.getByText('38.0 m long, nose 13.6 m ahead · measured')).toBeTruthy();
+
+    // An .sdfit file in the Inbox, for another aircraft: kept for when it is flown.
+    bridge.files.set(
+      'Inbox/c172.sdfit',
+      serializeDocument(
+        fitFile([{ model: 'C172', eyepoint: [0, 0.9, -0.3], lengthM: 8.3, noseM: 2.8 }]),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import the files in the Inbox folder' }));
+    await tick(300);
+    expect(screen.getByText('Kept the measurement of the C172, for when you fly it.')).toBeTruthy();
+    await tick(0); // the list is read again once the import is done
+    expect(screen.getByRole('button', { name: 'Forget the measurement of the C172' })).toBeTruthy();
+    expect(bridge.profiles.map((p) => p.model)).toEqual(['A20N', 'C172']);
   });
 
   it('measures only parked', async () => {

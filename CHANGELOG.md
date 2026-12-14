@@ -29,6 +29,10 @@ workflow publishes the section whose heading matches the tag.
 - Measure the aircraft (Settings → Measure): move Shot Director's camera until it touches the nose,
   then the tail, and every take fits to that length and nose instead of the estimate. Kept per
   aircraft type in the work folder (`fit-profiles.json`).
+- Share measurements: Settings lists the measured aircraft, each with Share (an `SD1.` code, or
+  an `.sdfit` file in Exports) and Forget with Undo. Pasting the code or importing the file from
+  the Inbox keeps it for that aircraft, so others skip measuring. A new file kind,
+  `shot-director/fit` version 1.
 - Points of interest (take format v3): a path shot can be `near` an engine (`fit.points`), and
   finds the engine on any aircraft. Shape has an Engine template. Version 2 files read as they
   are.

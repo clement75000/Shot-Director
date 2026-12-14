@@ -127,6 +127,9 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 12, "op": "folder" }
 { "v": 1, "id": 13, "op": "fit", "lengthM": 38, "noseM": 13.6 }
 { "v": 1, "id": 14, "op": "fit", "forget": true }
+{ "v": 1, "id": 15, "op": "fit", "profiles": [{ "model": "A20N", "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
+{ "v": 1, "id": 16, "op": "fit", "forget": true, "model": "C172", "eyepoint": [0, 0.9, -0.3] }
+{ "v": 1, "id": 17, "op": "profiles" }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -137,16 +140,23 @@ Reply (`SD_REPLY`; CommBus only):
 { "id": 11, "ok": true, "files": [{ "name": "a.sdtake", "text": "{…}" }],
   "skipped": [{ "name": "big.sdpack", "error": "Too large or unreadable." }] }
 { "id": 12, "ok": true, "inbox": ["a.sdtake"], "exports": ["my-orbit.sdtake"] }
+{ "id": 15, "ok": true, "fitsNow": true }
+{ "id": 17, "ok": true, "profiles": [{ "model": "A20N", "title": "FlyByWire A320neo",
+                                       "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
 ```
 
-`export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake` or
-`.sdpack`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` up to
+`export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake`,
+`.sdpack` or `.sdfit`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` / `.sdfit` up to
 2 MB, by name, up to 4 MB in all. `folder` lists the take files in both folders, by name, without
 reading them (for Settings).
 
 `fit` keeps the flown aircraft's measured length and nose (Measure in Settings) in the work
 folder's `fit-profiles.json`, and `forget` drops it; takes then fit to the measurement instead of
-the estimate. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
+the estimate. `fit` with `profiles` keeps shared measurements (the entries of a fit profiles file,
+`docs/take-format.md`), for any aircraft, flown now or not; one invalid entry keeps none.
+`fitsNow` says whether one of them is for the aircraft flown now with its eyepoint, so takes fit
+it. `forget` with a `model` or `title` and an `eyepoint` drops another aircraft's measurement.
+`profiles` lists what is kept, in the same shape, oldest first. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
 parked (instead of 1.5 m), so the measuring camera reaches a propeller's spinner.
 
 Status (`SD_STATUS`, and `ShotDirector.Status`):
