@@ -22,7 +22,8 @@ nothing should need a manual.
   - _world_, at a lat/lon/alt, for airport spots such as a tower cam or a threshold cam, shared
     per ICAO.
 - **Look**: at a point of the aircraft (optionally leading it along the track), or in a fixed
-  direction. Later: follow the path tangent, roll and FOV keys (if spike S5 allows).
+  direction. Later: follow the path tangent and roll. No FOV keys: MSFS 2020 can't
+  set the zoom (spike S5, ADR-0006).
 - **Sequence** (Phase 4): takes and views in order, joined by cuts or blends, each with a hold
   time.
 - **Director** (Phase 4): a sequence armed on flight events such as rotation, gear up, passing an

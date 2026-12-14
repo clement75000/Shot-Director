@@ -104,8 +104,9 @@ presets up along the length exactly where they played before. `ATC MODEL` reads 
 
 ## S5: field of view in 6DOF
 
-**Steps.** During a 6DOF take, zoom (default `=`/`-`), or set `CAMERA GAMEPLAY PITCH YAW`/zoom
-SimVars from DevMode → SimVar watcher.
+**Steps.** During a 6DOF take, zoom (default `=`/`-`), send the `ZOOM_IN` / `ZOOM_OUT` /
+`ZOOM_1X` events through SimConnect, or write the zoom SimVars (`COCKPIT CAMERA ZOOM`,
+`CHASE CAMERA ZOOM`, `DRONE CAMERA FOV`).
 
 **Pass.** Zoom changes stay applied while the module keeps placing the camera, and can be written.
 
@@ -113,8 +114,8 @@ SimVars from DevMode → SimVar watcher.
 
 ## S6: reading the free camera's pose
 
-**Steps.** In drone mode, watch `CAMERA REQUEST ACTION`, `CAMERA GAMEPLAY PITCH YAW:0/1` and any
-camera position SimVars in the watcher while you move it.
+**Steps.** In drone mode, record `CAMERA REQUEST ACTION`, `CAMERA GAMEPLAY PITCH YAW:0/1` and any
+camera position SimVars from a SimConnect client while you move it.
 
 **Pass.** Position and orientation can be read relative to the aircraft. This would make a
 "capture this view as a keyframe" button possible.
@@ -175,10 +176,10 @@ and the zip contains `modules/shot-director.wasm`.
 | ------------------------ | ----------------------------- | -------------- | -------------------------------------------------------------------------- |
 | S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)          |                | Gate orbit to the end, Stop, replace; driven over client data              |
 | S2 CommBus               |                               |                |                                                                            |
-| S3 panel lifecycle       |                               |                |                                                                            |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)          |                | Closed, reopened and undocked during Walk-around; Stop from the undocked   |
 | S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX)      |                | Eyepoint read live; shape estimated; checked by screenshots on both        |
-| S5 FOV                   |                               |                |                                                                            |
-| S6 camera pose           |                               |                |                                                                            |
+| S5 FOV                   | ✗ 2026-12-14 (A32NX)          |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)       |
+| S6 camera pose           | ✗ 2026-12-14 (A32NX)          |                | The drone's pose can't be read; the cockpit look can. ADR-0007             |
 | S7 hotkeys               | ✗ 2026-12-13 (A32NX)          |                | No key reaches a take: see below. Kill switch: the panel's Stop            |
 | S8 paste                 | ✓ 2026-12-13 (A32NX)          |                | A code copied with Share pasted into Import and added the take             |
 | S9 CI toolchain          | ✓ 2026-12-13                  | ✓ same package | cargo-msfs + clang 17; the module imports SimConnect_CameraSetRelative6DOF |
@@ -201,3 +202,42 @@ and the zip contains `modules/shot-director.wasm`.
 The kill switch is therefore the panel's Stop (the toolbar button reopens the panel), and Stop
 through the client data API for external apps. Still to try: a joystick button through the same
 mapping, and the input events of MSFS 2024.
+
+**S3 in MSFS 2020, 2026-12-14 (A32NX, parked).** Walk-around (1:25) started from the panel:
+
+- The panel was closed 23 s in and reopened from the toolbar 8 s later. The take played on, and the
+  reopened panel showed it with 0:53 left, the right time.
+- In a second run the panel was undocked, and Stop in the undocked window ended the take
+  (`take ended: stopped`).
+- The default size (`defaultWidth="22"`, `defaultHeight="60"`, 616 × 972 px on a 1080p screen)
+  was kept: nothing to change.
+
+**S5 in MSFS 2020, 2026-12-14 (A32NX, parked).** The 6DOF camera has a field of view of its own,
+and nothing changes it:
+
+- The player's zoom keys did nothing while a 6DOF take played.
+- 15 `ZOOM_IN`, 30 `ZOOM_OUT` and one `ZOOM_1X` sent from a SimConnect client were accepted (no
+  exception) and left the frame unchanged, during a take and in the cockpit view alike.
+- `COCKPIT CAMERA ZOOM`, `CHASE CAMERA ZOOM` and `DRONE CAMERA FOV` exist (percent, 50 by default)
+  and can be written. Writing `COCKPIT CAMERA ZOOM` = 95 zooms the cockpit view at once. During a
+  take (`CAMERA STATE` 7), writing each of the three to 95 (and the drone's to 5) left the frame
+  unchanged, and a cockpit zoom of 95 set before the take started wasn't carried into it.
+- `SimConnect_CameraSetRelative6DOF` takes a position and angles only.
+
+The fallback is taken: no FOV in takes for now ([ADR-0006](adr/0006-no-fov-in-msfs-2020.md)).
+Still to try: MSFS 2024, whose Camera API may offer a field of view.
+
+**S6 in MSFS 2020, 2026-12-14 (A32NX, parked).** The free camera's pose can't be read:
+
+- No SimVar gives the camera's position: `CAMERA POSITION`, `CAMERA LATITUDE`, `CAMERA ALTITUDE`
+  and similar names are unrecognised (SimConnect exception 7). The SDK has no camera call besides
+  `SimConnect_CameraSetRelative6DOF`, which only writes.
+- The drone was switched on by writing `CAMERA STATE` = 4, then flown and turned by hand for 37 s.
+  Every camera SimVar stayed the same throughout: `CAMERA GAMEPLAY PITCH YAW:0/1` stayed at 0,
+  `CAMERA REQUEST ACTION` at 0, `DRONE CAMERA FOCUS` at 0.
+- In the cockpit view, `CAMERA GAMEPLAY PITCH YAW:0/1` (degrees) follows the player's head look,
+  from −24° to +28° in pitch and −143° to +101° in yaw. With the eyepoint already known (S4), a
+  cockpit look can be captured: a direction, from a known place.
+
+The fallback is taken: keyframes come from Shot Director's own camera
+([ADR-0007](adr/0007-keyframes-from-our-own-camera.md)).
