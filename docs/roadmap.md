@@ -25,7 +25,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Monorepo, CI (lint, typecheck, tests, golden vectors, native C++ tests with sanitizers and
   clang 17), the WASM build, the `dev-build` prerelease, the Release and installer-notify
   workflows.
-- ✅ Take format with migrations (now v2: `fit.noseM`), `.sdtake` / `.sdpack`, `SD1.` share
+- ✅ Take format with migrations (now v3: `fit.noseM`, then points of interest), `.sdtake` / `.sdpack`, `SD1.` share
   codes, 20 built-in takes (CC0).
 - ✅ WASM module: 6DOF moves and the aircraft's own views every frame, Stop gives the view back,
   client data API for external apps. (Picking a view would end the take, but MSFS 2020 ignores
@@ -71,10 +71,13 @@ its Camera API, S7 with its input events.
   lined up); the module reads the eyepoint, engines and wingspan and estimates length and nose.
   Takes can be bound to aircraft types (`when.aircraft`). **Measure** (Settings) finds the nose
   and tail with Shot Director's own camera and keeps them per aircraft type in the work folder,
-  because the estimate can be metres off (the A32NX's eyepoint sits at its nose, S4). Still to do:
-  named points of interest (wingtips, engines, gear) and sharing fit profiles. Measure was checked
-  live on the A32NX in MSFS 2020, 2026-12-14 (nose 13.6 m, length 38.0 m), not yet on a light
-  aircraft, where it relies on the lowered floor to reach the spinner.
+  because the estimate can be metres off (the A32NX's eyepoint sits at its nose, S4). **Points of
+  interest** (format v3): shots can be placed near an engine and find it on any aircraft, with
+  the Engine template in Shape. Still to do: sharing fit profiles, and the gear as a point of
+  interest (MSFS 2020 returns zeros for contact points). Measure was checked
+  live in MSFS 2020, 2026-12-14, on the A32NX (nose 13.6 m, length 38.0 m) and the C172 (spinner
+  tip at 2.8 m; slim tips pass beside the camera, which runs 0.1–0.2 m right of the centreline, so
+  the player stops where the tip is level with it).
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.

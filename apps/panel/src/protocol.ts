@@ -92,6 +92,8 @@ export const statusSchema = z.object({
       fit: z.optional(z.enum(['measured', 'estimated'])),
       /** The eyepoint's height above the reference point, once the module has read it. */
       eyeHeightM: z.optional(z.number()),
+      /** Its engines (`[x, y, z]`, metres from the reference point), engine 1 first: up to four. */
+      engines: z.optional(z.array(z.tuple([z.number(), z.number(), z.number()]))),
     }),
   ),
   playing: z.nullable(

@@ -77,6 +77,10 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   the eyepoint it was measured with, since two aircraft of one type can differ there. A
   measurement is made in the frame takes play in, so it is right whatever the eyepoint is.
 
+  The engines are also points of interest (`engine1`…`engine4`): a path shot `near` one fits
+  around the flown aircraft's engine (`docs/take-format.md`, "Points of interest"). The status
+  reports them, so Shape draws and shapes the Engine template on them.
+
 - **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
@@ -153,7 +157,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "sim": { "connected": true },
   "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
-                "eyeHeightM": 1.33 } | null,
+                "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]] } | null,
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
   "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
 }

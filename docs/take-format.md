@@ -1,4 +1,4 @@
-# Take format, version 2
+# Take format, version 3
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -44,7 +44,7 @@ description: `SD1.` followed by base64url (no padding) of the raw-deflate-compre
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
 **x** right, **y** up, **z** forward. The frame follows the aircraft's position and heading but
-stays level: the camera does not roll or pitch with the aircraft (version 2 has only this
+stays level: the camera does not roll or pitch with the aircraft (version 3 has only this
 anchor).
 
 Angles are in degrees:
@@ -58,7 +58,7 @@ Angles are in degrees:
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 2,
+  "version": 3,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -117,6 +117,25 @@ These parts don't scale:
 
 Look targets do scale.
 
+### Points of interest
+
+A take can say where its aircraft's engines are, in `fit.points` (version 3):
+
+```json
+"fit": { "wingspanM": 35.8, "lengthM": 37.6, "noseM": 17.5, "scaleBy": "wingspan",
+         "points": { "engine1": [-5.75, -1.5, 3], "engine2": [5.75, -1.5, 3] } }
+```
+
+The names are `engine1` to `engine4`, numbered as the simulator numbers engines (on a twin, 1 is
+the left one). A `path` shot can then be `near` one of them: its keys and its look target keep
+their offset from that point, multiplied by the fit's ratios, so a camera before an A320's left
+engine is before the left engine of any twin, and before the propeller of a single. Without the
+point on either aircraft, or with `"scaleBy": "none"`, the shot fits like any other. The scaling
+above still lines up the nose, the tail and the wingtips; engines are what it can't place.
+
+Shot Director's module reads the flown aircraft's engines from the simulator
+(`STRUCT ENGINE POSITION`).
+
 ## Shots
 
 Every shot has `durationSec` (0.5–600). Camera shots also take:
@@ -153,7 +172,8 @@ so several turns are allowed.
 
 A smooth Catmull-Rom spline through 2–64 keys that move with the aircraft, timed evenly. With
 `fromGround`, the y of the keys and of the look target is measured from the ground under the
-aircraft, which is what a walk-around needs.
+aircraft, which is what a walk-around needs. With `"near": "engine1"` (version 3), the keys and
+the look target fit around that engine (see "Points of interest").
 
 ### `fixed`
 
@@ -199,7 +219,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 2,
+  "version": 3,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -223,6 +243,7 @@ A change that an older reader would misread needs a new version and a migration.
 | ------- | ------------------------------------------------------------------------------------------ |
 | 2       | `fit.noseM`, and each axis fits on its own. Version 1 takes get `noseM = 0.465 · lengthM`. |
 |         | `when.aircraft`, to bind a take to aircraft types.                                         |
+| 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
 
 ## Golden vectors
 

@@ -1,5 +1,6 @@
 import { createRun, type Take } from '@shot-director/take-format';
 import type { Bridge } from './bridge.ts';
+import { enginePoints } from './model/shape.ts';
 import type { Command, EndReason, Reply, Status } from './protocol.ts';
 
 /**
@@ -31,6 +32,10 @@ export const FAKE_AIRCRAFT = {
     noseM: 15.83,
     fit: 'estimated',
     eyeHeightM: 1.33,
+    engines: [
+      [-5.75, -1.5, 3],
+      [5.75, -1.5, 3],
+    ],
   },
   cessna: {
     title: 'Cessna 172',
@@ -38,7 +43,8 @@ export const FAKE_AIRCRAFT = {
     groundSpeedKt: 0,
     wingspanM: 11,
     lengthM: 8.25,
-    noseM: 2.37,
+    noseM: 2.77,
+    engines: [[0, 0.1, 2.07]],
   },
 } as const satisfies Record<string, NonNullable<Status['aircraft']>>;
 
@@ -117,6 +123,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
               wingspanM: status.aircraft.wingspanM,
               ...(status.aircraft.lengthM ? { lengthM: status.aircraft.lengthM } : {}),
               ...(status.aircraft.noseM === undefined ? {} : { noseM: status.aircraft.noseM }),
+              points: enginePoints(status.aircraft.engines),
             },
           });
           playing = {

@@ -1,4 +1,4 @@
-// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 1): the
+// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 3): the
 // panel validates files with that schema first; parseTake re-checks the limits that matter for
 // safety and refuses anything else it cannot play.
 #pragma once
@@ -40,6 +40,18 @@ struct Anchor {
     bool aboveGround = false;
 };
 
+/** Named points of interest (schema.ts, POINT_NAMES): engine1 to engine4, as indexes 0 to 3. */
+constexpr int kPointCount = 4;
+extern const char* const kPointNames[kPointCount];
+/** The index of a point's name, or -1. */
+int pointIndex(const std::string& name);
+
+/** Where an aircraft's points of interest are, metres in the aircraft frame. */
+struct Points {
+    bool has[kPointCount] = {false, false, false, false};
+    Vec3 at[kPointCount];
+};
+
 struct Shot {
     ShotKind kind = ShotKind::Orbit;
     double durationSec = 0;
@@ -50,6 +62,7 @@ struct Shot {
     // path
     std::vector<Vec3> keys;
     bool fromGround = false;
+    int near = -1;  // a point of interest (kPointNames), or -1
     // fixed
     Anchor anchor;
     // view
@@ -73,6 +86,7 @@ struct Fit {
     double lengthM = 37.6;
     double noseM = 17.5;  // ahead of the reference point
     ScaleBy scaleBy = ScaleBy::Wingspan;
+    Points points;  // version 3
 };
 
 /** Where version 1 takes put the nose, as a fraction of the length (document.ts, V1_NOSE_FRACTION). */
@@ -87,7 +101,7 @@ struct Take {
     std::vector<Shot> shots;
 };
 
-/** Reads a take (format `shot-director/take`, version 1). On failure, `error` says why. */
+/** Reads a take (format `shot-director/take`, versions 1 to 3). On failure, `error` says why. */
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
 /** Why the take does not fit what the aircraft is doing, or empty when it does. */

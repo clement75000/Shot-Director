@@ -4,8 +4,11 @@ import type { AircraftSize } from './evaluator.ts';
 import {
   FORMAT_VERSION,
   LIMITS,
+  POINT_NAMES,
   TAKE_FORMAT,
   type Look,
+  type PointName,
+  type Points,
   type Shot,
   type Take,
   type TakeFit,
@@ -28,6 +31,7 @@ export const TEMPLATE_IDS = [
   'reveal',
   'roadside',
   'walkAround',
+  'engine',
   'fixedCuts',
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
@@ -86,7 +90,53 @@ export function shapeSize(aircraft: AircraftSize | null | undefined): ShapeSize 
     120,
   );
   const noseM = clamp(aircraft.noseM ?? lengthM * V1_NOSE_FRACTION, -120, 120);
-  return { wingspanM: cm(wingspanM), lengthM: cm(lengthM), noseM: cm(noseM) };
+  const size = { wingspanM: cm(wingspanM), lengthM: cm(lengthM), noseM: cm(noseM) };
+  const points = roundPoints(aircraft.points);
+  return points ? { ...size, points } : size;
+}
+
+/** The points of interest, to the centimetre; `undefined` when there are none. */
+function roundPoints(points: Points | undefined): Points | undefined {
+  if (!points) return undefined;
+  const entries = POINT_NAMES.flatMap((name) => {
+    const p = points[name];
+    return p ? [[name, point(p[0], p[1], p[2])] as const] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** An engine of the aircraft a shot is about, and where it is. */
+export interface EngineSpot {
+  /** Its point of interest, when the module knows the aircraft's engines. */
+  readonly name: PointName | null;
+  readonly at: Vec3;
+}
+
+/** How far out an engine must be to count as on one side (not on the centre line). */
+const CENTRE_LINE_M = 0.5;
+
+/**
+ * The engine on `side` (-1 left, 1 right): the one nearest the fuselage on that side, or else the
+ * one on the centre line (a single's, in the nose). Without known engines, where an airliner's
+ * would be: under the wing, a sixth of the span out.
+ */
+export function engineOn(size: ShapeSize, side: number): EngineSpot {
+  const known = POINT_NAMES.flatMap((name) => {
+    const at = size.points?.[name];
+    return at ? [{ name, at }] : [];
+  });
+  const sided = known
+    .filter((e) => e.at[0] * side > CENTRE_LINE_M)
+    .sort((a, b) => Math.abs(a.at[0]) - Math.abs(b.at[0]));
+  const centred = known
+    .filter((e) => Math.abs(e.at[0]) <= CENTRE_LINE_M)
+    .sort((a, b) => b.at[2] - a.at[2]);
+  const found = sided[0] ?? centred[0];
+  if (found) return found;
+  return {
+    name: null,
+    at: [side * size.wingspanM * 0.16, -size.wingspanM * 0.04, middle(size) + size.lengthM * 0.1],
+  };
 }
 
 /** The aircraft's biggest dimension: how far out a camera must be to frame all of it. */
@@ -427,6 +477,59 @@ export const TEMPLATES: readonly Template[] = [
       }));
     },
     summary: (v) => `${fmt(v('distance'))} m from the aircraft, eye at ${fmt(v('eye'))} m`,
+  },
+  {
+    id: 'engine',
+    title: 'Engine',
+    description:
+      'Close before an engine, drawing back to show it with the wing: the engine on that side, or the propeller in the nose. It finds the engine on any aircraft.',
+    sliders: [
+      {
+        ...DISTANCE,
+        label: 'Start',
+        min: 1,
+        max: 30,
+        step: 0.5,
+        initial: (s) => clamp(Math.round(s.wingspanM * 0.24) / 2, 1.5, 8),
+      },
+      {
+        id: 'pull',
+        label: 'Draw back',
+        unit: 'm',
+        min: 0,
+        max: 40,
+        step: 1,
+        initial: (s) => clamp(Math.round(s.wingspanM * 0.3), 2, 15),
+      },
+      { ...HEIGHT, min: -5, max: 10, step: 0.5, initial: () => 0 },
+      duration(10),
+    ],
+    when: {},
+    // Ahead of the engine and a little out to the side, then back along the wing and up a little,
+    // looking at the engine all the way.
+    shots: (v, side, s) => {
+      const engine = engineOn(s, side);
+      const [ex, ey, ez] = engine.at;
+      const out = clamp(s.wingspanM * 0.03, 0.3, 2);
+      const pull = v('pull');
+      const h = v('height');
+      const start = point(ex + side * out, ey + h, ez + v('distance'));
+      const end = point(
+        ex + side * (out + pull * 0.6),
+        ey + h + pull * 0.15,
+        ez + v('distance') + pull,
+      );
+      return [
+        {
+          kind: 'path',
+          durationSec: v('duration'),
+          ...(engine.name ? { near: engine.name } : {}),
+          keys: [start, end],
+          look: target(engine.at),
+        },
+      ];
+    },
+    summary: (v) => `${fmt(v('distance'))} m before the engine, drawing back ${fmt(v('pull'))} m`,
   },
   {
     id: 'fixedCuts',

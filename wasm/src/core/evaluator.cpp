@@ -97,6 +97,20 @@ double shotDurationSec(const Take& take, const Shot& shot, bool hasHold, double 
     return clamp(holdSec, kHoldMinSec, kHoldMaxSec);
 }
 
+Vec3 Run::map(const Shot& shot, const Vec3& p, bool keepY) const {
+    const FitTransform& f = fit_;
+    const int n = shot.near;
+    if (shot.kind != ShotKind::Path || n < 0 || n >= kPointCount || take_.fit.scaleBy == ScaleBy::None ||
+        !take_.fit.points.has[n] || !options_.hasAircraft || !options_.aircraft.points.has[n] ||
+        !(options_.aircraft.wingspanM > 0)) {
+        return fitted(p, f, keepY);
+    }
+    const Vec3& made = take_.fit.points.at[n];
+    const Vec3& flown = options_.aircraft.points.at[n];
+    return Vec3{flown.x + (p.x - made.x) * f.x, keepY ? p.y : flown.y + (p.y - made.y) * f.y,
+                flown.z + (p.z - made.z) * f.z};
+}
+
 Run::Run(const Take& take, const RunOptions& options) : take_(take), options_(options) {
     fit_ = fitTo(take_.fit, options_.hasAircraft, options_.aircraft);
     for (const Shot& shot : take_.shots) {
@@ -148,7 +162,7 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             break;
         }
         case ShotKind::Path:
-            raw = fitted(spline(shot.keys, u), f, shot.fromGround);
+            raw = map(shot, spline(shot.keys, u), shot.fromGround);
             break;
         case ShotKind::Fixed:
             raw = anchorValid_[index] ? toAircraft(pose, anchors_[index]) : Vec3{};
@@ -166,7 +180,7 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
         out.heading = shot.look.heading;
         return out;
     }
-    const Vec3 t = fitted(shot.look.point, f, false);
+    const Vec3 t = map(shot, shot.look.point, false);
     const double lead = shot.look.leadSec * pose.groundSpeedKt * kKt;
     lookAt(out.position, Vec3{t.x, t.y + ground, t.z + lead}, out.pitch, out.heading);
     return out;

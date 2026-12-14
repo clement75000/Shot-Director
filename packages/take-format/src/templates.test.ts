@@ -6,6 +6,7 @@ import {
   DEFAULT_SHAPE_SIZE,
   TEMPLATES,
   TEMPLATE_BY_ID,
+  engineOn,
   initialValues,
   isTemplateId,
   shapeSize,
@@ -174,6 +175,78 @@ describe('shape templates', () => {
   it('know their ids', () => {
     expect(isTemplateId('orbit')).toBe(true);
     expect(isTemplateId('walk')).toBe(false);
+  });
+});
+
+describe('the Engine template', () => {
+  const A320 = {
+    ...DEFAULT_SHAPE_SIZE,
+    points: {
+      engine1: [-5.75, -1.5, 3] as [number, number, number],
+      engine2: [5.75, -1.5, 3] as [number, number, number],
+    },
+  };
+  const SKYHAWK = { ...CESSNA, points: { engine1: [0, 0.1, 2.07] as [number, number, number] } };
+  const QUAD = {
+    ...JUMBO,
+    points: {
+      engine1: [-21, -2, 5] as [number, number, number],
+      engine2: [-12, -3, 10] as [number, number, number],
+      engine3: [12, -3, 10] as [number, number, number],
+      engine4: [21, -2, 5] as [number, number, number],
+    },
+  };
+  const pt = (n: number) => (p: { at: readonly number[] }) => p.at[n];
+
+  it('picks the engine nearest the fuselage on the side, or the one in the nose', () => {
+    expect(engineOn(A320, -1).name).toBe('engine1');
+    expect(engineOn(A320, 1).name).toBe('engine2');
+    expect(engineOn(QUAD, -1).name).toBe('engine2');
+    expect(engineOn(QUAD, 1).name).toBe('engine3');
+    expect(engineOn(SKYHAWK, -1).name).toBe('engine1');
+    expect(engineOn(SKYHAWK, 1).name).toBe('engine1');
+    // Without known engines: where an airliner's would be, and no point of interest.
+    const guess = engineOn(DEFAULT_SHAPE_SIZE, -1);
+    expect(guess.name).toBeNull();
+    expect(pt(0)(guess)).toBeCloseTo(-5.73);
+  });
+
+  it('places the shot near the engine and records the engines, so it finds them elsewhere', () => {
+    const engine = template('engine');
+    const take = shapeTake(engine, initialValues(engine, A320), A320, named);
+    expect(takeSchema.safeParse(take).success).toBe(true);
+    expect(take.fit.points).toEqual(A320.points);
+    const [shot] = take.shots;
+    if (shot?.kind !== 'path') throw new Error('not a path');
+    expect(shot.near).toBe('engine1');
+    // Starts before the left engine, a little out to the left.
+    const [x, , z] = shot.keys[0] ?? [0, 0, 0];
+    expect(x).toBeLessThan(-5.75);
+    expect(z).toBeGreaterThan(3);
+
+    // Played on the Skyhawk, the camera starts before its propeller, looking at it.
+    const high = {
+      latitude: 0,
+      longitude: 0,
+      altitude: 100,
+      altitudeAboveGround: 30,
+      heading: 0,
+      groundSpeedKt: 0,
+    };
+    const frame = createRun(take, { aircraft: SKYHAWK }).frame(0, high);
+    if (frame?.kind !== 'camera') throw new Error('no camera');
+    expect(Math.abs(frame.position[0])).toBeLessThan(1.5);
+    expect(frame.position[2]).toBeGreaterThan(2.07);
+    expect(frame.position[2]).toBeLessThan(2.07 + 3);
+  });
+
+  it('plays as a plain take where the engines are not known', () => {
+    const engine = template('engine');
+    const take = shapeTake(engine, initialValues(engine, CESSNA), CESSNA, named);
+    expect(take.fit.points).toBeUndefined();
+    const [shot] = take.shots;
+    if (shot?.kind !== 'path') throw new Error('not a path');
+    expect(shot.near).toBeUndefined();
   });
 });
 
