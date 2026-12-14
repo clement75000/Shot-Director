@@ -29,7 +29,9 @@ import {
   PACKAGE_NAME,
   type PackageFile,
   sourceHash,
+  unsupportedWasmFeatures,
   wasmExportNames,
+  wasmTargetFeatures,
 } from './lib/package-files.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -114,10 +116,17 @@ cpSync(at('package', 'html_ui'), join(STAGE, 'html_ui'), { recursive: true });
 
 // The module.
 if (existsSync(WASM)) {
-  const missing = missingWasmExports(wasmExportNames(readFileSync(WASM)));
+  const wasm = readFileSync(WASM);
+  const missing = missingWasmExports(wasmExportNames(wasm));
   if (missing.length > 0) {
     fail(
       `${relative(ROOT, WASM)} does not export ${missing.join(', ')}: the simulator would not start it (wasm/build-wasm.sh).`,
+    );
+  }
+  const unsupported = unsupportedWasmFeatures(wasmTargetFeatures(wasm));
+  if (unsupported.length > 0) {
+    fail(
+      `${relative(ROOT, WASM)} uses ${unsupported.join(', ')}, which MSFS does not run: the simulator would skip it (see -mcpu in wasm/build-wasm.sh).`,
     );
   }
   cpSync(WASM, join(STAGE, 'modules', 'shot-director.wasm'));

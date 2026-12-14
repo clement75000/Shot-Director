@@ -43,7 +43,11 @@ cflags=(
   -D_MSFS_WASM=1 -D__wasi__ -D_LIBCPP_HAS_NO_THREADS -D_WINDLL
   "-DSD_VERSION=\"$version\""
   -fno-exceptions -fms-extensions -fvisibility=hidden
-  -ffunction-sections -fdata-sections -fno-stack-protector -mbulk-memory
+  -ffunction-sections -fdata-sections -fno-stack-protector
+  # The MVP plus bulk memory, as the SDK's own clang (LLVM 15) builds. Clang 16 and later also use
+  # sign-ext and mutable-globals by default, and MSFS 2020 then skips the module without a word
+  # (seen 2026-12-14). scripts/assemble-package.ts refuses a module that uses anything else.
+  -mcpu=mvp -mbulk-memory
   -Wall -Wextra -Werror -Wno-unused-parameter
   # SimConnect.h marks callbacks __stdcall (CALLBACK), meaningless on wasm32: allowed, and the
   # SDK is included as system headers so its own warnings don't fail our build.

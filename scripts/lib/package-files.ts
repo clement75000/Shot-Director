@@ -84,9 +84,33 @@ export const REQUIRED_WASM_EXPORTS = [
   'memory',
 ];
 
-/** The names in a WASM binary's export section (section 7), in order. Throws on a malformed file. */
-export function wasmExportNames(bytes: Uint8Array): string[] {
+/** Reads a WASM binary's sections in order: `visit` gets each section's id and a reader at its start. */
+function walkWasm(
+  bytes: Uint8Array,
+  visit: (id: number, read: WasmReader, end: number) => void,
+): void {
+  const read = wasmReader(bytes);
+  const MAGIC = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  if (!MAGIC.every((b) => read.byte() === b)) throw new Error('not a WASM 1.0 module');
+  while (read.at() < bytes.length) {
+    const id = read.byte();
+    const end = read.u32() + read.at();
+    visit(id, read, end);
+    read.seek(end);
+  }
+}
+
+interface WasmReader {
+  at(): number;
+  seek(to: number): void;
+  byte(): number;
+  u32(): number;
+  name(): string;
+}
+
+function wasmReader(bytes: Uint8Array): WasmReader {
   let at = 0;
+  const decoder = new TextDecoder();
   const byte = (): number => {
     const b = bytes[at++];
     if (b === undefined) throw new Error('WASM file ends early');
@@ -101,27 +125,65 @@ export function wasmExportNames(bytes: Uint8Array): string[] {
     }
     throw new Error('WASM LEB128 number too long');
   };
-  const MAGIC = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
-  if (!MAGIC.every((b) => byte() === b)) throw new Error('not a WASM 1.0 module');
-  const decoder = new TextDecoder();
-  while (at < bytes.length) {
-    const id = byte();
-    const size = u32();
-    const end = at + size;
-    if (id === 7) {
-      const names: string[] = [];
-      for (let count = u32(); count > 0; count--) {
-        const length = u32();
-        names.push(decoder.decode(bytes.subarray(at, at + length)));
-        at += length;
-        byte(); // kind: function, table, memory or global
-        u32(); // index
-      }
-      return names;
+  return {
+    at: () => at,
+    seek: (to) => {
+      at = to;
+    },
+    byte,
+    u32,
+    name: () => {
+      const length = u32();
+      const text = decoder.decode(bytes.subarray(at, at + length));
+      at += length;
+      return text;
+    },
+  };
+}
+
+/** The names in a WASM binary's export section (section 7), in order. Throws on a malformed file. */
+export function wasmExportNames(bytes: Uint8Array): string[] {
+  const names: string[] = [];
+  walkWasm(bytes, (id, read) => {
+    if (id !== 7) return;
+    for (let count = read.u32(); count > 0; count--) {
+      names.push(read.name());
+      read.byte(); // kind: function, table, memory or global
+      read.u32(); // index
     }
-    at = end;
-  }
-  return [];
+  });
+  return names;
+}
+
+/**
+ * The features a WASM binary declares in its `target_features` custom section, as wasm-ld writes
+ * them: `+name` (used), `-name` (disallowed) or `=name` (required). Empty without the section.
+ */
+export function wasmTargetFeatures(bytes: Uint8Array): string[] {
+  const features: string[] = [];
+  walkWasm(bytes, (id, read) => {
+    if (id !== 0 || read.name() !== 'target_features') return;
+    for (let count = read.u32(); count > 0; count--) {
+      const prefix = String.fromCharCode(read.byte());
+      features.push(prefix + read.name());
+    }
+  });
+  return features;
+}
+
+/**
+ * The WASM features MSFS 2020 runs, past the MVP. The SDK's own clang (LLVM 15) uses only these. A
+ * module built by clang 16 or later uses sign-ext and mutable-globals unless told not to, and the
+ * simulator then skips it without a word: it is never compiled, never started, and logs nothing.
+ */
+export const SUPPORTED_WASM_FEATURES = ['bulk-memory'];
+
+/** The features in `features` (from wasmTargetFeatures) that the module uses but MSFS can't run. */
+export function unsupportedWasmFeatures(features: readonly string[]): string[] {
+  return features
+    .filter((f) => f.startsWith('+') || f.startsWith('='))
+    .map((f) => f.slice(1))
+    .filter((f) => !SUPPORTED_WASM_FEATURES.includes(f));
 }
 
 /** The required exports `exportNames` lacks, in REQUIRED_WASM_EXPORTS order. */
