@@ -13,7 +13,7 @@ in-game toolbar, for any aircraft.**
   and press ▶. Takes that don't fit what the aircraft is doing are greyed out, with the reason.
 - **Any aircraft**: takes record the aircraft they were made on, and scale to the one you fly.
 - **Share**: takes and packs travel as `.sdtake` / `.sdpack` files or as one-line `SD1.` share
-  codes ([format](docs/take-format.md)).
+  codes ([format](docs/take-format.md)), and so do aircraft measurements (`.sdfit`).
 - **Safe camera**:
   - Stop always gives back your view.
   - Picking a view yourself ends the take.

@@ -1,21 +1,30 @@
 import * as z from 'zod/mini';
 import {
+  FIT_FORMAT,
+  FIT_FORMAT_VERSION,
   FORMAT_VERSION,
   PACK_FORMAT,
   TAKE_FORMAT,
+  fitFileSchema,
   packSchema,
   takeSchema,
+  type FitFile,
   type Pack,
   type Take,
 } from './schema.ts';
 
 /**
- * Reading take and pack files: the one boundary where outside JSON becomes a `Take`. Older
+ * Reading take, pack and fit profile files: the one boundary where outside JSON becomes a `Take`. Older
  * versions are migrated here, step by step, before validation; a file from a newer version than
  * this build is refused with a clear message instead of being half-read.
  */
 export type ShotDirectorDocument =
-  { readonly kind: 'take'; readonly take: Take } | { readonly kind: 'pack'; readonly pack: Pack };
+  | { readonly kind: 'take'; readonly take: Take }
+  | { readonly kind: 'pack'; readonly pack: Pack }
+  | { readonly kind: 'fit'; readonly fit: FitFile };
+
+/** What a file or share code can hold. */
+export type ShareableDocument = Take | Pack | FitFile;
 
 export type ParseResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
@@ -63,7 +72,7 @@ const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
 };
 
 const headerSchema = z.looseObject({
-  format: z.enum([TAKE_FORMAT, PACK_FORMAT]),
+  format: z.enum([TAKE_FORMAT, PACK_FORMAT, FIT_FORMAT]),
   version: z.int().check(z.gte(1)),
 });
 
@@ -79,19 +88,27 @@ function migrate(doc: Record<string, unknown>, from: number): Record<string, unk
 
 const describe = (error: Parameters<typeof z.prettifyError>[0]): string => z.prettifyError(error);
 
-/** Parses already-decoded JSON (a take or a pack). */
+const newer = (version: number): ParseResult<never> => ({
+  ok: false,
+  error: `This file needs a newer Shot Director (format version ${String(version)}).`,
+});
+
+/** Parses already-decoded JSON (a take, a pack or fit profiles). */
 export function parseDocumentValue(value: unknown): ParseResult<ShotDirectorDocument> {
   const header = headerSchema.safeParse(value);
   if (!header.success) {
     return { ok: false, error: 'This is not a Shot Director take or pack.' };
   }
   const { format, version } = header.data;
-  if (version > FORMAT_VERSION) {
-    return {
-      ok: false,
-      error: `This file needs a newer Shot Director (format version ${String(version)}).`,
-    };
+  if (format === FIT_FORMAT) {
+    // Fit profiles have their own versions, and none to migrate yet.
+    if (version > FIT_FORMAT_VERSION) return newer(version);
+    const fit = fitFileSchema.safeParse(header.data);
+    return fit.success
+      ? { ok: true, value: { kind: 'fit', fit: fit.data } }
+      : { ok: false, error: describe(fit.error) };
   }
+  if (version > FORMAT_VERSION) return newer(version);
   let doc: Record<string, unknown>;
   try {
     doc = migrate(header.data, version);
@@ -115,7 +132,7 @@ export function parseDocumentValue(value: unknown): ParseResult<ShotDirectorDocu
   return { ok: true, value: { kind: 'pack', pack: pack.data } };
 }
 
-/** Parses the text of a `.sdtake` or `.sdpack` file. */
+/** Parses the text of a `.sdtake`, `.sdpack` or `.sdfit` file. */
 export function parseDocument(text: string): ParseResult<ShotDirectorDocument> {
   if (text.length > MAX_DOCUMENT_CHARS) return { ok: false, error: 'This file is too large.' };
   let value: unknown;
@@ -127,9 +144,18 @@ export function parseDocument(text: string): ParseResult<ShotDirectorDocument> {
   return parseDocumentValue(value);
 }
 
-/** The takes a document holds, in order. */
-export const documentTakes = (doc: ShotDirectorDocument): readonly Take[] =>
-  doc.kind === 'take' ? [doc.take] : doc.pack.takes;
+/** The takes a document holds, in order (none in fit profiles). */
+export function documentTakes(doc: ShotDirectorDocument): readonly Take[] {
+  switch (doc.kind) {
+    case 'take':
+      return [doc.take];
+    case 'pack':
+      return doc.pack.takes;
+    case 'fit':
+      return [];
+  }
+}
 
-/** A take or pack as file text: stable key order, two-space indent, trailing newline. */
-export const serializeDocument = (doc: Take | Pack): string => `${JSON.stringify(doc, null, 2)}\n`;
+/** A take, pack or fit profiles as file text: stable key order, two-space indent, trailing newline. */
+export const serializeDocument = (doc: ShareableDocument): string =>
+  `${JSON.stringify(doc, null, 2)}\n`;

@@ -1,10 +1,12 @@
-import { decodeShareCode, documentTakes, type Take } from '@shot-director/take-format';
+import { decodeShareCode, type FitFile, type Take } from '@shot-director/take-format';
 import { useState } from 'preact/hooks';
 import { importMessage } from '../model/library.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
+  /** Keeps the measurements of a fit profiles code in the module, and says how it went. */
+  readonly onImportFit: (fit: FitFile) => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** Imports the take files in the work folder's Inbox, and says how it went. */
   readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** The aircraft type flown now (`ATC MODEL`), when known. */
@@ -13,8 +15,11 @@ interface Props {
 
 const FIELD_ID = 'sd-import-code';
 
-/** Paste a share code (SD1.…), or import the Inbox files, to add takes to the library. */
-export function ImportCode({ onImport, onInbox, model }: Props) {
+/**
+ * Paste a share code (SD1.…), or import the Inbox files, to add takes to the library, or keep an
+ * aircraft's measurement.
+ */
+export function ImportCode({ onImport, onImportFit, onInbox, model }: Props) {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [reading, setReading] = useState(false);
@@ -35,10 +40,23 @@ export function ImportCode({ onImport, onInbox, model }: Props) {
       setMessage({ ok: false, text: result.error });
       return;
     }
-    const takes = documentTakes(result.value);
-    onImport(takes);
-    setCode('');
-    setMessage({ ok: true, text: importMessage(takes, model) });
+    const doc = result.value;
+    switch (doc.kind) {
+      case 'fit':
+        void onImportFit(doc.fit).then((kept) => {
+          if (kept.ok) setCode('');
+          setMessage(kept);
+        });
+        return;
+      case 'take':
+      case 'pack': {
+        const takes = doc.kind === 'take' ? [doc.take] : doc.pack.takes;
+        onImport(takes);
+        setCode('');
+        setMessage({ ok: true, text: importMessage(takes, model) });
+        return;
+      }
+    }
   };
 
   return (

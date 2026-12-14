@@ -47,25 +47,76 @@ FittedShape Controller::fittedShape(const AircraftInfo& aircraft) const {
 
 std::string Controller::fit(int id, const JsonValue& cmd, const Context& context, bool& statusChanged) {
     const AircraftInfo& aircraft = context.aircraft;
-    const std::string key = aircraftKey(aircraft.model, aircraft.title);
-    if (!aircraft.known || key.empty()) return reply(id, false, "Load a flight first.");
-    if (!aircraft.hasEyepoint) return reply(id, false, "The aircraft is still loading: try again in a moment.");
     const JsonValue* forget = cmd.get("forget");
-    if (forget && forget->asBool()) {
-        statusChanged = profiles_.forget(key, aircraft.eyepoint);
-    } else {
-        const JsonValue* length = cmd.get("lengthM");
-        const JsonValue* nose = cmd.get("noseM");
-        FitProfile p{key, aircraft.eyepoint, length ? length->asNumber(-1) : -1, nose ? nose->asNumber(1e9) : 1e9};
-        if (!length || !nose || !length->isNumber() || !nose->isNumber() || !validMeasurement(p.lengthM, p.noseM)) {
-            return reply(id, false, "Invalid measurement: the length must be 1 to 120 m, the nose within 120 m.");
+    const bool forgetting = forget && forget->asBool();
+    bool fitsNow = false;
+    if (const JsonValue* list = cmd.get("profiles")) {
+        // Shared profiles (a .sdfit file or share code): for any aircraft, flown now or not.
+        if (!list->isArray() || list->items().empty() || list->items().size() > kMaxFitProfiles) {
+            return reply(id, false, "No aircraft measurements to keep.");
         }
-        profiles_.set(p);
+        FitProfiles incoming;
+        for (const JsonValue& item : list->items()) {
+            FitProfile p;
+            if (!readProfile(item, p)) {
+                return reply(id, false, "Invalid measurement: the length must be 1 to 120 m, the nose within 120 m.");
+            }
+            incoming.set(p);
+        }
+        for (const FitProfile& p : incoming.all()) profiles_.set(p);
+        // Whether one of them is for the aircraft flown now (same type and eyepoint): takes fit it.
+        if (aircraft.known && aircraft.hasEyepoint) {
+            fitsNow = incoming.find(aircraftKey(aircraft.model, aircraft.title), aircraft.eyepoint) != nullptr;
+        }
         statusChanged = true;
+    } else if (forgetting && (cmd.get("model") || cmd.get("title"))) {
+        // Another aircraft's profile, named as `profiles` lists it.
+        FitProfile p;
+        std::string model;
+        const JsonValue* modelValue = cmd.get("model");
+        const JsonValue* titleValue = cmd.get("title");
+        if (modelValue && modelValue->isString()) model = modelValue->asString();
+        if (titleValue && titleValue->isString()) p.title = titleValue->asString();
+        const JsonValue* e = cmd.get("eyepoint");
+        if (!e || !e->isArray() || e->items().size() != 3) return reply(id, false, "Which aircraft? Give its eyepoint.");
+        p.eyepoint = Vec3{e->items()[0].asNumber(), e->items()[1].asNumber(), e->items()[2].asNumber()};
+        if (!profiles_.forget(aircraftKey(model, p.title), p.eyepoint)) return reply(id, false, "No such measurement.");
+        statusChanged = true;
+    } else {
+        const std::string key = aircraftKey(aircraft.model, aircraft.title);
+        if (!aircraft.known || key.empty()) return reply(id, false, "Load a flight first.");
+        if (!aircraft.hasEyepoint) return reply(id, false, "The aircraft is still loading: try again in a moment.");
+        if (forgetting) {
+            statusChanged = profiles_.forget(key, aircraft.eyepoint);
+        } else {
+            const JsonValue* length = cmd.get("lengthM");
+            const JsonValue* nose = cmd.get("noseM");
+            FitProfile p{key, aircraft.eyepoint, length ? length->asNumber(-1) : -1, nose ? nose->asNumber(1e9) : 1e9,
+                         aircraft.title.substr(0, kMaxAircraftTitle)};
+            if (!length || !nose || !length->isNumber() || !nose->isNumber() ||
+                !validMeasurement(p.lengthM, p.noseM)) {
+                return reply(id, false, "Invalid measurement: the length must be 1 to 120 m, the nose within 120 m.");
+            }
+            profiles_.set(p);
+            statusChanged = true;
+        }
     }
     // Kept for this session even when the folder fails, so the player can still use it.
     if (!folder_ || !profiles_.save(*folder_)) return reply(id, false, "Not saved: " + std::string(kNoFolder));
-    return reply(id, true, "");
+    if (!cmd.get("profiles")) return reply(id, true, "");
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).kv("fitsNow", fitsNow).endObject();
+    return out;
+}
+
+std::string Controller::listProfiles(int id) const {
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).key("profiles").beginArray();
+    for (const FitProfile& p : profiles_.all()) writeProfile(w, p);
+    w.endArray().endObject();
+    return out;
 }
 
 std::string Controller::exportFile(int id, const JsonValue& cmd) {
@@ -180,6 +231,7 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
     if (op == "inbox") return inbox(id);
     if (op == "folder") return listFolder(id);
     if (op == "fit") return fit(id, cmd, context, statusChanged);
+    if (op == "profiles") return listProfiles(id);
     return reply(id, false, "Unknown command: " + op);
 }
 

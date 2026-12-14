@@ -1,4 +1,4 @@
-// Take files in the module's work folder (docs/take-format.md, "Files"): Exports, where the panel
+// Take (and fit profile) files in the module's work folder (docs/take-format.md, "Files"): Exports, where the panel
 // saves takes for the player to share, and Inbox, where the player drops files to import. The
 // module only moves text: the panel checks the files with the format's own parser.
 #pragma once
@@ -29,10 +29,13 @@ public:
     virtual bool readFile(const std::string& path, size_t maxBytes, std::string& text) = 0;
 };
 
-/** A file name the panel may write: a take id (`a-z`, `0-9`, `-`, 1-64) then `.sdtake` or `.sdpack`. */
+/**
+ * A file name the panel may write: a take id (`a-z`, `0-9`, `-`, 1-64) then `.sdtake`, `.sdpack` or
+ * `.sdfit`.
+ */
 bool isExportName(const std::string& name);
 
-/** A file the Inbox imports: ends in `.sdtake` or `.sdpack`, in any case. */
+/** A file the Inbox imports: ends in `.sdtake`, `.sdpack` or `.sdfit`, in any case. */
 bool isTakeFileName(const std::string& name);
 
 struct InboxFile {

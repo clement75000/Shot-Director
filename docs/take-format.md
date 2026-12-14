@@ -7,10 +7,11 @@ implementation is `packages/take-format/src/schema.ts`. The C++ runtime
 
 ## Files
 
-| Extension | `format`             | Holds                                              |
-| --------- | -------------------- | -------------------------------------------------- |
-| `.sdtake` | `shot-director/take` | one take                                           |
-| `.sdpack` | `shot-director/pack` | 1–200 takes, with a pack title, author and licence |
+| Extension | `format`             | Holds                                                            |
+| --------- | -------------------- | ---------------------------------------------------------------- |
+| `.sdtake` | `shot-director/take` | one take                                                         |
+| `.sdpack` | `shot-director/pack` | 1–200 takes, with a pack title, author and licence               |
+| `.sdfit`  | `shot-director/fit`  | 1–200 aircraft as players measured them ([below](#fit-profiles)) |
 
 Files are UTF-8 JSON, at most 2,000,000 characters. Every object is **strict**: an unknown key
 makes the file invalid. This keeps typos from being silently ignored, and keeps the room open
@@ -20,10 +21,10 @@ for later versions.
 
 The simulator gives the add-on a work folder of its own, with two folders in it:
 
-| Folder    | Use                                                                                   |
-| --------- | ------------------------------------------------------------------------------------- |
-| `Inbox`   | Put `.sdtake` / `.sdpack` files here, then **Import Inbox files** in the panel.       |
-| `Exports` | **Save file** writes a take here as `<take id>.sdtake`, 2-space JSON with a final LF. |
+| Folder    | Use                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Inbox`   | Put `.sdtake` / `.sdpack` / `.sdfit` files here, then **Import Inbox files** in the panel.                                                |
+| `Exports` | **Save file** writes a take here as `<take id>.sdtake`, 2-space JSON with a final LF. Packs and measurements are named after their title. |
 
 The work folder is `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\work` (Steam) or
 `%LOCALAPPDATA%\Packages\Microsoft.FlightSimulator_8wekyb3d8bbwe\LocalState\packages\shot-director\work`
@@ -228,6 +229,39 @@ These are not part of the file, but every player applies them:
 }
 ```
 
+## Fit profiles
+
+A fit profiles file shares how players measured aircraft (Measure in the panel), so others flying
+the same aircraft get takes that fit it without measuring. It has versions of its own, starting
+at 1, and reads the same in a file (`.sdfit`) or a share code.
+
+```jsonc
+{
+  "format": "shot-director/fit",
+  "version": 1,
+  "title": "A20N measurement",
+  "author": "…", // optional, as are description and license
+  "aircraft": [
+    {
+      "model": "A20N", // the simulator's ATC MODEL; or leave it out and give the title
+      "title": "FlyByWire A320neo", // the aircraft's title (optional with a model)
+      "eyepoint": [0, 1.33, 15.83], // EYEPOINT POSITION when it was measured, metres
+      "lengthM": 38, // 1–120
+      "noseM": 13.6, // −120…120, ahead of the reference point
+    },
+  ],
+}
+```
+
+- Each entry needs `model` or `title` (trimmed: `model` at most 32 characters, `title` at most 256).
+  With a `model`, the measurement is for every aircraft of that type; without one, for aircraft of
+  that title only.
+- The `eyepoint` ties the measurement to the aircraft it was made on, because camera positions
+  are relative to it: it applies only to an aircraft whose eyepoint is within 0.1 m on each axis.
+  Two aircraft of one type (FlyByWire's and Asobo's A320neo) can differ there.
+- 1–200 entries. Importing keeps each one, replacing an earlier measurement of the same aircraft
+  and eyepoint.
+
 ## Versions
 
 `version` is a whole number. A reader:
@@ -244,6 +278,8 @@ A change that an older reader would misread needs a new version and a migration.
 | 2       | `fit.noseM`, and each axis fits on its own. Version 1 takes get `noseM = 0.465 · lengthM`. |
 |         | `when.aircraft`, to bind a take to aircraft types.                                         |
 | 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
+
+Fit profiles files (`shot-director/fit`) are numbered on their own: version 1 is the first.
 
 ## Golden vectors
 

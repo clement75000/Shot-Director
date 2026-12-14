@@ -1,4 +1,4 @@
-import { encodeShareCode, type Pack, type Take } from '@shot-director/take-format';
+import { encodeShareCode, type ShareableDocument } from '@shot-director/take-format';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { setSimInputFocus } from '../sim-input.ts';
@@ -10,12 +10,12 @@ export interface SaveResult {
 }
 
 interface Props {
-  /** A take, or a pack (Make a pack). */
-  readonly doc: Take | Pack;
+  /** A take, a pack (Make a pack) or a measurement (Settings). */
+  readonly doc: ShareableDocument;
   /** Shows Close when given. */
   readonly onClose?: () => void;
   /** Saves it as a file in the work folder's Exports. */
-  readonly onSave: (doc: Take | Pack) => Promise<SaveResult>;
+  readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
 }
 
 const FIELD_ID = 'sd-share-code';

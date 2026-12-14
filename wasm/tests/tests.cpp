@@ -598,6 +598,8 @@ void testFiles() {
     CHECK(!isExportName("../x.sdtake") && !isExportName("x.txt") && !isExportName("x.SDTAKE"));
     CHECK(!isExportName(std::string(65, 'a') + ".sdtake") && isExportName(std::string(64, 'a') + ".sdtake"));
     CHECK(isTakeFileName("From Friend.SDTAKE") && !isTakeFileName("notes.txt"));
+    CHECK(isExportName("a20n-fit.sdfit") && !isExportName(".sdfit") && isTakeFileName("A20N.SDFIT"));
+    CHECK(!isExportName(std::string(65, 'a') + ".sdfit") && isExportName(std::string(64, 'a') + ".sdfit"));
 
     Director d;
     Controller c(d);
@@ -722,12 +724,12 @@ void testFitProfiles() {
 
     FitProfiles profiles;
     const Vec3 fbw{-0.53, 1.33, 13.33};
-    profiles.set(FitProfile{"model:A20N", fbw, 37, 13.6});
+    profiles.set(FitProfile{"model:A20N", fbw, 37, 13.6, "FlyByWire A320neo"});
     CHECK(profiles.find("model:A20N", Vec3{-0.5, 1.3, 13.4}) != nullptr);  // same eyepoint, rounded
     CHECK(profiles.find("model:A20N", Vec3{0, 2.5, 15}) == nullptr);      // another A320neo
     CHECK(profiles.find("model:C172", fbw) == nullptr);
     CHECK(profiles.find("", fbw) == nullptr);
-    profiles.set(FitProfile{"model:A20N", fbw, 37.2, 13.5});  // measured again: replaced
+    profiles.set(FitProfile{"model:A20N", fbw, 37.2, 13.5, "FlyByWire A320neo"});  // measured again: replaced
     CHECK(profiles.all().size() == 1);
     CHECK_NEAR(profiles.find("model:A20N", fbw)->noseM, 13.5, 1e-12);
 
@@ -737,6 +739,7 @@ void testFitProfiles() {
     CHECK(copy.all().size() == 1);
     CHECK_NEAR(copy.all()[0].lengthM, 37.2, 1e-9);
     CHECK_NEAR(copy.all()[0].eyepoint.z, 13.33, 1e-9);
+    CHECK(copy.all()[0].title == "FlyByWire A320neo");
     CHECK(copy.fromJson(R"({"v":1,"profiles":[{"key":"model:C172","eyepoint":[0,1,0],"lengthM":8.2,"noseM":2.4},)"
                         R"({"key":"model:BAD","eyepoint":[0,1],"lengthM":8,"noseM":2},)"
                         R"({"key":"model:BIG","eyepoint":[0,1,0],"lengthM":500,"noseM":2}]})"));
@@ -748,10 +751,37 @@ void testFitProfiles() {
     CHECK(profiles.forget("model:A20N", fbw));
     CHECK(!profiles.forget("model:A20N", fbw));
     for (size_t i = 0; i <= kMaxFitProfiles; ++i) {
-        profiles.set(FitProfile{"title:" + std::to_string(i), fbw, 10, 2});
+        profiles.set(FitProfile{"title:" + std::to_string(i), fbw, 10, 2, ""});
     }
     CHECK(profiles.all().size() == kMaxFitProfiles);
     CHECK(profiles.all()[0].key == "title:1");  // the oldest went
+
+    // As the protocol and .sdfit files carry them: `model` and/or `title`, not the key.
+    FitProfile shared;
+    CHECK(readProfile(parse(R"({"model":" a20n ","title":"FBW","eyepoint":[0,1.3,13],"lengthM":38,"noseM":13.6})"),
+                      shared));
+    CHECK(shared.key == "model:A20N" && shared.title == "FBW" && std::fabs(shared.eyepoint.y - 1.3) < 1e-12);
+    std::string written;
+    JsonWriter w(written);
+    writeProfile(w, shared);
+    CHECK(written == R"({"model":"A20N","title":"FBW","eyepoint":[0,1.3,13],"lengthM":38,"noseM":13.6})");
+    CHECK(readProfile(parse(R"({"title":"My glider","eyepoint":[0,1,0],"lengthM":7,"noseM":2})"), shared));
+    CHECK(shared.key == "title:My glider");
+    written.clear();
+    JsonWriter w2(written);
+    writeProfile(w2, shared);
+    CHECK(written == R"({"title":"My glider","eyepoint":[0,1,0],"lengthM":7,"noseM":2})");
+    const char* bad[] = {
+        R"({"eyepoint":[0,1,0],"lengthM":7,"noseM":2})",                          // no aircraft
+        R"({"model":"C172","eyepoint":[0,1],"lengthM":7,"noseM":2})",             // short eyepoint
+        R"({"model":"C172","eyepoint":[0,1,3000],"lengthM":7,"noseM":2})",        // far eyepoint
+        R"({"model":"C172","eyepoint":[0,1,0],"lengthM":0.5,"noseM":2})",         // too short
+        R"({"model":"C172","eyepoint":[0,1,0],"lengthM":7})",                     // no nose
+        R"({"model":7,"eyepoint":[0,1,0],"lengthM":7,"noseM":2})",                // not text
+        R"({"model":"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456","eyepoint":[0,1,0],"lengthM":7,"noseM":2})",
+    };
+    for (const char* b : bad) CHECK(!readProfile(parse(b), shared));
+    CHECK(shared.key == "title:My glider");  // unchanged by what failed
 }
 
 void testControllerFit() {
@@ -837,6 +867,34 @@ void testControllerFit() {
     CHECK(send(R"({"v":1,"id":6,"op":"fit","forget":true})") == R"({"id":6,"ok":true})" && changed);
     CHECK(parse(c.statusJson(ctx)).get("aircraft")->get("fit")->asString() == "estimated");
     CHECK(send(R"({"v":1,"id":7,"op":"fit","forget":true})") == R"({"id":7,"ok":true})" && !changed);
+
+    // Shared profiles: kept for any aircraft, listed back, and forgotten by name.
+    CHECK(send(R"({"v":1,"id":8,"op":"fit","profiles":[)"
+               R"({"model":"C172","title":"Cessna Skyhawk","eyepoint":[0,0.9,-0.3],"lengthM":8.3,"noseM":2.8}]})") ==
+              R"({"id":8,"ok":true,"fitsNow":false})" &&
+          changed);
+    CHECK(send(R"({"v":1,"id":9,"op":"fit","profiles":[)"
+               R"({"model":"A20N","eyepoint":[-0.53,1.33,13.33],"lengthM":38,"noseM":13.6}]})") ==
+          R"({"id":9,"ok":true,"fitsNow":true})");
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "measured");
+    CHECK_NEAR(sv.get("aircraft")->get("lengthM")->asNumber(), 38, 1e-9);
+    JsonValue listed = parse(send(R"({"v":1,"id":10,"op":"profiles"})"));
+    CHECK(listed.get("ok")->asBool() && listed.get("profiles")->items().size() == 2);
+    CHECK(listed.get("profiles")->items()[0].get("title")->asString() == "Cessna Skyhawk");
+    CHECK(listed.get("profiles")->items()[1].get("model")->asString() == "A20N");
+    // One bad entry keeps none of them.
+    CHECK(send(R"({"v":1,"id":11,"op":"fit","profiles":[)"
+               R"({"model":"B738","eyepoint":[0,2,15],"lengthM":39.5,"noseM":17},{"model":"X","lengthM":3}]})")
+              .find("Invalid measurement") != std::string::npos);
+    CHECK(send(R"({"v":1,"id":12,"op":"fit","profiles":[]})").find("No aircraft") != std::string::npos);
+    CHECK(c.profiles().all().size() == 2);
+    CHECK(send(R"({"v":1,"id":13,"op":"fit","forget":true,"model":"C172","eyepoint":[0,0.9,-0.3]})") ==
+              R"({"id":13,"ok":true})" &&
+          changed);
+    CHECK(send(R"({"v":1,"id":14,"op":"fit","forget":true,"model":"C172","eyepoint":[0,0.9,-0.3]})")
+              .find("No such measurement") != std::string::npos);
+    CHECK(c.profiles().all().size() == 1);
 
     // Without a work folder it still applies, for this session, and says it wasn't saved.
     Director d3;

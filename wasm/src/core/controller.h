@@ -72,6 +72,8 @@ public:
 
 private:
     std::string fit(int id, const JsonValue& cmd, const Context& context, bool& statusChanged);
+    /** The kept profiles, as the protocol carries them. */
+    std::string listProfiles(int id) const;
     std::string exportFile(int id, const JsonValue& cmd);
     std::string inbox(int id);
     std::string listFolder(int id);

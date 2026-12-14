@@ -1,4 +1,4 @@
-import type { Pack, Take } from '@shot-director/take-format';
+import type { ShareableDocument } from '@shot-director/take-format';
 import { Fragment } from 'preact';
 import {
   GROUP_LABELS,
@@ -23,7 +23,7 @@ interface Props {
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
   readonly onShare: (entry: LibraryEntry | null) => void;
-  readonly onSave: (doc: Take | Pack) => Promise<SaveResult>;
+  readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
 }
 
 /** The library, grouped by where each take works. */

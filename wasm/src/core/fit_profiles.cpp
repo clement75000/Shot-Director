@@ -26,6 +26,21 @@ bool readVec3(const JsonValue* v, Vec3& out) {
     return true;
 }
 
+/** A string field, trimmed; empty when absent. False when present but not a string. */
+bool readText(const JsonValue& item, const char* name, std::string& out) {
+    out.clear();
+    const JsonValue* v = item.get(name);
+    if (!v) return true;
+    if (!v->isString()) return false;
+    const std::string& s = v->asString();
+    size_t from = 0;
+    size_t to = s.size();
+    while (from < to && (s[from] == ' ' || s[from] == '\t')) ++from;
+    while (to > from && (s[to - 1] == ' ' || s[to - 1] == '\t')) --to;
+    out = s.substr(from, to - from);
+    return true;
+}
+
 }  // namespace
 
 std::string aircraftKey(const std::string& model, const std::string& title) {
@@ -42,6 +57,48 @@ std::string aircraftKey(const std::string& model, const std::string& title) {
 bool validMeasurement(double lengthM, double noseM) {
     return std::isfinite(lengthM) && std::isfinite(noseM) && lengthM >= kMinLengthM && lengthM <= kMaxLengthM &&
            std::fabs(noseM) <= kMaxNoseM;
+}
+
+bool validEyepoint(const Vec3& e) {
+    for (double c : {e.x, e.y, e.z}) {
+        if (!std::isfinite(c) || std::fabs(c) > kMaxEyepointM) return false;
+    }
+    return true;
+}
+
+bool readProfile(const JsonValue& value, FitProfile& out) {
+    if (!value.isObject()) return false;
+    FitProfile p;
+    std::string model;
+    if (!readText(value, "model", model) || !readText(value, "title", p.title)) return false;
+    if (model.size() > kMaxAircraftModel || p.title.size() > kMaxAircraftTitle) return false;
+    p.key = aircraftKey(model, p.title);
+    const JsonValue* length = value.get("lengthM");
+    const JsonValue* nose = value.get("noseM");
+    if (p.key.empty() || !readVec3(value.get("eyepoint"), p.eyepoint) || !validEyepoint(p.eyepoint) || !length ||
+        !nose || !length->isNumber() || !nose->isNumber()) {
+        return false;
+    }
+    p.lengthM = length->asNumber();
+    p.noseM = nose->asNumber();
+    if (!validMeasurement(p.lengthM, p.noseM)) return false;
+    out = p;
+    return true;
+}
+
+void writeProfile(JsonWriter& w, const FitProfile& p) {
+    w.beginObject();
+    const size_t colon = p.key.find(':');
+    const std::string kind = p.key.substr(0, colon);
+    const std::string name = colon == std::string::npos ? "" : p.key.substr(colon + 1);
+    if (kind == "model") {
+        w.kv("model", name);
+        if (!p.title.empty()) w.kv("title", p.title);
+    } else {
+        w.kv("title", name);
+    }
+    w.key("eyepoint").beginArray().value(p.eyepoint.x).value(p.eyepoint.y).value(p.eyepoint.z).endArray();
+    w.kv("lengthM", p.lengthM).kv("noseM", p.noseM).endObject();
 }
 
 const FitProfile* FitProfiles::find(const std::string& key, const Vec3& eyepoint) const {
@@ -75,7 +132,9 @@ std::string FitProfiles::toJson() const {
     for (const FitProfile& p : profiles_) {
         w.beginObject().kv("key", p.key).key("eyepoint").beginArray();
         w.value(p.eyepoint.x).value(p.eyepoint.y).value(p.eyepoint.z);
-        w.endArray().kv("lengthM", p.lengthM).kv("noseM", p.noseM).endObject();
+        w.endArray().kv("lengthM", p.lengthM).kv("noseM", p.noseM);
+        if (!p.title.empty()) w.kv("title", p.title);
+        w.endObject();
     }
     w.endArray().endObject();
     return out;
@@ -101,6 +160,8 @@ bool FitProfiles::fromJson(const std::string& text) {
         p.key = key->asString();
         p.lengthM = length->asNumber(-1);
         p.noseM = nose->asNumber(1e9);
+        const JsonValue* title = item.get("title");
+        if (title && title->isString() && title->asString().size() <= kMaxAircraftTitle) p.title = title->asString();
         if (validMeasurement(p.lengthM, p.noseM)) set(p);
     }
     return true;

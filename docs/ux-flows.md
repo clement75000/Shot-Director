@@ -106,8 +106,8 @@ The eight templates:
   the take's `SD1.` code under its row. **Copy** puts it on the clipboard and gives the keys back
   to the simulator; if the copy fails, the code stays selected for Ctrl+C. ✓
 - Under the share code, **Save file** writes the take to the work folder's `Exports` as
-  `<take id>.sdtake`. Next to the share-code field, **Import Inbox files** reads every `.sdtake` and
-  `.sdpack` in its `Inbox` and says which files could not be read (see
+  `<take id>.sdtake`. Next to the share-code field, **Import Inbox files** reads every `.sdtake`,
+  `.sdpack` and `.sdfit` in its `Inbox` and says which files could not be read (see
   [take-format.md](take-format.md#the-work-folder)).
 - **Make a pack**, next to **Shape a new take**: pick the player's and imported takes (the presets
   are in every library), give a title, an optional author and how others may reuse them (Credit
@@ -127,7 +127,8 @@ The eight templates:
   takes folder" and "Import file…".
 - **Aircraft**: this aircraft's LOD ring, and the rings set for other aircraft, each with **Reset**.
   Then its **Fit**: its length and nose and whether they are estimated or measured, with
-  **Measure** (below).
+  **Measure** (below). Then **Measured aircraft**: every measurement kept, with **Share** and
+  **Forget** (below).
 - **About**: the module's version.
 
 ## Measure the aircraft ✓
@@ -162,6 +163,20 @@ Settings, finds them with Shot Director's camera, parked:
 4. **Save** keeps the nose and the length (nose to tail) for this aircraft; every take fits to
    them from then on, in Shape too. **Forget** goes back to the estimate. **Back** gives the view
    back.
+
+## Share a measurement ✓
+
+Measuring takes a minute, and everyone flying the same aircraft would find the same nose and
+tail. So a measurement can be shared like a take:
+
+- In Settings, **Measured aircraft** lists each one ("A20N · 38.0 m long, nose 13.6 m ahead").
+  **Share** shows its `SD1.` code (about 180 characters) with **Copy**, and **Save file** writes
+  it to `Exports/<aircraft>-measurement.sdfit`. **Forget** drops it, with **Undo**.
+- Pasting the code in the library's **Share code** field, or dropping the `.sdfit` in the Inbox
+  and importing, keeps it. The note says what it changes: "Takes now fit this aircraft as
+  measured" when it is the aircraft flown now; "for when you fly it" otherwise; and when it is
+  the same type but measured with another eyepoint (another version of the aircraft), that it
+  doesn't apply and the player should measure their own.
 
 ## Direct (Phase 4)
 

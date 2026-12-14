@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import type { Take } from '@shot-director/take-format';
+import type { FitProfile, Take } from '@shot-director/take-format';
 
 /**
  * The CommBus protocol between this panel and the WASM module (docs/architecture.md). JSON text,
@@ -38,9 +38,31 @@ export type Command =
   /** Keeps the aircraft's measured length and nose (its fit profile), used instead of the estimate. */
   | { readonly op: 'fit'; readonly lengthM: number; readonly noseM: number }
   /** Forgets the aircraft's measurement: takes fit to the estimate again. */
-  | { readonly op: 'fit'; readonly forget: true };
+  | { readonly op: 'fit'; readonly forget: true }
+  /** Keeps shared measurements (a `.sdfit` file or share code), for any aircraft. */
+  | { readonly op: 'fit'; readonly profiles: readonly FitProfile[] }
+  /** Forgets another aircraft's measurement, named as `profiles` lists it. */
+  | {
+      readonly op: 'fit';
+      readonly forget: true;
+      readonly model?: string;
+      readonly title?: string;
+      readonly eyepoint: readonly [number, number, number];
+    }
+  /** Lists the measurements kept (fit profiles). */
+  | { readonly op: 'profiles' };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
+
+/** A kept measurement, as the module lists it (the fit profiles format, read loosely). */
+export const keptProfileSchema = z.object({
+  model: z.optional(z.string()),
+  title: z.optional(z.string()),
+  eyepoint: z.tuple([z.number(), z.number(), z.number()]),
+  lengthM: z.number(),
+  noseM: z.number(),
+});
+export type KeptProfile = z.infer<typeof keptProfileSchema>;
 
 export const replySchema = z.object({
   id: z.number(),
@@ -54,6 +76,10 @@ export const replySchema = z.object({
   /** `folder`: the take files in each folder, by name. */
   inbox: z.optional(z.array(z.string())),
   exports: z.optional(z.array(z.string())),
+  /** `fit` with `profiles`: one of them is for the aircraft flown now, so takes fit it. */
+  fitsNow: z.optional(z.boolean()),
+  /** `profiles`: the measurements kept. Checked as a file only when shared. */
+  profiles: z.optional(z.array(keptProfileSchema)),
 });
 export type Reply = z.infer<typeof replySchema>;
 

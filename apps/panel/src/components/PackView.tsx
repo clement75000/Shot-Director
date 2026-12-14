@@ -1,4 +1,4 @@
-import { LIMITS, type Pack, type Take } from '@shot-director/take-format';
+import { LIMITS, type ShareableDocument } from '@shot-director/take-format';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { LibraryEntry } from '../model/library.ts';
 import { DEFAULT_LICENCE, PACK_LICENCES, makePack } from '../model/pack.ts';
@@ -8,7 +8,7 @@ import { ShareCode, type SaveResult } from './ShareCode.tsx';
 interface Props {
   /** The player's and imported takes: the presets are in every library, so they aren't packed. */
   readonly entries: readonly LibraryEntry[];
-  readonly onSave: (doc: Take | Pack) => Promise<SaveResult>;
+  readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
   readonly onClose: () => void;
 }
 

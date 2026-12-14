@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 
 /**
  * The take file format, version 3 (docs/take-format.md is the public specification). Files are
- * UTF-8 JSON: a single take (`.sdtake`) or a pack of takes (`.sdpack`). Every limit below is part
+ * UTF-8 JSON: a single take (`.sdtake`), a pack of takes (`.sdpack`), or fit profiles (`.sdfit`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
  *
  * Written with `zod/mini`: it tree-shakes, so the toolbar panel (which runs in the simulator's
@@ -11,6 +11,9 @@ import * as z from 'zod/mini';
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
 export const FORMAT_VERSION = 3;
+/** Fit profiles (`.sdfit`): aircraft as players measured them. Versioned on their own. */
+export const FIT_FORMAT = 'shot-director/fit';
+export const FIT_FORMAT_VERSION = 1;
 
 /** Limits of the format (also enforced by the C++ runtime). */
 export const LIMITS = {
@@ -31,6 +34,9 @@ export const LIMITS = {
   /** Aircraft a take can be bound to, and the length of each type code. */
   aircraftPerTake: 16,
   aircraftLength: 32,
+  /** Aircraft in one fit profiles file, and the length of an aircraft's title. */
+  profilesPerFile: 200,
+  aircraftTitleLength: 256,
 } as const;
 
 const between = (lo: number, hi: number) => z.number().check(z.gte(lo), z.lte(hi));
@@ -209,6 +215,40 @@ export const packSchema = z.strictObject({
   takes: z.array(takeSchema).check(z.minLength(1), z.maxLength(LIMITS.takesPerPack)),
 });
 
+/**
+ * One aircraft as a player measured it (Measure in the panel), so others flying it skip measuring:
+ * its type or title, the eyepoint it was measured with (camera positions are relative to it, and two
+ * aircraft of one type can put it in different places), its length and where its nose is.
+ */
+export const fitProfileSchema = z
+  .strictObject({
+    /** The simulator's `ATC MODEL` (e.g. `A20N`): the profile is for every aircraft of this type. */
+    model: z.optional(
+      z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.aircraftLength)),
+    ),
+    /** The aircraft's title. Without `model`, the profile is for aircraft of this title only. */
+    title: z.optional(
+      z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.aircraftTitleLength)),
+    ),
+    /** `EYEPOINT POSITION` when it was measured, metres from the reference point. */
+    eyepoint: vec3Schema,
+    lengthM: between(1, 120),
+    /** How far the nose is ahead of the reference point (negative: behind it). */
+    noseM: between(-120, 120),
+  })
+  .check(
+    z.refine((p) => p.model !== undefined || p.title !== undefined, {
+      error: 'Give the aircraft type (model) or its title.',
+    }),
+  );
+
+export const fitFileSchema = z.strictObject({
+  format: z.literal(FIT_FORMAT),
+  version: z.literal(FIT_FORMAT_VERSION),
+  ...meta,
+  aircraft: z.array(fitProfileSchema).check(z.minLength(1), z.maxLength(LIMITS.profilesPerFile)),
+});
+
 export type Ease = z.infer<typeof easeSchema>;
 export type Look = z.infer<typeof lookSchema>;
 export type Shot = z.infer<typeof shotSchema>;
@@ -221,3 +261,5 @@ export type PointName = z.infer<typeof pointNameSchema>;
 export type Points = z.infer<typeof pointsSchema>;
 export type Take = z.infer<typeof takeSchema>;
 export type Pack = z.infer<typeof packSchema>;
+export type FitProfile = z.infer<typeof fitProfileSchema>;
+export type FitFile = z.infer<typeof fitFileSchema>;

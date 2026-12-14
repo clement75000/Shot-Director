@@ -531,6 +531,16 @@ input:focus-visible {
 .sd-settings-ring-name {
   flex: 1 1 auto;
 }
+/* No `gap` in Coherent GT: space buttons side by side with margins. */
+.sd-settings-ring .sd-btn + .sd-btn {
+  margin-left: 6px;
+}
+.sd-settings h4.sd-settings-subhead {
+  margin: 12px 0 6px;
+}
+.sd-settings-kept {
+  margin-bottom: 8px;
+}
 
 /* ---- shape */
 .sd-shape {

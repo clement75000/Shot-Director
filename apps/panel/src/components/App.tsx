@@ -1,4 +1,10 @@
-import { PRESETS, serializeDocument, type Pack, type Take } from '@shot-director/take-format';
+import {
+  PRESETS,
+  serializeDocument,
+  type FitProfile,
+  type ShareableDocument,
+  type Take,
+} from '@shot-director/take-format';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
@@ -13,6 +19,8 @@ import {
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
+import { fitImportMessage } from '../model/fits.ts';
+import type { KeptProfile } from '../protocol.ts';
 import {
   aircraftKey,
   ringFor,
@@ -150,7 +158,42 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setEntries((current) => mergeImported(current, takes));
     setOnlyPlayable(false);
   };
-  const saveFile = (doc: Take | Pack): Promise<SaveResult> =>
+  /** Keeps shared measurements in the module, and says what that changes. */
+  const keepFits = (profiles: readonly FitProfile[]): Promise<{ ok: boolean; text: string }> =>
+    bridge
+      .send({ op: 'fit', profiles })
+      .then((reply) =>
+        reply.ok
+          ? { ok: true, text: fitImportMessage(profiles, reply.fitsNow ?? false, ringKey) }
+          : { ok: false, text: reply.error ?? 'The measurements could not be kept.' },
+      );
+  // Stable, so Settings lists the measurements once on opening, not on every status.
+  const listProfiles = useCallback(
+    (): Promise<readonly KeptProfile[] | { error: string }> =>
+      bridge
+        .send({ op: 'profiles' })
+        .then((reply) =>
+          reply.ok
+            ? (reply.profiles ?? [])
+            : { error: reply.error ?? 'The measurements could not be read.' },
+        ),
+    [bridge],
+  );
+  const forgetProfile = (profile: KeptProfile): Promise<{ ok: boolean; text: string }> =>
+    bridge
+      .send({
+        op: 'fit',
+        forget: true,
+        eyepoint: profile.eyepoint,
+        ...(profile.model === undefined ? {} : { model: profile.model }),
+        ...(profile.title === undefined ? {} : { title: profile.title }),
+      })
+      .then((reply) =>
+        reply.ok
+          ? { ok: true, text: '' }
+          : { ok: false, text: reply.error ?? 'The measurement could not be forgotten.' },
+      );
+  const saveFile = (doc: ShareableDocument): Promise<SaveResult> =>
     bridge
       .send({ op: 'export', file: exportFileName(doc), text: serializeDocument(doc) })
       .then((reply) =>
@@ -175,7 +218,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
       if (!reply.ok) return { ok: false, text: reply.error ?? 'The Inbox could not be read.' };
       const result = readInbox(reply.files ?? [], reply.skipped ?? []);
       if (result.takes.length > 0) imported(result.takes);
-      return inboxMessage(result, status?.aircraft?.model);
+      const model = status?.aircraft?.model;
+      if (result.profiles.length === 0) return inboxMessage(result, model);
+      return keepFits(result.profiles).then((fits) => inboxMessage(result, model, fits));
     });
   const remove = (removed: LibraryEntry): void => {
     const at = entries.findIndex((e) => e.key === removed.key);
@@ -263,6 +308,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setRings((current) => withRing(current, key, m));
           }}
           aircraft={status?.aircraft ?? null}
+          onProfiles={listProfiles}
+          onForgetProfile={forgetProfile}
+          onKeepProfiles={keepFits}
+          onSave={saveFile}
           onMeasure={() => {
             setScreen({ kind: 'measure' });
           }}
@@ -348,7 +397,12 @@ export function App({ bridge, store, now = Date.now }: Props) {
               Settings
             </button>
           </div>
-          <ImportCode onImport={imported} onInbox={importInbox} model={status?.aircraft?.model} />
+          <ImportCode
+            onImport={imported}
+            onImportFit={(fit) => keepFits(fit.aircraft)}
+            onInbox={importInbox}
+            model={status?.aircraft?.model}
+          />
         </>
       )}
     </div>
