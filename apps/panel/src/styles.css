@@ -759,3 +759,32 @@ input:focus-visible {
   margin-right: 0;
   box-sizing: border-box;
 }
+
+/* ---- measure the aircraft */
+.sd-measure-now {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.sd-measure-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sd-measure-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.sd-measure-btn + .sd-measure-btn {
+  margin-left: 6px;
+}
+.sd-measure-spot {
+  flex: 2 1 0;
+  margin-left: 10px;
+  font-size: 13px;
+}
+.sd-measure-result {
+  margin: 4px 0 8px;
+  font-weight: 600;
+}

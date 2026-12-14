@@ -25,6 +25,8 @@ export type Command =
       readonly holdSec?: number;
       /** Where a fixed camera lets the aircraft go (LOD distance), metres. */
       readonly maxDistanceM?: number;
+      /** Measuring the aircraft: while parked, the camera may go down to 0.2 m above the ground. */
+      readonly measure?: boolean;
     }
   | { readonly op: 'stop' }
   /** Writes `text` to the work folder's Exports as `file` (a take id + `.sdtake`/`.sdpack`). */
@@ -32,7 +34,11 @@ export type Command =
   /** Reads the take files in the work folder's Inbox (the panel parses them). */
   | { readonly op: 'inbox' }
   /** Lists the take files in Inbox and Exports, by name only. */
-  | { readonly op: 'folder' };
+  | { readonly op: 'folder' }
+  /** Keeps the aircraft's measured length and nose (its fit profile), used instead of the estimate. */
+  | { readonly op: 'fit'; readonly lengthM: number; readonly noseM: number }
+  /** Forgets the aircraft's measurement: takes fit to the estimate again. */
+  | { readonly op: 'fit'; readonly forget: true };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
 
@@ -75,10 +81,17 @@ export const statusSchema = z.object({
       groundSpeedKt: z.number(),
       /** 0 when the aircraft does not say. */
       wingspanM: z.number(),
-      /** The module's estimate from the aircraft's size, engines and eyepoint; 0 when unknown. */
+      /**
+       * The player's measurement (`fit`), or the module's estimate from the aircraft's size, engines
+       * and eyepoint; 0 when unknown.
+       */
       lengthM: z.optional(z.number()),
       /** How far the nose is ahead of the reference point (estimated, like the length). */
       noseM: z.optional(z.number()),
+      /** Where the length and nose come from: the player's measurement, or the estimate. */
+      fit: z.optional(z.enum(['measured', 'estimated'])),
+      /** The eyepoint's height above the reference point, once the module has read it. */
+      eyeHeightM: z.optional(z.number()),
     }),
   ),
   playing: z.nullable(

@@ -32,6 +32,12 @@ function Controls() {
       },
     ],
     [
+      'A32NX',
+      () => {
+        bridge.setAircraft(FAKE_AIRCRAFT.a32nx);
+      },
+    ],
+    [
       'Cessna',
       () => {
         bridge.setAircraft(FAKE_AIRCRAFT.cessna);

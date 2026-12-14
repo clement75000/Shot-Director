@@ -103,6 +103,20 @@ presets up along the length exactly where they played before. `ATC MODEL` reads 
 
 **Fallback.** A per-aircraft calibration wizard (20 s), saved in an aircraft fit profile.
 
+Found on 2026-12-14 (MSFS 2020, A32NX parked), with still cameras played through the client data
+API and screenshots, then with Measure itself: in the frame takes play in, the A32NX's nose tip
+is at **13.6 m** (1 m up; inside at 13.5) and the end of its tail cone at **−24.4 m** (2.5 m up),
+so 38.0 m long (the real aircraft is 37.57 m; the APU exhaust sticks out). The
+estimated nose, 15.83 m, is 2.2 m too far forward: the aircraft's `cameras.cfg` puts its
+`eyepoint` 0.3 m behind the nose tip and moves the pilot camera 2.3 m aft
+(`InitialXyz = -0.045, 0.77, -2.274`), so "a little ahead of the eyepoint" misses. No SimVar shows
+that. A camera on the axis looking at the nose makes the nose easy to find: just outside, the view
+shows the radome; once inside the skin, it changes at once (the nose-gear bay, or the world). The
+height matters, as the nose curves back below its tip, and the tail cone sweeps up: at the
+eyepoint's height the camera passes under it. This became Measure (`docs/ux-flows.md`): the
+fallback, built. Measured, the presets play the A32NX a little better than estimated (Nose gear
+centres the wheel), so their A320 fit stays as it is.
+
 ## S5: field of view in 6DOF
 
 **Steps.** During a 6DOF take, zoom (default `=`/`-`), send the `ZOOM_IN` / `ZOOM_OUT` /

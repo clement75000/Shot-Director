@@ -8,6 +8,7 @@
 #include "aircraft.h"
 #include "director.h"
 #include "files.h"
+#include "fit_profiles.h"
 
 #ifndef SD_VERSION
 #define SD_VERSION "0.0.0-dev"
@@ -26,6 +27,14 @@ struct AircraftInfo {
     double groundSpeedKt = 0;
     double wingspanM = 0;  // 0: the aircraft does not say
     AircraftShape shape;   // estimated (aircraft.h)
+    bool hasEyepoint = false;
+    Vec3 eyepoint;  // EYEPOINT POSITION: camera positions are relative to it
+};
+
+/** The shape a take fits to: the player's measurement when there is one, otherwise the estimate. */
+struct FittedShape {
+    AircraftShape shape;
+    bool measured = false;
 };
 
 /** What the module knows when a command arrives. */
@@ -40,8 +49,11 @@ class Controller {
 public:
     explicit Controller(Director& director) : director_(director) {}
 
-    /** The work folder, for `export`, `inbox` and `folder` (the panel's files); without it they fail. */
-    void setFolder(Folder* folder) { folder_ = folder; }
+    /**
+     * The work folder, for `export`, `inbox` and `folder` (the panel's files) and the fit profiles,
+     * which are read from it now; without it those fail.
+     */
+    void setFolder(Folder* folder);
 
     /**
      * Handles one command (JSON text) and returns the reply JSON. `statusChanged` is set when the
@@ -52,13 +64,20 @@ public:
     /** The status pushed on SD_STATUS. */
     std::string statusJson(const Context& context) const;
 
+    /** The shape takes fit to on the aircraft flown now. */
+    FittedShape fittedShape(const AircraftInfo& aircraft) const;
+
+    const FitProfiles& profiles() const { return profiles_; }
+
 private:
+    std::string fit(int id, const JsonValue& cmd, const Context& context, bool& statusChanged);
     std::string exportFile(int id, const JsonValue& cmd);
     std::string inbox(int id);
     std::string listFolder(int id);
 
     Director& director_;
     Folder* folder_ = nullptr;
+    FitProfiles profiles_;
 };
 
 }  // namespace sd

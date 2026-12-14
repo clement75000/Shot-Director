@@ -124,7 +124,41 @@ The seven templates:
   **Refresh**. Opening the folder or picking a file needs Windows: App-Installer offers "Open
   takes folder" and "Import file…".
 - **Aircraft**: this aircraft's LOD ring, and the rings set for other aircraft, each with **Reset**.
+  Then its **Fit**: its length and nose and whether they are estimated or measured, with
+  **Measure** (below).
 - **About**: the module's version.
+
+## Measure the aircraft ✓
+
+Takes line up with the aircraft's nose and tail, which the module only estimates. **Measure**, in
+Settings, finds them with Shot Director's camera, parked:
+
+```
+┌─────────────────────────────────────┐
+│ Measure the A20N              Back  │
+│ Now: length 37.6 m, nose 15.8 m     │
+│ ahead (estimated).                  │
+│ MEASURE              [Nose] [Tail]  │
+│ The camera looks back at the nose…  │
+│ [In 1 m][In 10 cm][Out 10 cm][Out 1 m]│
+│ [Down] [Up]   13.6 m ahead, 1.0 m up│
+│ Nose 13.6 m ahead · tail 24.4 m     │
+│ behind · length 38.0 m              │
+│ [Hide the camera]   [Save]  [Forget]│
+└─────────────────────────────────────┘
+```
+
+1. **Show the camera** puts it on the aircraft's axis 1 m ahead of the nose it knows, a little
+   below the eyepoint, looking back at the nose. (The tail camera starts 1 m above the eyepoint,
+   where an airliner's tail cone ends.)
+2. **In** and **Out** move it along the axis by 1 m or 10 cm; **Up** and **Down** by 20 cm. The
+   camera follows once the buttons rest. Inside the skin the view changes at once (the inside of
+   the nose, or the world through it): the player moves in until that happens, then out until the
+   camera is just outside.
+3. **Tail** does the same from behind, looking forward.
+4. **Save** keeps the nose and the length (nose to tail) for this aircraft; every take fits to
+   them from then on, in Shape too. **Forget** goes back to the estimate. **Back** gives the view
+   back.
 
 ## Direct (Phase 4)
 

@@ -5,7 +5,8 @@
 //       Adds a take and a broken file to the fake Inbox, imports them, and saves screenshots.
 //   node scripts/panel-smoke.ts --target sim [--out dir]
 //       The panel in MSFS, through the Coherent GT debugger (Dev Mode, port 19999). Read-only:
-//       it opens Settings and comes back, and imports nothing into the player's library.
+//       it opens Settings and comes back, and imports nothing into the player's library. Measure
+//       shows its camera for a moment and gives the view back; it saves no measurement.
 //
 // scripts/test-local.ps1 runs it. Exit code 0 when every check passes.
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -224,7 +225,8 @@ async function run(cdp: Cdp): Promise<void> {
     'Settings shows the work folder paths',
   );
   check(
-    Number(await cdp.eval(js.count('.sd-settings .sd-ring'))) === 1,
+    Number(await cdp.eval(js.count('.sd-settings [aria-label="LOD ring for this aircraft"]'))) ===
+      1,
     'Settings shows the LOD ring',
   );
   await screenshot(cdp, '2-settings');
@@ -241,6 +243,34 @@ async function run(cdp: Cdp): Promise<void> {
     );
     await screenshot(cdp, '3-imported');
   }
+
+  // Measure: the camera shows, follows a move, and the view comes back on leaving.
+  if (target === 'browser') {
+    await cdp.eval(js.click('A32NX'));
+    await sleep(300);
+  }
+  const measure =
+    (await cdp.eval(js.click('Measure'))) === true ||
+    (await cdp.eval(js.click('Measure again'))) === true;
+  check(measure, 'Measure opens');
+  const start = await until('the measuring camera', 10_000, async () =>
+    text(await cdp.eval(js.text('.sd-measure-spot'))),
+  );
+  check(start.endsWith('m up'), 'Measure places the camera at the nose', start);
+  check((await cdp.eval(js.click('Show the camera'))) === true, 'Show the camera');
+  await cdp.eval(js.click('Move the camera in 1 m'));
+  const moved = await until('the camera to show', 5_000, async () => {
+    const playing = text(await cdp.eval(js.text('.sd-now-title')));
+    return playing.startsWith('Measuring') ? playing : '';
+  });
+  check(moved === 'Measuring the nose', 'the measuring camera plays', moved);
+  await sleep(500);
+  await screenshot(cdp, '5-measure');
+  check((await cdp.eval(js.click('Back'))) === true, 'Back from Measure');
+  const stopped = await until('the view to come back', 5_000, async () =>
+    Number(await cdp.eval(js.count('.sd-now-title'))) === 0 ? 'stopped' : '',
+  );
+  check(stopped === 'stopped', 'leaving Measure stops the camera');
 
   check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes');
   await sleep(300);

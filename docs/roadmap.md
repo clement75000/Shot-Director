@@ -69,8 +69,12 @@ its Camera API, S7 with its input events.
 
 - 🟡 **Fit.** Takes fit any aircraft axis by axis (wingspan across, length along with the noses
   lined up); the module reads the eyepoint, engines and wingspan and estimates length and nose.
-  Takes can be bound to aircraft types (`when.aircraft`). Still to do: named points of interest
-  (nose, tail, wingtips, gear) and the calibration wizard with shared fit profiles.
+  Takes can be bound to aircraft types (`when.aircraft`). **Measure** (Settings) finds the nose
+  and tail with Shot Director's own camera and keeps them per aircraft type in the work folder,
+  because the estimate can be metres off (the A32NX's eyepoint sits at its nose, S4). Still to do:
+  named points of interest (wingtips, engines, gear) and sharing fit profiles. Measure was checked
+  live on the A32NX in MSFS 2020, 2026-12-14 (nose 13.6 m, length 38.0 m), not yet on a light
+  aircraft, where it relies on the lowered floor to reach the spinner.
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.

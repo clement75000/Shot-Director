@@ -25,6 +25,7 @@ import { savedLibrary } from '../model/saved.ts';
 import type { KeyValueStore } from '../storage.ts';
 import { ImportCode } from './ImportCode.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
+import { MeasureView, type MeasureResult } from './MeasureView.tsx';
 import { NowPlaying } from './NowPlaying.tsx';
 import type { SaveResult } from './ShareCode.tsx';
 import { PackView } from './PackView.tsx';
@@ -54,6 +55,7 @@ type Screen =
   | { readonly kind: 'library' }
   | { readonly kind: 'shape'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'settings' }
+  | { readonly kind: 'measure' }
   | { readonly kind: 'pack' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
@@ -126,6 +128,24 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const stop = (): void => {
     void bridge.send({ op: 'stop' });
   };
+  const showMeasure = (take: Take): void => {
+    setNotice(null);
+    void bridge.send({ op: 'play', take, measure: true }).then((reply) => {
+      if (!reply.ok) setNotice({ text: reply.error ?? 'The camera could not show.', tone: 'bad' });
+    });
+  };
+  const aircraftName = ringKey === null ? null : ringLabel(ringKey);
+  const sendFit = (
+    command: { op: 'fit'; lengthM: number; noseM: number } | { op: 'fit'; forget: true },
+    done: string,
+  ): Promise<MeasureResult> =>
+    bridge
+      .send(command)
+      .then((reply) =>
+        reply.ok
+          ? { ok: true, text: done }
+          : { ok: false, text: reply.error ?? 'The measurement could not be kept.' },
+      );
   const imported = (takes: readonly Take[]): void => {
     setEntries((current) => mergeImported(current, takes));
     setOnlyPlayable(false);
@@ -214,6 +234,25 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setScreen({ kind: 'library' });
           }}
         />
+      ) : screen.kind === 'measure' ? (
+        <MeasureView
+          status={status}
+          aircraft={aircraftName}
+          onShow={showMeasure}
+          onStop={stop}
+          onSave={(fit) =>
+            sendFit(
+              { op: 'fit', ...fit },
+              `Saved. Takes now fit the ${aircraftName ?? 'aircraft'} as measured.`,
+            )
+          }
+          onForget={() =>
+            sendFit({ op: 'fit', forget: true }, 'Forgotten. Takes fit the estimate again.')
+          }
+          onClose={() => {
+            setScreen({ kind: 'settings' });
+          }}
+        />
       ) : screen.kind === 'settings' ? (
         <SettingsView
           onList={listFolder}
@@ -222,6 +261,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
           ringKey={ringKey}
           onRing={(key, m) => {
             setRings((current) => withRing(current, key, m));
+          }}
+          aircraft={status?.aircraft ?? null}
+          onMeasure={() => {
+            setScreen({ kind: 'measure' });
           }}
           module={silent ? undefined : status?.module}
           onClose={() => {
