@@ -1,8 +1,8 @@
 # Builds the Community package: the panel, the WASM module (against the MSFS 2020 SDK, which also
 # runs in MSFS 2024) and the zip. Called by ci.yml and release.yml; can be started by hand.
 #
-# The SDK is downloaded from Microsoft by Navigraph's cargo-msfs and kept in the Actions cache of
-# this private repository. It is never committed, uploaded as an artifact or redistributed.
+# The SDK is downloaded from Microsoft by Navigraph's cargo-msfs and kept in this repository's
+# Actions cache. It is never committed, uploaded as an artifact or redistributed.
 name: Build package
 
 on:
