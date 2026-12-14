@@ -10,3 +10,4 @@ and its consequences. A spike that fails gets an ADR for the fallback it takes.
 | [0003](0003-wasm-driver-and-commbus.md)          | Playback in a standalone WASM module; the panel talks to it over the CommBus              |
 | [0004](0004-licence-and-reuse.md)                | GPL-3.0-only; code ported from Remote Cockpit; presets CC0                                |
 | [0005](0005-distribution.md)                     | Private repository, CI builds, App-Installer mirrors releases, manual flightsim.to upload |
+| [0006](0006-no-fov-in-msfs-2020.md)              | No field of view in takes: MSFS 2020 can't set the zoom (spike S5)                        |

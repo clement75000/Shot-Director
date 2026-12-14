@@ -1,0 +1,29 @@
+# ADR-0006: No field of view in takes (MSFS 2020)
+
+Status: accepted (2026-12-14)
+
+## Context
+
+The product spec planned FOV keys in a take's look, if spike S5 allowed them. S5 found, in
+MSFS 2020 on 2026-12-14 (A32NX, parked):
+
+- the player's zoom keys do nothing while a 6DOF take plays;
+- the `ZOOM_IN`, `ZOOM_OUT` and `ZOOM_1X` events sent through SimConnect are accepted but do
+  nothing, even in the cockpit view with no take playing;
+- `SimConnect_CameraSetRelative6DOF` sets a position and angles only, and the SDK has no zoom or
+  FOV SimVar.
+
+So neither the module nor the player can change the field of view during a take.
+
+## Decision
+
+- Takes have no field of view. The format gets no FOV field, and the module never touches the
+  zoom.
+- Framing comes from distance alone: a tighter shot puts the camera closer.
+- The spike's results are in [spikes.md](../spikes.md).
+
+## Consequences
+
+Presets and the editor frame shots by placing the camera, as they already do. A take plays with
+whatever zoom the 6DOF camera has. FOV can come back with the MSFS 2024 Camera API variant
+(roadmap, "Later") if that API offers it; it would need a new format version and a migration.

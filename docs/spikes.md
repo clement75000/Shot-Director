@@ -104,8 +104,8 @@ presets up along the length exactly where they played before. `ATC MODEL` reads 
 
 ## S5: field of view in 6DOF
 
-**Steps.** During a 6DOF take, zoom (default `=`/`-`), or set `CAMERA GAMEPLAY PITCH YAW`/zoom
-SimVars from DevMode → SimVar watcher.
+**Steps.** During a 6DOF take, zoom (default `=`/`-`), or send the `ZOOM_IN` / `ZOOM_OUT` /
+`ZOOM_1X` events through SimConnect. (The 2020 SDK has no zoom or FOV SimVar to watch or set.)
 
 **Pass.** Zoom changes stay applied while the module keeps placing the camera, and can be written.
 
@@ -175,9 +175,9 @@ and the zip contains `modules/shot-director.wasm`.
 | ------------------------ | ----------------------------- | -------------- | -------------------------------------------------------------------------- |
 | S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)          |                | Gate orbit to the end, Stop, replace; driven over client data              |
 | S2 CommBus               |                               |                |                                                                            |
-| S3 panel lifecycle       |                               |                |                                                                            |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)          |                | Closed, reopened and undocked during Walk-around; Stop from the undocked   |
 | S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX)      |                | Eyepoint read live; shape estimated; checked by screenshots on both        |
-| S5 FOV                   |                               |                |                                                                            |
+| S5 FOV                   | ✗ 2026-12-14 (A32NX)          |                | Zoom keys and zoom events do nothing: see below. No FOV in v1 (ADR-0006)   |
 | S6 camera pose           |                               |                |                                                                            |
 | S7 hotkeys               | ✗ 2026-12-13 (A32NX)          |                | No key reaches a take: see below. Kill switch: the panel's Stop            |
 | S8 paste                 | ✓ 2026-12-13 (A32NX)          |                | A code copied with Share pasted into Import and added the take             |
@@ -201,3 +201,25 @@ and the zip contains `modules/shot-director.wasm`.
 The kill switch is therefore the panel's Stop (the toolbar button reopens the panel), and Stop
 through the client data API for external apps. Still to try: a joystick button through the same
 mapping, and the input events of MSFS 2024.
+
+**S3 in MSFS 2020, 2026-12-14 (A32NX, parked).** Walk-around (1:25) started from the panel:
+
+- The panel was closed 23 s in and reopened from the toolbar 8 s later. The take played on, and the
+  reopened panel showed it with 0:53 left, the right time.
+- In a second run the panel was undocked, and Stop in the undocked window ended the take
+  (`take ended: stopped`).
+- The default size (`defaultWidth="22"`, `defaultHeight="60"`, 616 × 972 px on a 1080p screen)
+  was kept: nothing to change.
+
+**S5 in MSFS 2020, 2026-12-14 (A32NX, parked).** Zoom can't be changed during a take, nor set
+from outside the simulator:
+
+- The player's zoom keys did nothing while a 6DOF take played.
+- 15 `ZOOM_IN`, 30 `ZOOM_OUT` and one `ZOOM_1X` sent from a SimConnect client during a fixed shot
+  were accepted (no exception) and left the frame unchanged. The same events did nothing in the
+  cockpit view either, with no take playing: the simulator ignores them.
+- `SimConnect_CameraSetRelative6DOF` takes a position and angles only, and the SDK has no zoom
+  SimVar, so the module can't set it either.
+
+The fallback is taken: no FOV in takes for now ([ADR-0006](adr/0006-no-fov-in-msfs-2020.md)).
+Still to try: MSFS 2024, whose Camera API may offer a field of view.
