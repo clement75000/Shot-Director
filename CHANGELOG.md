@@ -26,6 +26,9 @@ workflow publishes the section whose heading matches the tag.
 - Takes fit any aircraft: across by wingspan, along by length with the noses lined up. The
   module estimates the flown aircraft's shape from its eyepoint, engines and wingspan. Take format
   v2 adds `fit.noseM`; v1 files are migrated.
+- Measure the aircraft (Settings → Measure): move Shot Director's camera until it touches the nose,
+  then the tail, and every take fits to that length and nose instead of the estimate. Kept per
+  aircraft type in the work folder (`fit-profiles.json`).
 - Takes can be bound to aircraft types (`when.aircraft`, the simulator's `ATC MODEL`): Walk-around,
   Engine and Wing view play on the A320 family, Seats & windows and Exterior cams on the A32NX.
   On other aircraft the panel doesn't list them.

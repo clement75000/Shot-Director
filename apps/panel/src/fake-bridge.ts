@@ -21,6 +21,17 @@ export const FAKE_AIRCRAFT = {
   parked: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 },
   taxi: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 14, wingspanM: 35.8 },
   flying: { title: 'FlyByWire A320neo', onGround: false, groundSpeedKt: 260, wingspanM: 35.8 },
+  /** As the module reads the FlyByWire A32NX parked (2026-12-13), before it is measured. */
+  a32nx: {
+    title: 'FlyByWire A320neo',
+    onGround: true,
+    groundSpeedKt: 0,
+    wingspanM: 35.8,
+    lengthM: 37.59,
+    noseM: 15.83,
+    fit: 'estimated',
+    eyeHeightM: 1.33,
+  },
   cessna: {
     title: 'Cessna 172',
     onGround: true,
@@ -46,6 +57,8 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   let id = 0;
   let seq = 0;
   const files = new Map<string, string>();
+  /** The aircraft as the module estimates it, before any measurement. */
+  let estimated: Status['aircraft'] = status.aircraft;
 
   const publish = (): void => {
     if (playing) {
@@ -136,6 +149,19 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
             exports: names('Exports'),
           });
         }
+        case 'fit': {
+          const aircraft = status.aircraft;
+          if (!aircraft || !estimated) return Promise.resolve(reply(false, 'Load a flight first.'));
+          status = {
+            ...status,
+            aircraft:
+              'forget' in command
+                ? estimated
+                : { ...aircraft, lengthM: command.lengthM, noseM: command.noseM, fit: 'measured' },
+          };
+          publish();
+          return Promise.resolve(reply(true));
+        }
         case 'inbox': {
           const inbox = [...files.entries()]
             .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack)$/i.test(path))
@@ -154,6 +180,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
       listeners.clear();
     },
     setAircraft(aircraft) {
+      estimated = aircraft;
       status = { ...status, aircraft };
       publish();
     },

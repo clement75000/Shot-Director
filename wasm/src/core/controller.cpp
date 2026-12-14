@@ -9,6 +9,11 @@ namespace {
 /** Bounds of the player's LOD distance setting, metres. */
 constexpr double kMinMaxDistanceM = 20;
 constexpr double kMaxMaxDistanceM = 500;
+/**
+ * The ground floor of a measuring play (`measure`), parked: low enough to reach a propeller's
+ * spinner, which sits about 1 m up on a light aircraft.
+ */
+constexpr double kMeasureFloorM = 0.2;
 
 std::string reply(int id, bool ok, const std::string& error) {
     std::string out;
@@ -22,6 +27,46 @@ std::string reply(int id, bool ok, const std::string& error) {
 constexpr const char* kNoFolder = "The Shot Director work folder can't be used.";
 
 }  // namespace
+
+void Controller::setFolder(Folder* folder) {
+    folder_ = folder;
+    if (folder_) profiles_.load(*folder_);
+}
+
+FittedShape Controller::fittedShape(const AircraftInfo& aircraft) const {
+    FittedShape fitted{aircraft.shape, false};
+    if (!aircraft.hasEyepoint) return fitted;
+    if (const FitProfile* p = profiles_.find(aircraftKey(aircraft.model, aircraft.title), aircraft.eyepoint)) {
+        fitted.shape.lengthM = p->lengthM;
+        fitted.shape.hasNose = true;
+        fitted.shape.noseM = p->noseM;
+        fitted.measured = true;
+    }
+    return fitted;
+}
+
+std::string Controller::fit(int id, const JsonValue& cmd, const Context& context, bool& statusChanged) {
+    const AircraftInfo& aircraft = context.aircraft;
+    const std::string key = aircraftKey(aircraft.model, aircraft.title);
+    if (!aircraft.known || key.empty()) return reply(id, false, "Load a flight first.");
+    if (!aircraft.hasEyepoint) return reply(id, false, "The aircraft is still loading: try again in a moment.");
+    const JsonValue* forget = cmd.get("forget");
+    if (forget && forget->asBool()) {
+        statusChanged = profiles_.forget(key, aircraft.eyepoint);
+    } else {
+        const JsonValue* length = cmd.get("lengthM");
+        const JsonValue* nose = cmd.get("noseM");
+        FitProfile p{key, aircraft.eyepoint, length ? length->asNumber(-1) : -1, nose ? nose->asNumber(1e9) : 1e9};
+        if (!length || !nose || !length->isNumber() || !nose->isNumber() || !validMeasurement(p.lengthM, p.noseM)) {
+            return reply(id, false, "Invalid measurement: the length must be 1 to 120 m, the nose within 120 m.");
+        }
+        profiles_.set(p);
+        statusChanged = true;
+    }
+    // Kept for this session even when the folder fails, so the player can still use it.
+    if (!folder_ || !profiles_.save(*folder_)) return reply(id, false, "Not saved: " + std::string(kNoFolder));
+    return reply(id, true, "");
+}
 
 std::string Controller::exportFile(int id, const JsonValue& cmd) {
     const JsonValue* file = cmd.get("file");
@@ -112,12 +157,16 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         if (const JsonValue* distance = cmd.get("maxDistanceM")) {
             options.maxDistanceM = std::min(kMaxMaxDistanceM, std::max(kMinMaxDistanceM, distance->asNumber()));
         }
+        if (const JsonValue* measure = cmd.get("measure")) {
+            if (measure->asBool() && context.aircraft.onGround) options.minAboveGroundM = kMeasureFloorM;
+        }
         if (context.aircraft.wingspanM > 0) {
+            const AircraftShape shape = fittedShape(context.aircraft).shape;
             options.hasAircraft = true;
             options.aircraft.wingspanM = context.aircraft.wingspanM;
-            options.aircraft.lengthM = context.aircraft.shape.lengthM;
-            options.aircraft.hasNose = context.aircraft.shape.hasNose;
-            options.aircraft.noseM = context.aircraft.shape.noseM;
+            options.aircraft.lengthM = shape.lengthM;
+            options.aircraft.hasNose = shape.hasNose;
+            options.aircraft.noseM = shape.noseM;
         }
         director_.play(take, options, context.camera, context.wallSec);
         statusChanged = true;
@@ -126,6 +175,7 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
     if (op == "export") return exportFile(id, cmd);
     if (op == "inbox") return inbox(id);
     if (op == "folder") return listFolder(id);
+    if (op == "fit") return fit(id, cmd, context, statusChanged);
     return reply(id, false, "Unknown command: " + op);
 }
 
@@ -136,14 +186,17 @@ std::string Controller::statusJson(const Context& context) const {
     w.key("sim").beginObject().kv("connected", context.simConnected).endObject();
     w.key("aircraft");
     if (context.aircraft.known) {
+        const FittedShape fitted = fittedShape(context.aircraft);
         w.beginObject()
             .kv("title", context.aircraft.title)
             .kv("model", aircraftModel(context.aircraft.model))
             .kv("onGround", context.aircraft.onGround)
             .kv("groundSpeedKt", context.aircraft.groundSpeedKt)
             .kv("wingspanM", context.aircraft.wingspanM)
-            .kv("lengthM", context.aircraft.shape.lengthM);
-        if (context.aircraft.shape.hasNose) w.kv("noseM", context.aircraft.shape.noseM);
+            .kv("lengthM", fitted.shape.lengthM);
+        if (fitted.shape.hasNose) w.kv("noseM", fitted.shape.noseM);
+        w.kv("fit", fitted.measured ? "measured" : "estimated");
+        if (context.aircraft.hasEyepoint) w.kv("eyeHeightM", context.aircraft.eyepoint.y);
         w.endObject();
     } else {
         w.null();

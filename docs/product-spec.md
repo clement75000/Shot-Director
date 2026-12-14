@@ -32,9 +32,9 @@ nothing should need a manual.
   player is filming, so armed triggers are an opt-in feature.
 - **Aircraft fit**: each take records the size of the aircraft it was made on and where its nose
   is. On another aircraft it fits axis by axis: across by wingspan, along by length with the
-  noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. Named points of interest (nose, tail,
-  wingtips, engines, gear) come from SimVars where possible, otherwise from a 20-second
-  calibration wizard. Fit profiles can be shared.
+  noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. The player can measure the nose and tail
+  with Shot Director's camera instead (Measure), kept per aircraft type. Named points of interest
+  (wingtips, engines, gear) come from SimVars where possible. Fit profiles can be shared.
 - **Guards**, shown live in the editor:
   - the LOD ring (55 m by default; set per aircraft);
   - the ground floor (1.5 m);

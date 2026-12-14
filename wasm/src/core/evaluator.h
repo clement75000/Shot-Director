@@ -85,6 +85,7 @@ public:
     double scale() const { return fit_.x; }
     const FitTransform& fit() const { return fit_; }
     const Take& take() const { return take_; }
+    const RunOptions& options() const { return options_; }
     /** The frame `elapsedSec` into the take (Kind::None once it is over). Call in time order. */
     Frame frame(double elapsedSec, const Pose& pose);
 

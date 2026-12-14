@@ -14,6 +14,7 @@
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
 #include "../src/core/files.h"
+#include "../src/core/fit_profiles.h"
 #include "../src/core/json.h"
 #include "../src/core/take.h"
 
@@ -680,6 +681,133 @@ void testAircraftBinding() {
     CHECK(!parseTake(parse(none.c_str()), take, error));
 }
 
+void testFitProfiles() {
+    g_test = "fit profiles: measured aircraft, kept in the work folder";
+    CHECK(aircraftKey("TT:ATCCOM.AC_MODEL_A20N.0.text", "x") == "model:A20N");
+    CHECK(aircraftKey("", "  My Glider ") == "title:My Glider");
+    CHECK(aircraftKey("", "  ").empty());
+    CHECK(validMeasurement(37, 13.6));
+    CHECK(!validMeasurement(0.5, 0));
+    CHECK(!validMeasurement(121, 0));
+    CHECK(!validMeasurement(10, -121));
+    CHECK(!validMeasurement(std::nan(""), 0));
+
+    FitProfiles profiles;
+    const Vec3 fbw{-0.53, 1.33, 13.33};
+    profiles.set(FitProfile{"model:A20N", fbw, 37, 13.6});
+    CHECK(profiles.find("model:A20N", Vec3{-0.5, 1.3, 13.4}) != nullptr);  // same eyepoint, rounded
+    CHECK(profiles.find("model:A20N", Vec3{0, 2.5, 15}) == nullptr);      // another A320neo
+    CHECK(profiles.find("model:C172", fbw) == nullptr);
+    CHECK(profiles.find("", fbw) == nullptr);
+    profiles.set(FitProfile{"model:A20N", fbw, 37.2, 13.5});  // measured again: replaced
+    CHECK(profiles.all().size() == 1);
+    CHECK_NEAR(profiles.find("model:A20N", fbw)->noseM, 13.5, 1e-12);
+
+    // Through a file: what is written reads back; bad entries are left out.
+    FitProfiles copy;
+    CHECK(copy.fromJson(profiles.toJson()));
+    CHECK(copy.all().size() == 1);
+    CHECK_NEAR(copy.all()[0].lengthM, 37.2, 1e-9);
+    CHECK_NEAR(copy.all()[0].eyepoint.z, 13.33, 1e-9);
+    CHECK(copy.fromJson(R"({"v":1,"profiles":[{"key":"model:C172","eyepoint":[0,1,0],"lengthM":8.2,"noseM":2.4},)"
+                        R"({"key":"model:BAD","eyepoint":[0,1],"lengthM":8,"noseM":2},)"
+                        R"({"key":"model:BIG","eyepoint":[0,1,0],"lengthM":500,"noseM":2}]})"));
+    CHECK(copy.all().size() == 1 && copy.all()[0].key == "model:C172");
+    CHECK(!copy.fromJson(R"({"v":2,"profiles":[]})"));
+    CHECK(!copy.fromJson("nope"));
+    CHECK(copy.all().empty());
+
+    CHECK(profiles.forget("model:A20N", fbw));
+    CHECK(!profiles.forget("model:A20N", fbw));
+    for (size_t i = 0; i <= kMaxFitProfiles; ++i) {
+        profiles.set(FitProfile{"title:" + std::to_string(i), fbw, 10, 2});
+    }
+    CHECK(profiles.all().size() == kMaxFitProfiles);
+    CHECK(profiles.all()[0].key == "title:1");  // the oldest went
+}
+
+void testControllerFit() {
+    g_test = "controller: measuring the aircraft";
+    Director d;
+    Controller c(d);
+    MemoryFolder folder;
+    c.setFolder(&folder);
+    Context ctx;
+    ctx.simConnected = true;
+    bool changed = false;
+    auto send = [&](const char* json) { return c.handle(json, std::strlen(json), ctx, changed); };
+
+    const char* measure = R"({"v":1,"id":1,"op":"fit","lengthM":37,"noseM":13.6})";
+    CHECK(send(measure).find("Load a flight first.") != std::string::npos);
+    ctx.aircraft.known = true;
+    ctx.aircraft.model = "A20N";
+    ctx.aircraft.wingspanM = 35.8;
+    ctx.aircraft.shape = AircraftShape{37.59, true, 15.83};
+    CHECK(send(measure).find("still loading") != std::string::npos);
+    ctx.aircraft.hasEyepoint = true;
+    ctx.aircraft.eyepoint = Vec3{-0.53, 1.33, 13.33};
+
+    JsonValue sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "estimated");
+    CHECK_NEAR(sv.get("aircraft")->get("noseM")->asNumber(), 15.83, 1e-9);
+
+    CHECK(send(R"({"v":1,"id":2,"op":"fit","lengthM":0.2,"noseM":1})").find("Invalid measurement") !=
+          std::string::npos);
+    CHECK(send(R"({"v":1,"id":3,"op":"fit","noseM":1})").find("Invalid measurement") != std::string::npos);
+    CHECK(send(measure) == R"({"id":1,"ok":true})" && changed);
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "measured");
+    CHECK_NEAR(sv.get("aircraft")->get("eyeHeightM")->asNumber(), 1.33, 1e-9);
+    CHECK_NEAR(sv.get("aircraft")->get("lengthM")->asNumber(), 37, 1e-9);
+    CHECK_NEAR(sv.get("aircraft")->get("noseM")->asNumber(), 13.6, 1e-9);
+    CHECK(folder.files.size() == 1 && folder.files[0].first == kFitProfilesFile);
+
+    // Kept: a new module (a new session) reads it from the folder.
+    Director d2;
+    Controller c2(d2);
+    c2.setFolder(&folder);
+    CHECK(c2.fittedShape(ctx.aircraft).measured);
+    CHECK_NEAR(c2.fittedShape(ctx.aircraft).shape.noseM, 13.6, 1e-9);
+    // Not on another aircraft of the type with its eyepoint elsewhere.
+    AircraftInfo asobo = ctx.aircraft;
+    asobo.eyepoint = Vec3{0, 2.5, 15};
+    CHECK(!c2.fittedShape(asobo).measured);
+    CHECK_NEAR(c2.fittedShape(asobo).shape.noseM, 15.83, 1e-9);
+
+    // Takes fit to the measurement: an A320 take made with nose 13.6 plays as made.
+    const char* take =
+        R"({"format":"shot-director/take","version":2,"id":"m","title":"M","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37,"noseM":13.6,"scaleBy":"wingspan"},)"
+        R"("shots":[{"kind":"orbit","durationSec":2,"radius":30,"height":4,"fromDeg":0,"toDeg":90}]})";
+    ctx.camera = kCockpit;
+    std::string play = playCommand(take, 4);
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK(d.run() != nullptr && std::fabs(d.run()->scale() - 1) < 1e-9);
+
+    // A measuring play lowers the ground floor while parked (checked through the run's options).
+    std::string probe = playCommand(take, 5);
+    probe.insert(probe.size() - 1, R"(,"measure":true)");
+    CHECK(c.handle(probe.c_str(), probe.size(), ctx, changed) == R"({"id":5,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, 0.2, 1e-12);
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, kMinAboveGroundM, 1e-12);
+    ctx.aircraft.onGround = false;  // in flight the floor stays
+    CHECK(c.handle(probe.c_str(), probe.size(), ctx, changed) == R"({"id":5,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, kMinAboveGroundM, 1e-12);
+    ctx.aircraft.onGround = true;
+
+    CHECK(send(R"({"v":1,"id":6,"op":"fit","forget":true})") == R"({"id":6,"ok":true})" && changed);
+    CHECK(parse(c.statusJson(ctx)).get("aircraft")->get("fit")->asString() == "estimated");
+    CHECK(send(R"({"v":1,"id":7,"op":"fit","forget":true})") == R"({"id":7,"ok":true})" && !changed);
+
+    // Without a work folder it still applies, for this session, and says it wasn't saved.
+    Director d3;
+    Controller c3(d3);
+    bool ch = false;
+    CHECK(c3.handle(measure, std::strlen(measure), ctx, ch).find("Not saved") != std::string::npos && ch);
+    CHECK(c3.fittedShape(ctx.aircraft).measured);
+}
+
 void testAircraftShape() {
     g_test = "aircraft: shape estimated from the simulator's readings";
     AircraftReadings r;
@@ -735,6 +863,8 @@ int main() {
     testDirectorReplace();
     testController();
     testFiles();
+    testFitProfiles();
+    testControllerFit();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

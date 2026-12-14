@@ -422,6 +422,113 @@ describe('Shape', () => {
     expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
   });
 
+  it('measures the aircraft with the camera, keeps it, and forgets it', async () => {
+    bridge.setAircraft(FAKE_AIRCRAFT.a32nx);
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await tick(0);
+    expect(screen.getByText('37.6 m long, nose 15.8 m ahead · estimated')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    expect(screen.getByText('Now: length 37.6 m, nose 15.8 m ahead (estimated).')).toBeTruthy();
+
+    // The camera starts just outside the nose, level with it, and follows the buttons.
+    fireEvent.click(screen.getByRole('button', { name: 'Show the camera' }));
+    await tick(300);
+    const shown = bridge.sent.at(-1);
+    expect(shown).toMatchObject({
+      op: 'play',
+      measure: true,
+      take: {
+        id: 'measure-aircraft',
+        shots: [
+          {
+            keys: [
+              [0, 1, 16.8],
+              [0, 1, 16.8],
+            ],
+          },
+        ],
+      },
+    });
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 1 m' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Move the camera out 10 cm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move the camera down 20 cm' }));
+    expect(screen.getByText('13.9 m ahead, 0.8 m up')).toBeTruthy();
+    const sentBefore = bridge.sent.length;
+    await tick(300);
+    // One move for the clicks together.
+    expect(bridge.sent.length).toBe(sentBefore + 1);
+    expect(bridge.sent.at(-1)).toMatchObject({
+      take: {
+        shots: [
+          {
+            keys: [
+              [0, 0.8, 13.9],
+              [0, 0.8, 13.9],
+            ],
+          },
+        ],
+      },
+    });
+
+    // Then the tail, from behind.
+    fireEvent.click(screen.getByRole('button', { name: 'Tail' }));
+    await tick(300);
+    expect(bridge.sent.at(-1)).toMatchObject({
+      take: {
+        title: 'Measuring the tail',
+        shots: [
+          {
+            keys: [
+              [0, 2.3, -22.8],
+              [0, 2.3, -22.8],
+            ],
+          },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move the camera out 1 m' }));
+    expect(screen.getByText('Nose 13.9 m ahead · tail 23.8 m behind · length 37.7 m')).toBeTruthy();
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await tick(300);
+    expect(bridge.sent.at(-1)).toEqual({ op: 'fit', lengthM: 37.7, noseM: 13.9 });
+    expect(
+      screen.getByText('Saved. Takes now fit the FlyByWire A320neo as measured.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Now: length 37.7 m, nose 13.9 m ahead (measured).')).toBeTruthy();
+
+    // Leaving puts the view back.
+    const beforeBack = bridge.sent.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await tick(300);
+    expect(bridge.sent.slice(beforeBack)).toContainEqual({ op: 'stop' });
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByText('37.7 m long, nose 13.9 m ahead · measured')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Measure again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+    await tick(300);
+    expect(bridge.sent.at(-1)).toEqual({ op: 'fit', forget: true });
+    expect(screen.getByText('Now: length 37.6 m, nose 15.8 m ahead (estimated).')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
+  });
+
+  it('measures only parked', async () => {
+    bridge.setAircraft({ ...FAKE_AIRCRAFT.a32nx, onGround: false, groundSpeedKt: 250 });
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Show the camera' }).disabled,
+    ).toBe(true);
+    expect(screen.getByText(/Park the aircraft to measure it/)).toBeTruthy();
+  });
+
   it('makes a pack of imported takes, shares it as a code and saves it as a file', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);

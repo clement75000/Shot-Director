@@ -234,6 +234,7 @@ struct Module {
         logLine("INFO", "Shot Director %s starting (work folder '%s')", SD_VERSION, work.c_str());
         folder.setRoot(work);
         controller.setFolder(&folder);
+        logLine("INFO", "fit profiles: %d measured aircraft", static_cast<int>(controller.profiles().all().size()));
         // Made now, so the player finds them before the first export or import.
         folder.ensureDir(kExportsDir);
         folder.ensureDir(kInboxDir);
@@ -384,6 +385,8 @@ struct Module {
         bool statusChanged = false;
         const std::string reply = controller.handle(json, size, context, statusChanged);
         logLine("INFO", "command %.*s -> %s", static_cast<int>(size > 120 ? 120 : size), json, reply.c_str());
+        // A measurement saved or forgotten shows in the aircraft's log line.
+        if (statusChanged && readings.hasEyepoint) updateShape();
         if (fromCommBus) {
             fsCommBusCall(kReplyEvent, reply.c_str(), static_cast<unsigned int>(reply.size() + 1),
                           FsCommBusBroadcast_JS);
@@ -434,19 +437,22 @@ struct Module {
         for (int i = 0; i < count && i < kMaxEngines; ++i) readings.engines.push_back(metres(d.engines[i]));
         // 6DOF positions are relative to the eyepoint: this one, not the A32NX's.
         director.setEyepoint(readings.eyepoint);
+        context.aircraft.hasEyepoint = true;
+        context.aircraft.eyepoint = readings.eyepoint;
         updateShape();
     }
 
     /** Estimates the shape again from the readings, and logs it when it changes. */
     void updateShape() {
         context.aircraft.shape = estimateShape(readings);
-        char line[256];
+        const FittedShape fitted = controller.fittedShape(context.aircraft);
+        char line[320];
         std::snprintf(line, sizeof line,
                       "aircraft: wingspan %.2f m, engine type %d, %d engines, eyepoint (%.2f, %.2f, %.2f) -> "
-                      "length %.2f m, nose %.2f m",
+                      "length %.2f m, nose %.2f m%s",
                       readings.wingspanM, readings.engineType, static_cast<int>(readings.engines.size()),
-                      readings.eyepoint.x, readings.eyepoint.y, readings.eyepoint.z, context.aircraft.shape.lengthM,
-                      context.aircraft.shape.noseM);
+                      readings.eyepoint.x, readings.eyepoint.y, readings.eyepoint.z, fitted.shape.lengthM,
+                      fitted.shape.noseM, fitted.measured ? " (measured)" : "");
         if (loggedShape != line) {
             loggedShape = line;
             logLine("INFO", "%s", line);

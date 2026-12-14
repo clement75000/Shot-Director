@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { WORK_FOLDER_PATHS } from '../model/files.ts';
+import { alongLabel } from '../model/measure.ts';
 import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
+import type { Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { RingSetting } from './RingSetting.tsx';
 
@@ -21,6 +23,10 @@ interface Props {
   /** The aircraft flown now, by its ring key; `null` while none is known. */
   readonly ringKey: string | null;
   readonly onRing: (key: string, m: number) => void;
+  /** The aircraft flown now, for its length and nose; `null` while none is known. */
+  readonly aircraft: Status['aircraft'];
+  /** Opens Measure, for this aircraft's length and nose. */
+  readonly onMeasure: () => void;
   /** The module's version, when it answers. */
   readonly module: string | undefined;
   readonly onClose: () => void;
@@ -29,11 +35,21 @@ interface Props {
 const plural = (n: number, one: string): string => `${String(n)} ${one}${n === 1 ? '' : 's'}`;
 
 /**
- * Settings (docs/ux-flows.md, "Settings"): where the work folder is, what waits in its Inbox, and
- * the LOD ring of each aircraft. Opening the folder or picking a file needs Windows, which the
+ * Settings (docs/ux-flows.md, "Settings"): where the work folder is, what waits in its Inbox, the
+ * LOD ring of each aircraft, and the length and nose of this one (Measure). Opening the folder or picking a file needs Windows, which the
  * panel can't reach: App-Installer does that.
  */
-export function SettingsView({ onList, onInbox, rings, ringKey, onRing, module, onClose }: Props) {
+export function SettingsView({
+  onList,
+  onInbox,
+  rings,
+  ringKey,
+  onRing,
+  aircraft,
+  onMeasure,
+  module,
+  onClose,
+}: Props) {
   const [folder, setFolder] = useState<FolderList | { readonly error: string } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -128,6 +144,24 @@ export function SettingsView({ onList, onInbox, rings, ringKey, onRing, module, 
             if (ringKey !== null) onRing(ringKey, m);
           }}
         />
+        <div class="sd-ring" role="group" aria-label="Length and nose of this aircraft">
+          <div class="sd-ring-text">
+            <span class="sd-label">Fit</span>
+            <span class="sd-muted sd-ring-for">
+              {aircraft?.lengthM && aircraft.noseM !== undefined
+                ? `${aircraft.lengthM.toFixed(1)} m long, nose ${alongLabel(aircraft.noseM)} · ${aircraft.fit === 'measured' ? 'measured' : 'estimated'}`
+                : 'Waiting for the aircraft'}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="sd-btn sd-btn--secondary"
+            disabled={ringKey === null}
+            onClick={onMeasure}
+          >
+            {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
+          </button>
+        </div>
         {others.length > 0 && (
           <ul class="sd-settings-rings" aria-label="Rings set for other aircraft">
             {others.map((k) => (

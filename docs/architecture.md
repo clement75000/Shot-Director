@@ -68,6 +68,15 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   axis by axis (`docs/take-format.md`, `fit`). On the A32NX this is the identity, so the presets
   play as made. MSFS 2020 returns zeros for `CONTACT POINT POSITION`, and has no SimVar for the
   length.
+
+  The estimate can be metres off: an aircraft's `eyepoint` need not be where its pilot sits (the
+  A32NX puts it 0.3 m behind the nose tip and moves its pilot camera 2.3 m aft with `InitialXyz`).
+  So the player can **measure** the aircraft (Settings → Measure): Shot Director's camera looks
+  along the fuselage, and the player moves it until it just touches the nose, then the tail. The
+  module keeps the result per aircraft type in `fit-profiles.json` (`core/fit_profiles`), tied to
+  the eyepoint it was measured with, since two aircraft of one type can differ there. A
+  measurement is made in the frame takes play in, so it is right whatever the eyepoint is.
+
 - **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
@@ -112,6 +121,8 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 10, "op": "export", "file": "my-orbit.sdtake", "text": "{…}\n" }
 { "v": 1, "id": 11, "op": "inbox" }
 { "v": 1, "id": 12, "op": "folder" }
+{ "v": 1, "id": 13, "op": "fit", "lengthM": 38, "noseM": 13.6 }
+{ "v": 1, "id": 14, "op": "fit", "forget": true }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -129,6 +140,11 @@ Reply (`SD_REPLY`; CommBus only):
 2 MB, by name, up to 4 MB in all. `folder` lists the take files in both folders, by name, without
 reading them (for Settings).
 
+`fit` keeps the flown aircraft's measured length and nose (Measure in Settings) in the work
+folder's `fit-profiles.json`, and `forget` drops it; takes then fit to the measurement instead of
+the estimate. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
+parked (instead of 1.5 m), so the measuring camera reaches a propeller's spinner.
+
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 
 ```jsonc
@@ -136,7 +152,8 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "v": 1, "module": "0.1.0",
   "sim": { "connected": true },
   "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
-                "lengthM": 37.59, "noseM": 17.5 } | null,
+                "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
+                "eyeHeightM": 1.33 } | null,
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
   "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
 }
