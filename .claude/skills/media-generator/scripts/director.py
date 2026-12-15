@@ -20,12 +20,13 @@ speed, aircraft type), send `play` to the "ShotDirector.Command" client data are
 "ShotDirector.Status", wait for it to end, and log it. Client data gets no reply: a take that never
 shows as playing within 4 s was refused (the module's shot-director.log says why).
 
-Writes <project>/logs/director.shots.jsonl, one line per shot:
+Files are named after the shot list (`"name"`, default the shot list's file name), so each pass
+keeps its own: <project>/logs/<name>.shots.jsonl, one line per shot:
   {name, take, t0, t1, reason, aircraft, onGround, groundSpeedKt}
-  t0/t1 = seconds into raw/director.mp4 (with --record) or into the run; reason = finished | stopped
+  t0/t1 = seconds into raw/<name>.mp4 (with --record) or into the run; reason = finished | stopped
   | viewPicked | notShown | replaced | error | outOfRing | refused | skipped (when never met).
-With --record: raw/director.mkv (ddagrab + NVENC, above-normal priority, no mouse), raw/director.wav
-(audio_rec.py, if the venv out/media/.venv exists), muxed to raw/director.mp4.
+With --record: raw/<name>.mkv (ddagrab + NVENC, above-normal priority, no mouse), raw/<name>.wav
+(audio_rec.py, if the venv out/media/.venv exists), muxed to raw/<name>.mp4.
 
 It never touches the aircraft and only moves the camera through Shot Director. Stop early with
 Ctrl+C: the take in progress is stopped and the recording closed properly.
@@ -55,6 +56,7 @@ plan = json.load(open(args[0], encoding="utf-8"))
 project = plan["project"]
 if not os.path.isabs(project):
     project = os.path.join(REPO, project)
+name = plan.get("name") or os.path.splitext(os.path.basename(args[0]))[0]
 takes_dir = plan.get("takesDir") or os.path.join(project, "takes")
 os.makedirs(os.path.join(project, "logs"), exist_ok=True)
 os.makedirs(os.path.join(project, "raw"), exist_ok=True)
@@ -154,12 +156,12 @@ if RECORD:
     grab = f"ddagrab=output_idx={plan.get('outputIdx', 0)}:framerate=30:draw_mouse=0"
     video = subprocess.Popen(
         [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", grab,
-         "-c:v", "h264_nvenc", "-preset", "p4", "-cq", "21", "-bf", "0", os.path.join(raw, "director.mkv")],
+         "-c:v", "h264_nvenc", "-preset", "p4", "-cq", "21", "-bf", "0", os.path.join(raw, f"{name}.mkv")],
         stdin=subprocess.PIPE, creationflags=0x8000)  # ABOVE_NORMAL_PRIORITY_CLASS
     video_start = time.time()
     rec = os.path.join(HERE, "audio_rec.py")
     if os.path.exists(AUDIO_PY) and os.path.exists(rec):
-        audio = subprocess.Popen([AUDIO_PY, "-I", rec, os.path.join(raw, "director.wav"),
+        audio = subprocess.Popen([AUDIO_PY, "-I", rec, os.path.join(raw, f"{name}.wav"),
                                   plan.get("audioDevice", "Speakers")],
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         def read_audio():  # "audio-start <epoch ms>" comes with the first sound, maybe late
@@ -186,7 +188,7 @@ def stop_recording():
     for p in (video, audio):
         if p:
             p.wait(timeout=60)
-    mkv, wav, mp4 = (os.path.join(raw, f"director.{x}") for x in ("mkv", "wav", "mp4"))
+    mkv, wav, mp4 = (os.path.join(raw, f"{name}.{x}") for x in ("mkv", "wav", "mp4"))
     cmd = [shutil.which("ffmpeg") or "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", mkv]
     if audio and os.path.exists(wav):
         offset = (audio_start - video_start) if audio_start else 0
@@ -197,7 +199,7 @@ def stop_recording():
 
 
 # The shots ------------------------------------------------------------------------------------
-out = open(os.path.join(project, "logs", "director.shots.jsonl"), "a", encoding="utf-8")
+out = open(os.path.join(project, "logs", f"{name}.shots.jsonl"), "a", encoding="utf-8")
 pump(2)
 if not status:
     log("no status from Shot Director: is the module installed and a flight loaded?")
