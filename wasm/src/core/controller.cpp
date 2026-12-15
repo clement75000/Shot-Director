@@ -52,8 +52,10 @@ std::string Controller::fit(int id, const JsonValue& cmd, const Context& context
     bool fitsNow = false;
     if (const JsonValue* list = cmd.get("profiles")) {
         // Shared profiles (a .sdfit file or share code): for any aircraft, flown now or not.
-        if (!list->isArray() || list->items().empty() || list->items().size() > kMaxFitProfiles) {
-            return reply(id, false, "No aircraft measurements to keep.");
+        if (!list->isArray() || list->items().empty()) return reply(id, false, "No aircraft measurements to keep.");
+        if (list->items().size() > kMaxFitProfiles) {
+            return reply(id, false, "Too many aircraft measurements at once: " + std::to_string(kMaxFitProfiles) +
+                                        " at most.");
         }
         FitProfiles incoming;
         for (const JsonValue& item : list->items()) {
@@ -200,6 +202,13 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         const std::string mismatch =
             takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt, context.aircraft.model);
         if (!mismatch.empty()) return reply(id, false, mismatch);
+        // Our camera is placed from the eyepoint: until this aircraft's is read, it would be the
+        // last aircraft's (or a guess), metres off along this one.
+        bool movesCamera = false;
+        for (const Shot& shot : take.shots) movesCamera = movesCamera || shot.kind != ShotKind::View;
+        if (movesCamera && !context.aircraft.hasEyepoint) {
+            return reply(id, false, "The aircraft is still loading: try again in a moment.");
+        }
         RunOptions options;
         if (const JsonValue* hold = cmd.get("holdSec")) {
             options.hasHold = hold->isNumber();

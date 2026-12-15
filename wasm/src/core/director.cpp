@@ -110,6 +110,7 @@ void Director::writeView(const CameraReading& view, double wallSec, std::vector<
     settle_.untilWall = wallSec + kViewGraceSec;
     settle_.rewrites = kModeRewrites;
     settle_.echoed = false;
+    settle_.hasFallback = false;
 }
 
 void Director::end(EndReason reason, bool restore, double wallSec, std::vector<SimCommand>* out) {
@@ -146,27 +147,47 @@ void Director::onTick(double wallSec, std::vector<SimCommand>& out) {
 void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, const CameraReading& camera,
                        std::vector<SimCommand>& out) {
     lastCamera_ = camera;
+    bool picked = false;
     if (settle_.active) {
         // Found live (MSFS 2020, A32NX): after a mode change the simulator reads our view for one
         // frame, then falls back to that mode's default or last view (fixed 0 above the tail for
         // window 13, seat 4 for seat 1), which showed until the 300 ms rewrite. Written again on
         // the frame that first reads the new mode (to land with the fallback), then on any frame
-        // that reads another view, so it shows for a frame at most.
+        // that reads the fallback again, so it shows for a frame at most. The fallback is the
+        // first other view the mode reads: a second one is the player's pick, and is not fought.
         if (wallSec > settle_.untilWall || settle_.rewrites <= 0) {
             settle_.active = false;
-        } else if (camera.state == settle_.view.state && !settle_.echoed) {
-            settle_.echoed = true;
-            SimCommand c;
-            c.kind = SimCommand::Kind::WriteView;
-            c.view = settle_.view;
-            out.push_back(c);
-        } else if (camera.state == settle_.view.state && !sameView(camera, settle_.view)) {
-            --settle_.rewrites;
-            SimCommand c;
-            c.kind = SimCommand::Kind::WriteView;
-            c.view = settle_.view;
-            out.push_back(c);
+        } else if (camera.state == settle_.view.state) {
+            bool write = false;
+            if (!settle_.echoed) {
+                settle_.echoed = true;
+                write = true;
+            } else if (!sameView(camera, settle_.view)) {
+                if (!settle_.hasFallback || sameView(camera, settle_.fallback)) {
+                    --settle_.rewrites;
+                    write = true;
+                } else {
+                    picked = true;
+                }
+            }
+            if (!sameView(camera, settle_.view) && !settle_.hasFallback) {
+                settle_.hasFallback = true;
+                settle_.fallback = camera;
+            }
+            if (picked) {
+                settle_.active = false;
+                pending_.clear();  // the timed rewrites would fight the pick too
+            } else if (write) {
+                SimCommand c;
+                c.kind = SimCommand::Kind::WriteView;
+                c.view = settle_.view;
+                out.push_back(c);
+            }
         }
+    }
+    if (picked && run_) {
+        end(EndReason::ViewPicked, false, wallSec, &out);
+        return;
     }
     if (!run_) return;
     if (stopRequested_) {
