@@ -81,22 +81,25 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   };
   /**
    * The camera a take's first frame shows: an aircraft view (an index past the aircraft's last
-   * shows its last, as in the simulator), or ours.
+   * shows its last, as in the simulator), or ours. `asked` is what the simulator reports for a
+   * frame after the write: the view asked for, even one it does not have.
    */
-  const cameraFor = (take: Take): NonNullable<Status['camera']> => {
+  const cameraFor = (take: Take, asked = false): NonNullable<Status['camera']> => {
     const first = take.shots[0];
     if (first?.kind !== 'view') return { state: 7, view: null };
     const counts = status.aircraft?.views;
     const { type, index } = first.view;
-    // The counts are an upper bound: like the A310 (6 counted, 4 seats), seats past 4 show the 4th.
+    // The counts are an upper bound: seats past the 4th show the 4th (the A310 counts 6).
     const last = counts ? (type === 'pilot' ? Math.min(4, counts.pilot) : counts[type] - 1) : 99;
     const shown = Math.max(type === 'pilot' ? 1 : 0, Math.min(index, last));
     return {
       state: type === 'fixed' ? 5 : type === 'externalQuickview' ? 3 : 2,
       view: type,
-      index: shown,
+      index: asked ? index : shown,
     };
   };
+  /** The camera the next status shows, after the echo of a write. */
+  let nextCamera: Status['camera'] | null = null;
   let playing: { take: Take; startedAt: number; durationSec: number; scale: number } | null = null;
   let id = 0;
   let seq = 0;
@@ -147,11 +150,16 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
       };
     }
     for (const listener of listeners) listener(status);
+    if (nextCamera) {
+      status = { ...status, camera: nextCamera };
+      nextCamera = null;
+    }
   };
 
   const end = (reason: EndReason): void => {
     if (!playing) return;
     seq += 1;
+    nextCamera = null;
     status = {
       ...status,
       camera: COCKPIT,
@@ -200,7 +208,8 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
             durationSec: run.durationSec,
             scale: run.scale,
           };
-          status = { ...status, camera: cameraFor(command.take) };
+          status = { ...status, camera: cameraFor(command.take, true) };
+          nextCamera = cameraFor(command.take);
           publish();
           return Promise.resolve(reply(true));
         }

@@ -7,9 +7,11 @@ import { VIEW_MAPS_KEY, savedViewMaps } from '../model/views.ts';
 import type { Command } from '../protocol.ts';
 import { memoryStore, type KeyValueStore } from '../storage.ts';
 import { App } from './App.tsx';
-import { SCAN_WAIT_MS } from './ViewsView.tsx';
+import { SCAN_SHOWN_MS, SCAN_WAIT_MS } from './ViewsView.tsx';
 
 let clock = 0;
+/** Long enough for the camera to hold a view. */
+const HELD = SCAN_SHOWN_MS + 300;
 let bridge: FakeBridge;
 let store: KeyValueStore;
 
@@ -25,11 +27,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Lets `ms` pass, rendering after each status (an act batches its renders). */
 const tick = async (ms: number) => {
-  await act(async () => {
-    clock += ms;
-    await vi.advanceTimersByTimeAsync(ms);
-  });
+  for (let left = ms; left > 0; left -= 250) {
+    const step = Math.min(250, left);
+    await act(async () => {
+      clock += step;
+      await vi.advanceTimersByTimeAsync(step);
+    });
+  }
 };
 const click = (name: string | RegExp) => {
   fireEvent.click(screen.getByRole('button', { name }));
@@ -67,23 +73,25 @@ describe('Views', () => {
   it('scans the views one by one, skipping those that are not there', async () => {
     await openViews();
     click('Scan the aircraft’s views one by one');
-    await tick(300);
+    await tick(HELD);
     // Seat 1 shows: named from the built-in map, ready to keep.
     expect(screen.getByLabelText<HTMLInputElement>('Seat 1 · 1 of 19').value).toBe('Pilot');
     click('Keep');
-    await tick(300);
+    await tick(HELD);
     fireEvent.input(screen.getByLabelText('Seat 2 · 2 of 19'), { target: { value: 'Close' } });
     click('Keep');
-    await tick(300);
+    await tick(HELD);
     click('Skip');
-    await tick(300);
+    await tick(HELD);
     click('Skip');
+    // Seats 5 and 6 are counted but show the 4th. The simulator reports the seat asked for during
+    // a frame: that is not showing it. Skipped after a wait.
     await tick(300);
-    // Seats 5 and 6 are counted but show the 4th: skipped after a wait.
     expect(screen.getByText('Looking for Seat 5…')).toBeTruthy();
     await tick(SCAN_WAIT_MS);
     expect(screen.getByText('Looking for Seat 6…')).toBeTruthy();
-    await tick(SCAN_WAIT_MS + 300);
+    // Fixed camera 0 shows: named once held.
+    await tick(SCAN_WAIT_MS + HELD);
     const fixed0 = screen.getByLabelText<HTMLInputElement>('Fixed camera 0 · 7 of 19');
     expect(fixed0.value).toBe('Tail');
     click('Stop scan');

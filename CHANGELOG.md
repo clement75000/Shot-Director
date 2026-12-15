@@ -49,6 +49,11 @@ workflow publishes the section whose heading matches the tag.
   view on screen or scans them all, and shares the map as an `.sdviews` file or an `SD1.` code. An
   aircraft without the view gets a still camera standing in. Seats & windows and Exterior cams now
   play on any aircraft.
+- Walk-around, Engine and Wing view play on any aircraft: drawn for the A320 family, they are
+  rebuilt elsewhere from the Shape templates on the flown aircraft's size (Wing view becomes its
+  left-window view).
+- **Views** scan: a view counts as shown once the camera holds it for a second (the simulator
+  reports a seat it doesn't have for one frame before showing another).
 - Sequences (Shape a take → Sequence…): string the aircraft's views and library takes into one
   take, with cuts or glides between camera moves.
 - The status gives the camera now and how many views of each type the aircraft has. Aircraft that

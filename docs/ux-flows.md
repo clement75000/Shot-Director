@@ -24,7 +24,9 @@ already does.
 ```
 
 1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take. When nothing
-   fits, **Show all takes** says why each one can't play.
+   fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
+   drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
+   Engine templates on its size, and Wing view plays its left-window view.
 2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
    progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
    card says "Status lost: Stop may not reach it".
@@ -199,7 +201,8 @@ another ([roles](take-format.md#view)).
 - **Scan** shows every seat from 1, then every fixed camera from 0, as many as the simulator counts
   (`CAMERA VIEW TYPE AND INDEX MAX`), and asks for each one: **Keep**, **Skip** or **Stop scan**.
   The counts are an upper bound: a view the camera never reaches within 2.5 s (an index past the
-  last shows the last) is skipped.
+  last shows the last) is skipped. A view counts as reached once the camera holds it for a
+  second: the simulator reports a seat it doesn't have for one frame before it shows another.
 - **Show**, **Edit** and **Remove** on each view. A role belongs to one view: giving it to another
   takes it from the first.
 - **Share** gives the map's `SD1.` code and **Save file** (`Exports/<aircraft>-views.sdviews`);

@@ -44,6 +44,11 @@ interface Props {
 
 /** How long a scan waits for a view to show before it takes the view for one that isn't there. */
 export const SCAN_WAIT_MS = 2500;
+/**
+ * How long the camera must hold a view before it counts as shown. Asked for a view it does not
+ * have, the simulator reports it for a frame, then the one it shows instead.
+ */
+export const SCAN_SHOWN_MS = 1000;
 
 const NAME_ID = 'sd-view-name';
 
@@ -63,6 +68,8 @@ interface Scan {
   readonly found: number;
   /** When the step's view was asked for (ms). */
   readonly since: number;
+  /** Since when the camera has shown it without a break (ms), or null. */
+  readonly seen: number | null;
 }
 
 /**
@@ -122,19 +129,24 @@ export function ViewsView({
         onStop();
         return;
       }
-      setScan({ ...from, at, phase: 'showing', found, since: now() });
+      setScan({ ...from, at, phase: 'showing', found, since: now(), seen: null });
       onShow(next, viewPlace(next));
     },
     [onShow, onStop, now],
   );
-  // The camera shows the step's view: name it.
-  if (scan?.phase === 'showing' && step && showsView(status, step)) {
-    setScan({ ...scan, phase: 'naming' });
-    setDraft(draftFor(step));
+  // The camera holds the step's view: name it.
+  if (scan?.phase === 'showing' && step) {
+    const shows = showsView(status, step);
+    if (!shows && scan.seen !== null) setScan({ ...scan, seen: null });
+    else if (shows && scan.seen === null) setScan({ ...scan, seen: now() });
+    else if (shows && scan.seen !== null && now() - scan.seen >= SCAN_SHOWN_MS) {
+      setScan({ ...scan, phase: 'naming' });
+      setDraft(draftFor(step));
+    }
   }
   // It never shows: skip it. (Status comes several times a second: wait from when it was asked.)
   useEffect(() => {
-    if (scan?.phase !== 'showing') return;
+    if (scan?.phase !== 'showing' || scan.seen !== null) return;
     const timer = setTimeout(
       () => {
         advance(scan, scan.found);
@@ -151,7 +163,7 @@ export function ViewsView({
     const first = steps[0];
     if (!first) return;
     setSharing(false);
-    setScan({ steps, at: 0, phase: 'showing', found: 0, since: now() });
+    setScan({ steps, at: 0, phase: 'showing', found: 0, since: now(), seen: null });
     onShow(first, viewPlace(first));
   };
   const stopScan = (): void => {
@@ -269,7 +281,8 @@ export function ViewsView({
               {onScreen
                 ? `On screen: ${viewPlace(onScreen)}${known(onScreen.type, onScreen.index) ? ` (${known(onScreen.type, onScreen.index)?.name ?? ''})` : ''}.`
                 : 'Pick a cockpit seat or a fixed camera in the simulator to name it.'}
-              {scanSize > 0 && ` Scan shows its ${String(scanSize)} seats and cameras one by one.`}
+              {scanSize > 0 &&
+                ` Scan shows its seats and cameras one by one: up to ${String(scanSize)}.`}
             </p>
           )}
           <ul class="sd-rows" aria-label="Named views">
