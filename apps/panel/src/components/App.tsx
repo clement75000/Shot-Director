@@ -4,6 +4,7 @@ import {
   type FitProfile,
   type ShareableDocument,
   type Take,
+  type ViewMap,
 } from '@shot-director/take-format';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
@@ -31,6 +32,13 @@ import {
   type Rings,
 } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
+import {
+  currentViews,
+  mergeViewMaps,
+  savedViewMaps,
+  takeForPlay,
+  viewTake,
+} from '../model/views.ts';
 import type { KeyValueStore } from '../storage.ts';
 import { ExchangeView } from './ExchangeView.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
@@ -42,7 +50,9 @@ import { PackView } from './PackView.tsx';
 import { SettingsView, type FolderList } from './SettingsView.tsx';
 import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
+import { SequenceView } from './SequenceView.tsx';
 import { TakeList } from './TakeList.tsx';
+import { ViewsView } from './ViewsView.tsx';
 
 interface Props {
   readonly bridge: Bridge;
@@ -68,6 +78,8 @@ type Screen =
   | { readonly kind: 'shape'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'settings' }
   | { readonly kind: 'measure' }
+  | { readonly kind: 'views' }
+  | { readonly kind: 'sequence' }
   | { readonly kind: 'exchange' }
   | { readonly kind: 'pack' };
 
@@ -75,7 +87,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const { status, silent } = useStatus(bridge);
   const saved = useMemo(() => savedLibrary(store), [store]);
   const savedRingList = useMemo(() => savedRings(store), [store]);
+  const savedViews = useMemo(() => savedViewMaps(store), [store]);
   const [rings, setRings] = useState<Rings>({});
+  const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
   const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
   const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ kind: 'library' });
@@ -110,9 +124,12 @@ export function App({ bridge, store, now = Date.now }: Props) {
         // Any ring set before the store answered wins over the stored one.
         const storedRings = savedRingList.load();
         setRings((current) => ({ ...storedRings, ...current }));
+        // Maps named before the store answered win over the stored ones.
+        const storedViews = savedViews.load();
+        setViewMaps((current) => mergeViewMaps(storedViews, current));
         setLoaded(true);
       }),
-    [store, saved, savedRingList],
+    [store, saved, savedRingList, savedViews],
   );
   useEffect(() => {
     if (loaded) saved.save(entries);
@@ -120,6 +137,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
   useEffect(() => {
     if (loaded) savedRingList.save(rings);
   }, [savedRingList, rings, loaded]);
+  useEffect(() => {
+    if (loaded) savedViews.save(viewMaps);
+  }, [savedViews, viewMaps, loaded]);
 
   // The LOD ring of the aircraft flown now: Shape warns past it, and fixed cameras let go there.
   const ringKey = aircraftKey(status);
@@ -156,7 +176,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const playTake = (take: Take): void => {
     setNotice(null);
     setStartingId(take.id);
-    void bridge.send({ op: 'play', take, holdSec, maxDistanceM: ringM }).then((reply) => {
+    // Views with a role play this aircraft's view of it (its map), or a stand-in.
+    const played = takeForPlay(take, status, viewMaps);
+    void bridge.send({ op: 'play', take: played, holdSec, maxDistanceM: ringM }).then((reply) => {
       setStartingId(null);
       if (!reply.ok) setNotice({ text: reply.error ?? 'The take could not start.', tone: 'bad' });
     });
@@ -171,6 +193,12 @@ export function App({ bridge, store, now = Date.now }: Props) {
     });
   };
   const aircraftName = ringKey === null ? null : ringLabel(ringKey);
+  const named = currentViews(status, viewMaps);
+  const viewsText = !status?.aircraft
+    ? 'Waiting for the aircraft'
+    : named.views.length === 0
+      ? 'None named: takes stand in for them'
+      : `${String(named.views.length)} named · ${named.builtIn ? 'built in' : 'yours'}`;
   const sendFit = (
     command: { op: 'fit'; lengthM: number; noseM: number } | { op: 'fit'; forget: true },
     done: string,
@@ -246,6 +274,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
       if (!reply.ok) return { ok: false, text: reply.error ?? 'The Inbox could not be read.' };
       const result = readInbox(reply.files ?? [], reply.skipped ?? []);
       if (result.takes.length > 0) imported(result.takes);
+      if (result.viewMaps.length > 0)
+        setViewMaps((current) => mergeViewMaps(current, result.viewMaps));
       const model = status?.aircraft?.model;
       if (result.profiles.length === 0) return inboxMessage(result, model);
       return keepFits(result.profiles).then((fits) => inboxMessage(result, model, fits));
@@ -268,7 +298,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
       },
     });
   };
-  const saveShaped = (take: Take, shape: ShapeRecipe): void => {
+  const saveShaped = (take: Take, shape?: ShapeRecipe): void => {
     setEntries((current) => upsertEntry(current, entry('mine', take, shape)));
     setScreen({ kind: 'library' });
     const fitsNow = availability(take, status);
@@ -307,6 +337,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
         <ExchangeView
           onImport={imported}
           onImportFit={(fit) => keepFits(fit.aircraft)}
+          onImportViews={(file) => {
+            setViewMaps((current) => mergeViewMaps(current, file.aircraft));
+          }}
           onInbox={importInbox}
           onList={listFolder}
           model={status?.aircraft?.model}
@@ -344,6 +377,36 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setScreen({ kind: 'settings' });
           }}
         />
+      ) : screen.kind === 'sequence' ? (
+        <SequenceView
+          status={status}
+          entries={entries}
+          maps={viewMaps}
+          holdSec={holdSec}
+          onPreview={playTake}
+          onSave={(take) => {
+            saveShaped(take);
+          }}
+          onClose={() => {
+            setScreen({ kind: 'library' });
+          }}
+          now={now}
+        />
+      ) : screen.kind === 'views' ? (
+        <ViewsView
+          status={status}
+          aircraftKey={ringKey}
+          maps={viewMaps}
+          onMaps={setViewMaps}
+          onShow={(view, name) => {
+            playTake(viewTake(view, name));
+          }}
+          onStop={stop}
+          onSave={saveFile}
+          onClose={() => {
+            setScreen({ kind: 'settings' });
+          }}
+        />
       ) : screen.kind === 'settings' ? (
         <SettingsView
           onList={listFolder}
@@ -361,6 +424,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
           onMeasure={() => {
             setScreen({ kind: 'measure' });
           }}
+          onViews={() => {
+            setScreen({ kind: 'views' });
+          }}
+          viewsText={viewsText}
           module={silent ? undefined : status?.module}
           onClose={() => {
             setScreen({ kind: 'library' });
@@ -377,6 +444,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
           onSave={saveShaped}
           onClose={() => {
             setScreen({ kind: 'library' });
+          }}
+          onSequence={() => {
+            goTo({ kind: 'sequence' });
           }}
           now={now}
         />
@@ -427,6 +497,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
           >
             Shape a take
           </button>
+
           <button
             type="button"
             class="sd-btn sd-btn--secondary sd-settings-open"

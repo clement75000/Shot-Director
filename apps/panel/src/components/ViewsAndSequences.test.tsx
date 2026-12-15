@@ -1,0 +1,220 @@
+import { decodeShareCode, encodeShareCode, viewsFile, type Take } from '@shot-director/take-format';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FAKE_AIRCRAFT, createFakeBridge, type FakeBridge } from '../fake-bridge.ts';
+import { savedLibrary } from '../model/saved.ts';
+import { VIEW_MAPS_KEY, savedViewMaps } from '../model/views.ts';
+import type { Command } from '../protocol.ts';
+import { memoryStore, type KeyValueStore } from '../storage.ts';
+import { App } from './App.tsx';
+import { SCAN_WAIT_MS } from './ViewsView.tsx';
+
+let clock = 0;
+let bridge: FakeBridge;
+let store: KeyValueStore;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  clock = 0;
+  bridge = createFakeBridge(() => clock);
+  store = memoryStore();
+});
+afterEach(() => {
+  cleanup();
+  bridge.dispose();
+  vi.useRealTimers();
+});
+
+const tick = async (ms: number) => {
+  await act(async () => {
+    clock += ms;
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+};
+const click = (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const lastPlayed = (): Take => {
+  const play = bridge.sent.findLast((c): c is Extract<Command, { op: 'play' }> => c.op === 'play');
+  if (!play) throw new Error('nothing played');
+  return play.take;
+};
+const views = (take: Take) =>
+  take.shots.map((s) => (s.kind === 'view' ? `${s.view.type} ${String(s.view.index)}` : s.kind));
+
+/** The A310 loaded, with the app open on Views. */
+const openViews = async () => {
+  render(<App bridge={bridge} store={store} now={() => 1000} />);
+  await act(() => {
+    bridge.setAircraft(FAKE_AIRCRAFT.a310);
+  });
+  await tick(300);
+  click('Settings');
+  click('Name this aircraft’s views');
+};
+
+describe('Views', () => {
+  it('starts from the built-in map of the aircraft', async () => {
+    await openViews();
+    expect(screen.getByRole('region', { name: 'The A310' })).toBeTruthy();
+    expect(screen.getByText('17 views · built in')).toBeTruthy();
+    expect(screen.getByText('Right window · Fixed camera 11')).toBeTruthy();
+    click('Show Porthole 01');
+    await tick(300);
+    expect(views(lastPlayed())).toEqual(['fixed 11']);
+  });
+
+  it('scans the views one by one, skipping those that are not there', async () => {
+    await openViews();
+    click('Scan the aircraft’s views one by one');
+    await tick(300);
+    // Seat 1 shows: named from the built-in map, ready to keep.
+    expect(screen.getByLabelText<HTMLInputElement>('Seat 1 · 1 of 19').value).toBe('Pilot');
+    click('Keep');
+    await tick(300);
+    fireEvent.input(screen.getByLabelText('Seat 2 · 2 of 19'), { target: { value: 'Close' } });
+    click('Keep');
+    await tick(300);
+    click('Skip');
+    await tick(300);
+    click('Skip');
+    await tick(300);
+    // Seats 5 and 6 are counted but show the 4th: skipped after a wait.
+    expect(screen.getByText('Looking for Seat 5…')).toBeTruthy();
+    await tick(SCAN_WAIT_MS);
+    expect(screen.getByText('Looking for Seat 6…')).toBeTruthy();
+    await tick(SCAN_WAIT_MS + 300);
+    const fixed0 = screen.getByLabelText<HTMLInputElement>('Fixed camera 0 · 7 of 19');
+    expect(fixed0.value).toBe('Tail');
+    click('Stop scan');
+    await tick(300);
+    expect(bridge.sent.at(-1)).toEqual({ op: 'stop' });
+    // Keeping a view copies the built-in map: the player's now, with the new name.
+    expect(screen.getByText('17 views · yours')).toBeTruthy();
+    expect(screen.getByText('Close')).toBeTruthy();
+    const kept = savedViewMaps(store).load();
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.model).toBe('A310');
+    expect(kept[0]?.views.find((v) => v.type === 'pilot' && v.index === 2)?.name).toBe('Close');
+  });
+
+  it('names the view on screen and what it shows', async () => {
+    await openViews();
+    click('Show Light');
+    await tick(300);
+    click('Name the view on screen');
+    fireEvent.input(screen.getByLabelText('Fixed camera 8'), { target: { value: 'Nose light' } });
+    click('Left engine');
+    click('Keep');
+    expect(screen.getByText('Left engine · Fixed camera 8')).toBeTruthy();
+    // The A310's left engine now plays this view.
+    click('Back');
+    click('Back to takes');
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    click('Play Exterior cams');
+    await tick(300);
+    expect(views(lastPlayed())).toEqual([
+      'fixed 0',
+      'fixed 1',
+      'fixed 8',
+      'fixed 3',
+      'fixed 9',
+      'fixed 2',
+    ]);
+  });
+
+  it('shares the map as a code, and forgets the player’s names', async () => {
+    await openViews();
+    click('Show Light');
+    await tick(300);
+    click('Name the view on screen');
+    click('Left engine');
+    click('Keep');
+    click('Share');
+    const code = screen.getByLabelText<HTMLInputElement>('Share code for “A310 views”');
+    const decoded = decodeShareCode(code.value);
+    expect(decoded.ok && decoded.value.kind).toBe('views');
+    click('Forget your names for the A310');
+    expect(screen.getByText('17 views · built in')).toBeTruthy();
+    expect(store.get(VIEW_MAPS_KEY)).toBe(JSON.stringify({ v: 1, maps: [] }));
+  });
+});
+
+describe('Roles', () => {
+  it('play the flown aircraft’s own views, or stand-ins', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.a310);
+    });
+    await tick(300);
+    click('Play Seats & windows');
+    await tick(300);
+    expect(views(lastPlayed())).toEqual(['pilot 1', 'pilot 4', 'fixed 11', 'fixed 12', 'pilot 1']);
+    // A Cessna 172 has no window views: still cameras stand in.
+    await act(() => {
+      bridge.setAircraft({ ...FAKE_AIRCRAFT.cessna, model: 'ZZZZ' });
+    });
+    await tick(300);
+    click('Play Seats & windows');
+    await tick(300);
+    expect(views(lastPlayed())).toEqual(['pilot 1', 'pilot 1', 'path', 'path', 'pilot 1']);
+  });
+
+  it('come in shared codes', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    click('Import and share');
+    const map = { model: 'ZZZZ', views: [{ name: 'Cabin', type: 'fixed' as const, index: 3 }] };
+    const field = screen.getByLabelText('Share code');
+    fireEvent.input(field, { target: { value: encodeShareCode(viewsFile([map])) } });
+    fireEvent.submit(field.closest('form')!);
+    expect(screen.getByRole('status').textContent).toBe('Added the views of the ZZZZ.');
+    await tick(0);
+    expect(savedViewMaps(store).load()).toEqual([map]);
+  });
+});
+
+describe('Sequence', () => {
+  it('makes one take of views and takes, plays it and saves it', async () => {
+    render(<App bridge={bridge} store={store} now={() => 1000} />);
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.a310);
+    });
+    await tick(300);
+    click('Shape a take');
+    click('Make a sequence of views and takes');
+    click('Add the Captain view (Pilot)');
+    click('Add the Right window view (Porthole 01)');
+    click('Add a take');
+    click('Add Gate orbit');
+    click('Move Gate orbit up');
+    expect(screen.getByText('2. Gate orbit')).toBeTruthy();
+    click('Preview');
+    await tick(300);
+    // The orbit was made on an A320: on the A310 it draws an ellipse, kept as a path.
+    expect(views(lastPlayed())).toEqual(['pilot 1', 'path', 'fixed 11']);
+    fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Boarding' } });
+    click('Save to my takes');
+    await tick(300);
+    expect(screen.getByText('Saved “Boarding”.')).toBeTruthy();
+    const saved = savedLibrary(store).load();
+    expect(saved.map((e) => e.take.title)).toEqual(['Boarding']);
+    expect(saved[0]?.take.when).toEqual({ onGround: true, maxGroundSpeedKt: 2 });
+  });
+
+  it('removes steps, and needs one to play or save', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    click('Shape a take');
+    click('Make a sequence of views and takes');
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save to my takes' });
+    expect(save.disabled).toBe(true);
+    click('Add a take');
+    click('Add Gate orbit');
+    expect(screen.getByText('1. Gate orbit')).toBeTruthy();
+    expect(save.disabled).toBe(false);
+    click('Remove Gate orbit');
+    expect(screen.getByText('Add the aircraft’s views and takes below, in order.')).toBeTruthy();
+    expect(save.disabled).toBe(true);
+  });
+});

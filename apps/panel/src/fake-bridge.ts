@@ -41,6 +41,19 @@ export const FAKE_AIRCRAFT = {
       [-5.75, -1.5, 3],
       [5.75, -1.5, 3],
     ],
+    views: { pilot: 5, instrument: 40, quickview: 8, externalQuickview: 8, fixed: 19 },
+  },
+  /** As the module reads the A310 (2026-12-15): its views are mapped in the built-in maps. */
+  a310: {
+    title: 'A310-300 White Livery',
+    model: 'A310',
+    onGround: true,
+    groundSpeedKt: 0,
+    wingspanM: 43.9,
+    lengthM: 46.1,
+    noseM: 19.36,
+    fit: 'estimated',
+    views: { pilot: 6, instrument: 42, quickview: 8, externalQuickview: 8, fixed: 13 },
   },
   cessna: {
     title: 'Cessna 172',
@@ -56,13 +69,33 @@ export const FAKE_AIRCRAFT = {
 export function createFakeBridge(now: () => number = () => Date.now()): FakeBridge {
   const listeners = new Set<(status: Status) => void>();
   const sent: Command[] = [];
+  const COCKPIT: NonNullable<Status['camera']> = { state: 2, view: 'pilot', index: 1 };
   let status: Status = {
     v: 1,
     module: '0.0.0-preview',
     sim: { connected: true },
     aircraft: FAKE_AIRCRAFT.parked,
+    camera: COCKPIT,
     playing: null,
     last: null,
+  };
+  /**
+   * The camera a take's first frame shows: an aircraft view (an index past the aircraft's last
+   * shows its last, as in the simulator), or ours.
+   */
+  const cameraFor = (take: Take): NonNullable<Status['camera']> => {
+    const first = take.shots[0];
+    if (first?.kind !== 'view') return { state: 7, view: null };
+    const counts = status.aircraft?.views;
+    const { type, index } = first.view;
+    // The counts are an upper bound: like the A310 (6 counted, 4 seats), seats past 4 show the 4th.
+    const last = counts ? (type === 'pilot' ? Math.min(4, counts.pilot) : counts[type] - 1) : 99;
+    const shown = Math.max(type === 'pilot' ? 1 : 0, Math.min(index, last));
+    return {
+      state: type === 'fixed' ? 5 : type === 'externalQuickview' ? 3 : 2,
+      view: type,
+      index: shown,
+    };
   };
   let playing: { take: Take; startedAt: number; durationSec: number; scale: number } | null = null;
   let id = 0;
@@ -119,7 +152,12 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   const end = (reason: EndReason): void => {
     if (!playing) return;
     seq += 1;
-    status = { ...status, playing: null, last: { seq, takeId: playing.take.id, reason } };
+    status = {
+      ...status,
+      camera: COCKPIT,
+      playing: null,
+      last: { seq, takeId: playing.take.id, reason },
+    };
     playing = null;
     publish();
   };
@@ -162,6 +200,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
             durationSec: run.durationSec,
             scale: run.scale,
           };
+          status = { ...status, camera: cameraFor(command.take) };
           publish();
           return Promise.resolve(reply(true));
         }
@@ -178,7 +217,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           const names = (dir: string) =>
             [...files.keys()]
               .filter((path) =>
-                new RegExp(`^${dir}/[^/]+\\.(sdtake|sdpack|sdfit)$`, 'i').test(path),
+                new RegExp(`^${dir}/[^/]+\\.(sdtake|sdpack|sdfit|sdviews)$`, 'i').test(path),
               )
               .map((path) => path.slice(dir.length + 1))
               .sort();
@@ -231,7 +270,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           return Promise.resolve({ ...reply(true), profiles: [...profiles] });
         case 'inbox': {
           const inbox = [...files.entries()]
-            .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack|sdfit)$/i.test(path))
+            .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack|sdfit|sdviews)$/i.test(path))
             .map(([path, text]) => ({ name: path.slice('Inbox/'.length), text }))
             .sort((a, b) => (a.name < b.name ? -1 : 1));
           return Promise.resolve({ ...reply(true), files: inbox, skipped: [] });

@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
-import type { FitProfile, Take } from '@shot-director/take-format';
+import { cameraViewTypeSchema, type FitProfile, type Take } from '@shot-director/take-format';
 
 /**
  * The CommBus protocol between this panel and the WASM module (docs/architecture.md). JSON text,
- * version 1. The module's side is wasm/src/module/comm_bridge.cpp: change both together.
+ * version 1. The module's side is wasm/src/core/controller.cpp (and module.cpp): change them together.
  *
  * - The panel sends commands on `SD_CMD`.
  * - The module answers each command on `SD_REPLY` and pushes its state on `SD_STATUS` (on every
@@ -120,6 +120,28 @@ export const statusSchema = z.object({
       eyeHeightM: z.optional(z.number()),
       /** Its engines (`[x, y, z]`, metres from the reference point), engine 1 first: up to four. */
       engines: z.optional(z.array(z.tuple([z.number(), z.number(), z.number()]))),
+      /**
+       * How many views of each type it has (`CAMERA VIEW TYPE AND INDEX MAX`), once the module
+       * has read them. An upper bound: pilot views count from 1, and an index past the last one
+       * shows the last one.
+       */
+      views: z.optional(
+        z.object({
+          pilot: z.number(),
+          instrument: z.number(),
+          quickview: z.number(),
+          externalQuickview: z.number(),
+          fixed: z.number(),
+        }),
+      ),
+    }),
+  ),
+  /** The camera now: `CAMERA STATE`, and the aircraft view it shows (null for none). */
+  camera: z.optional(
+    z.object({
+      state: z.number(),
+      view: z.nullable(cameraViewTypeSchema),
+      index: z.optional(z.number()),
     }),
   ),
   playing: z.nullable(

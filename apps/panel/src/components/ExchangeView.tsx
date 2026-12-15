@@ -1,4 +1,4 @@
-import type { FitFile, Take } from '@shot-director/take-format';
+import type { FitFile, Take, ViewsFile } from '@shot-director/take-format';
 import { useEffect, useState } from 'preact/hooks';
 import { ImportCode } from './ImportCode.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
@@ -7,6 +7,7 @@ import type { FolderList } from './SettingsView.tsx';
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
   readonly onImportFit: (fit: FitFile) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  readonly onImportViews: (views: ViewsFile) => void;
   readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** Lists the work folder (stable: read on opening and after an import). */
   readonly onList: () => Promise<FolderList | { readonly error: string }>;
@@ -25,6 +26,7 @@ const files = (n: number): string => (n === 0 ? 'empty' : `${String(n)} file${n 
 export function ExchangeView({
   onImport,
   onImportFit,
+  onImportViews,
   onInbox,
   onList,
   model,
@@ -48,12 +50,13 @@ export function ExchangeView({
       <ScreenHeader title="Import & share" onBack={onClose} />
       <div class="sd-shape-body">
         <p class="sd-muted sd-settings-text">
-          Paste a code someone shared, or import the .sdtake, .sdpack and .sdfit files in the work
-          folder’s Inbox (Settings shows where it is).
+          Paste a code someone shared, or import the .sdtake, .sdpack, .sdfit and .sdviews files in
+          the work folder’s Inbox (Settings shows where it is).
         </p>
         <ImportCode
           onImport={onImport}
           onImportFit={onImportFit}
+          onImportViews={onImportViews}
           onInbox={() =>
             onInbox().then((result) => {
               void list();

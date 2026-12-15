@@ -346,6 +346,53 @@ async function run(cdp: Cdp): Promise<void> {
   check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Import & share');
   await sleep(300);
 
+  // Views: the aircraft's own views by what they show (read-only in the simulator).
+  if (target === 'browser') {
+    await cdp.eval(js.click('A310'));
+    await sleep(300);
+  }
+  check((await cdp.eval(js.click('Settings'))) === true, 'Settings opens again');
+  await sleep(300);
+  check((await cdp.eval(js.click('Name this aircraft’s views'))) === true, 'Views opens');
+  await sleep(500);
+  const named = text(await cdp.eval(js.text('.sd-views .sd-card-summary')));
+  check(named.length > 0, 'Views says what it knows of the aircraft', named);
+  if (target === 'browser') {
+    check(named === '17 views · built in', 'the A310 has its built-in views', named);
+    await screenshot(cdp, '7-views');
+    await cdp.eval(js.click('Scan the aircraft’s views one by one'));
+    await sleep(800);
+    const step = text(await cdp.eval(js.text('.sd-view-draft .sd-label')));
+    check(step.startsWith('Seat 1'), 'Scan shows the first seat to name', step);
+    await screenshot(cdp, '7-scan');
+    check((await cdp.eval(js.click('Stop scan'))) === true, 'Stop scan');
+    await sleep(300);
+  }
+  check((await cdp.eval(js.click('Back'))) === true, 'Back from Views');
+  await sleep(300);
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Settings');
+  await sleep(300);
+
+  // Sequence: views by role and takes, in order (browser only: Preview would move the camera).
+  if (target === 'browser') {
+    await cdp.eval(js.click('Shape a take'));
+    await sleep(300);
+    check(
+      (await cdp.eval(js.click('Make a sequence of views and takes'))) === true,
+      'Sequence opens from Shape',
+    );
+    await sleep(300);
+    await cdp.eval(js.click('Add the Captain view (Pilot)'));
+    await cdp.eval(js.click('Add the Right window view (Porthole 01)'));
+    await sleep(300);
+    const steps = Number(await cdp.eval(js.count('.sd-sequence .sd-rows .sd-row')));
+    check(steps === 2, 'Sequence lists its steps', `${String(steps)} steps`);
+    await screenshot(cdp, '8-sequence');
+    check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Sequence');
+    await cdp.eval(js.click('Parked'));
+    await sleep(300);
+  }
+
   // A narrow window (the panel can be undocked and resized): the filter stays on one line.
   if (target === 'browser') {
     await cdp.eval(
