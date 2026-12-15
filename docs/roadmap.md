@@ -13,7 +13,7 @@ _Status as of 2026-12-13._ ✅ done · 🟡 in progress or partly done · ⬜ no
 | **1 Play + Shape** (private beta) | 🟡 in progress | Fit by points of interest + calibration, guards, Shape templates with sliders and live preview, kill switch                                                                        | A new player makes a good orbit within a minute without help                                                                                       |
 | **2 Share → v1.0**                | 🟡 groundwork  | File import/export in the work folder, share-code export, packs, the format spec published, the npm package `@shot-director/take-format`, App-Installer folder tools, launch packs | Public release on flightsim.to and App-Installer's Stable channel; trailer and page by the media-studio skill                                      |
 | **3 Compose**                     | ⬜             | Keyframe editor, timeline, scrub, live record, undo/redo, drafts                                                                                                                   | A creator can rebuild any preset in the editor                                                                                                     |
-| **4 Direct**                      | ⬜             | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                          | An armed sequence films a whole departure on its own                                                                                               |
+| **4 Direct**                      | 🟡 started     | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                          | An armed sequence films a whole departure on its own                                                                                               |
 | **5 Remote Cockpit**              | 🟡 groundwork  | Remote Cockpit imports takes and plays them through the client data API (falls back to its own driver)                                                                             | A take made in Shot Director plays from the tablet                                                                                                 |
 | Later                             | ⬜             | Community gallery; console through the Marketplace programme; the MSFS 2024 Camera API variant                                                                                     |                                                                                                                                                    |
 
@@ -90,8 +90,15 @@ its Camera API, S7 with its input events.
   `FixedOnPlane` cameras, seats in the order of the `Pilot` ones, found live on the A310,
   2026-12-15), and players name views themselves in **Views** (Settings), by hand or with **Scan**
   (`CAMERA VIEW TYPE AND INDEX MAX` counts them), and share them as `.sdviews` files and codes.
-  Seats & windows and Exterior cams now play on any aircraft. Still to do: a live check of Scan and
-  of the presets on more aircraft.
+  Seats & windows and Exterior cams now play on any aircraft. The simulator gives the type
+  translated when it can (`ATC MODEL` is "Caravan" for the C208), so the built-in maps carry those
+  names too. Checked live in MSFS 2020 on the A310 and the C208 (2026-12-15): the presets play
+  each aircraft's own views, Scan skips the seats the aircraft lacks (the simulator reports one for
+  a frame before showing another, so a view must hold for a second), and stand-ins sit clear of
+  nacelles and wing struts. Not yet tried in MSFS 2024.
+- ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view are drawn for the A320 family;
+  elsewhere they are rebuilt from the Shape templates on the flown aircraft's size (Wing view
+  plays its left-window view). Checked live on the A310 and the C208, 2026-12-15.
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.
@@ -133,11 +140,12 @@ Keyframe editor, timeline, scrub, live record, undo/redo, drafts. Spike S6 found
 camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director's own camera
 (ADR-0007).
 
-## Phase 4: Direct — ⬜
+## Phase 4: Direct — 🟡 started
 
 - 🟡 **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
-  order, cut or glided, saved as one take that fits any aircraft. Not yet: editing a saved
-  sequence step by step.
+  order, cut or glided, saved as one take that fits any aircraft. Previewed live on the A310
+  (views, a stand-in and a take, with a glide), 2026-12-15. Not yet: editing a saved sequence step
+  by step.
 - ⬜ Triggers, aircraft-rigid and world anchors, airport spots.
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
