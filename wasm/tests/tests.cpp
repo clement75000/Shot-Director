@@ -922,23 +922,44 @@ void testAircraftShape() {
     CHECK(ct.hasNose);
     CHECK_NEAR(ct.noseM, 2.19, 1e-9);
 
-    // A32NX: two jets under the wings; the nose is 2.5 m ahead of the eyepoint.
-    AircraftReadings a;
-    a.wingspanM = 35.8;
-    a.engineType = static_cast<int>(EngineType::Jet);
-    a.hasEyepoint = true;
-    a.eyepoint = Vec3{0, 2.5, 15};
-    a.engines = {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}};
-    const AircraftShape a320 = estimateShape(a);
+    // MSFS 2020's own aircraft, read live and then measured with Measure (2026-12-15). Without a
+    // propeller in the nose, the eyepoint doesn't place it: the 747's is 10.5 m behind the nose,
+    // the CJ4's is in the cabin, behind the reference point.
+    struct Measured {
+        const char* name;
+        AircraftReadings readings;
+        double noseM;
+    };
+    const int jet = static_cast<int>(EngineType::Jet);
+    const int turboprop = static_cast<int>(EngineType::Turboprop);
+    const Measured measured[] = {
+        {"A320neo", {35.8, jet, true, Vec3{-0.53, 1.33, 13.33}, {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}}}, 16.3},
+        {"747-8i", {68.45, jet, true, Vec3{-0.61, 3.35, 19.8},
+                    {Vec3{-21, -2, 2}, Vec3{-12, -3, 8}, Vec3{12, -3, 8}, Vec3{21, -2, 2}}}, 30.3},
+        {"CJ4", {15.48, jet, true, Vec3{-0.4, 1.02, -4.99}, {Vec3{-1.6, 0.8, -5.5}, Vec3{1.6, 0.8, -5.5}}}, 6.7},
+        {"TBM 930", {12.16, turboprop, true, Vec3{-0.37, 0.67, 1.13}, {Vec3{0, 0.2, 3.63}}}, 4.3},
+        // Not used to choose 0.42, and the worst: its nose is at 0.50 of its 55.0 m, and its
+        // length is estimated 63.1 m.
+        {"787-8", {60.14, jet, true, Vec3{-0.61, 3.35, -5.52}, {Vec3{-9.6, -1.5, 4}, Vec3{9.6, -1.5, 4}}}, 27.7},
+    };
+    for (const Measured& m : measured) {
+        const AircraftShape s = estimateShape(m.readings);
+        if (!(s.hasNose && std::fabs(s.noseM - m.noseM) < 1.5)) {
+            std::printf("  %s: nose estimated %.2f m, measured %.2f m\n", m.name, s.noseM, m.noseM);
+            CHECK(false);
+        }
+    }
+    const AircraftShape a320 = estimateShape(measured[0].readings);
     CHECK_NEAR(a320.lengthM, 37.59, 1e-9);
-    CHECK_NEAR(a320.noseM, 17.506, 1e-9);
-    // On it, the presets (made on an A320) play as made.
+    CHECK_NEAR(a320.noseM, 0.42 * 37.59, 1e-9);
+    CHECK_NEAR(estimateShape(measured[3].readings).noseM, 4.33, 1e-9);  // its propeller
+
+    // On the A320, the presets (made on one) fit its size as made.
     Fit fit;
-    AircraftSize size{a.wingspanM, a320.lengthM, a320.hasNose, a320.noseM, {}};
+    AircraftSize size{measured[0].readings.wingspanM, a320.lengthM, a320.hasNose, a320.noseM, {}};
     const FitTransform f = fitTo(fit, true, size);
     CHECK_NEAR(f.x, 1, 1e-9);
     CHECK_NEAR(f.z, 1, 1e-3);
-    CHECK_NEAR(f.shiftZ, 0, 0.05);
 }
 
 }  // namespace

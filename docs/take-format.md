@@ -107,8 +107,8 @@ With `"none"`, the take plays as written: use it for view sequences and for move
 change size.
 
 The player measures the flown aircraft as it can. Shot Director's module estimates its length
-from its wingspan and engine type, and its nose from its eyepoint and a propeller on the
-centreline (see `docs/architecture.md`).
+from its wingspan and engine type, and its nose from a propeller on the centreline or, without
+one, as 0.42 of the length (see `docs/architecture.md`).
 
 These parts don't scale:
 
