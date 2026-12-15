@@ -44,6 +44,8 @@ export interface ViewList {
 /** A map built in for one aircraft type, from its `cameras.cfg`. */
 export interface BuiltInViewMap {
   readonly model: string;
+  /** The type's translated names: the simulator gives `ATC MODEL` translated when it can. */
+  readonly names: readonly string[];
   /** Its fixed views: two aircraft of one type with different cameras tell apart by it. */
   readonly fixedViews: number;
   readonly views: readonly NamedView[];
@@ -53,8 +55,9 @@ const TYPE_CODES: Readonly<Record<string, CameraViewType>> = { p: 'pilot', f: 'f
 
 /** The built-in maps, unpacked from their compact form once. */
 export const BUILT_IN_VIEW_MAPS: readonly BuiltInViewMap[] = BUILT_IN_VIEWS.map(
-  ([model, fixedViews, views]) => ({
+  ([model, fixedViews, views, names = []]) => ({
     model,
+    names,
     fixedViews,
     views: views.map(([name, code, index, role]) => {
       const view: NamedView = { name, type: TYPE_CODES[code] ?? 'fixed', index };
@@ -79,7 +82,7 @@ export function viewMapFor(
   if (model === '') return undefined;
   const byModel = maps.find((m) => m.model !== undefined && aircraftModel(m.model) === model);
   if (byModel) return byModel;
-  const builtIn = BUILT_IN_VIEW_MAPS.filter((m) => m.model === model);
+  const builtIn = BUILT_IN_VIEW_MAPS.filter((m) => m.model === model || m.names.includes(model));
   return (
     builtIn.find((m) => m.fixedViews === aircraft.fixedViews) ??
     (aircraft.fixedViews === undefined ? builtIn[0] : undefined)
@@ -133,8 +136,10 @@ export function standInShot(role: ViewRole, size: ShapeSize, durationSec: number
       break;
     case 'window-left':
     case 'window-right':
-      at = [side * (r + 0.25), r * 0.3, root + l * 0.12];
-      look = [side * w * 0.35, -r * 0.3, root - l * 0.08];
+      // A seat behind the wing, looking forward along it: clear of a high wing's strut, which
+      // meets the fuselage at the root (found live on the C208).
+      at = [side * (r + 0.3), r * 0.35, root - l * 0.1];
+      look = [side * w * 0.4, -r * 0.2, root + l * 0.04];
       break;
     case 'wing-left':
     case 'wing-right':

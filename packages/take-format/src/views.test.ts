@@ -112,6 +112,15 @@ describe('built-in view maps', () => {
     expect(at('window-left')).toBe('fixed 12');
   });
 
+  it('find a type the simulator names in the player’s language', () => {
+    // `ATC MODEL` of the C208 as read live: "CARAVAN" (English); the code itself never comes.
+    for (const model of ['CARAVAN', 'キャラバン', 'C208']) {
+      const map = viewMapFor({ model, fixedViews: 13 }, []);
+      expect(map?.views.find((v) => v.role === 'captain')?.name).toBe('Pilot');
+    }
+    expect(viewMapFor({ model: 'Skyhawk' }, [])).toBeDefined();
+  });
+
   it('tell two aircraft of one type apart by their fixed views', () => {
     const fbw = viewMapFor({ model: 'A20N', fixedViews: 19 }, []);
     const asobo = viewMapFor({ model: 'A20N', fixedViews: 13 }, []);

@@ -52,6 +52,9 @@ workflow publishes the section whose heading matches the tag.
 - Walk-around, Engine and Wing view play on any aircraft: drawn for the A320 family, they are
   rebuilt elsewhere from the Shape templates on the flown aircraft's size (Wing view becomes its
   left-window view).
+- Built-in view maps are found when the simulator gives the type translated (`ATC MODEL` is
+  "Caravan" for the C208, "Skyhawk" for the C172, "キャラバン" in Japanese). A window camera
+  standing in sits behind the wing, clear of a high wing's strut.
 - **Views** scan: a view counts as shown once the camera holds it for a second (the simulator
   reports a seat it doesn't have for one frame before showing another).
 - Sequences (Shape a take → Sequence…): string the aircraft's views and library takes into one
