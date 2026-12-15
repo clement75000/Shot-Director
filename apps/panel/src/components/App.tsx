@@ -1,5 +1,6 @@
 import {
   PRESETS,
+  adaptPreset,
   serializeDocument,
   type FitProfile,
   type ShareableDocument,
@@ -32,6 +33,7 @@ import {
   type Rings,
 } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
+import { sizeFromStatus } from '../model/shape.ts';
 import {
   currentViews,
   mergeViewMaps,
@@ -157,20 +159,33 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setNotice(text === null ? null : { text, tone: 'bad' });
   }
 
+  // Presets drawn around an A320 are made for the aircraft flown now (take-format adaptive.ts).
+  const size = sizeFromStatus(status);
+  const sizeKey = JSON.stringify(size);
+  const model = status?.aircraft?.model;
+  const listedEntries = useMemo(
+    () =>
+      entries.map((e) =>
+        e.source === 'preset' ? { ...e, take: adaptPreset(e.take, size, model) } : e,
+      ),
+    // `size` is read through its key: a new object with the same values changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries, sizeKey, model],
+  );
   const counts = useMemo(() => {
-    const listed = entriesForAircraft(entries, status);
+    const listed = entriesForAircraft(listedEntries, status);
     return {
       all: listed.length,
       playable: listed.filter((e) => availability(e.take, status).playable).length,
     };
-  }, [entries, status]);
+  }, [listedEntries, status]);
   // The hold time only matters when a take listed holds its shots.
   const showHold = useMemo(
     () =>
-      groupEntries(entries, status, onlyPlayable).some((g) =>
+      groupEntries(listedEntries, status, onlyPlayable).some((g) =>
         g.entries.some((e) => e.take.holds === true),
       ),
-    [entries, status, onlyPlayable],
+    [listedEntries, status, onlyPlayable],
   );
 
   const playTake = (take: Take): void => {
@@ -380,7 +395,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
       ) : screen.kind === 'sequence' ? (
         <SequenceView
           status={status}
-          entries={entries}
+          entries={listedEntries}
           maps={viewMaps}
           holdSec={holdSec}
           onPreview={playTake}
@@ -461,7 +476,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onHold={setHoldSec}
           />
           <TakeList
-            entries={entries}
+            entries={listedEntries}
             status={status}
             onlyPlayable={onlyPlayable}
             holdSec={holdSec}
