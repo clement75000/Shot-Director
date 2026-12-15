@@ -51,8 +51,10 @@ The brand is in `brand/brand.md` (name, tagline, palette, type, logo). Templates
 - **Cause, then effect.** A feature beat shows the action in the panel (the click on ▶, a slider in
   Shape, a pasted code), then the camera result in the sim, split screen or a punch-in on the
   panel → cut to the move. No panel-only shot for more than ~5 s.
-- **Pacing.** No static shot over 5 s. Quick cuts and Shorts change the picture every 1.5–3 s.
-  Hook in the first 2 s (Shorts) or 8 s (long form).
+- **Pacing.** No static shot (a picture that doesn't move) over 5 s. A moving take can run longer:
+  in long form, let takes play 4–10 s (the user found 1.3 s hook cuts far too fast). Shorts change
+  the picture every 1.5–3 s. Hook in the first 2 s (Shorts) or 8 s (long form). Shot lengths,
+  where to cut, montage and transitions: `references/editing.md`.
 - **Who does what.** You plan, drive Shot Director, click the panel through the debugger, record,
   edit and design. The user does what tools can't: load a flight, set the time and weather in
   the sim menus, fly or taxi the aircraft, press keys, open the toolbar panel, restart the sim.
@@ -106,7 +108,7 @@ python -I $K/scripts/director.py out/media/<p>/shotlist.json --record    # run_i
   log line must name the aircraft. Set `outputIdx` to the sim's monitor and `audioDevice` to its
   output (`$VENV -I $K/scripts/audio_rec.py --list`).
 - director.py waits for each take's conditions (`waitWhen`), plays it, and logs it to
-  `logs/director.shots.jsonl` (t0/t1 in seconds of `raw/director.mp4`, end reason). It then muxes
+  `logs/<pass>.shots.jsonl` (t0/t1 in seconds of `raw/<pass>.mp4`, named after the shot list; end reason). It then muxes
   picture and sound. A `refused` shot: read
   `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\work\shot-director.log`.
   `viewPicked` or `stopped` means the view was changed during the take: re-shoot it.
@@ -116,7 +118,7 @@ python -I $K/scripts/director.py out/media/<p>/shotlist.json --record    # run_i
   (Runtime.evaluate `.click()` on the buttons, as `panel-smoke.ts` does). Log each click's time
   against the recording start, so the edit can find it. A clean UI close-up comes from the preview at :5190 in headless Edge, at 2× device
   scale for crisp punch-ins.
-- After each pass, make contact sheets: `ffmpeg -i raw/director.mp4 -vf "fps=1/2,scale=320:-1,tile=6x5" raw/sheet-%02d.png`
+- After each pass, make contact sheets: `ffmpeg -i raw/<pass>.mp4 -vf "fps=1/2,scale=320:-1,tile=6x5" raw/<pass>-sheet-%02d.png`
   and Read them. Note ✓/✗ per shot with the reason in `03-recording-plan.md`. Re-shoot what a beat
   needs.
 
@@ -136,12 +138,16 @@ python -I $K/scripts/director.py out/media/<p>/shotlist.json --record    # run_i
 
 ### 5. Edit (Phase 2: the cut)
 
-Read `references/edit-recipes.md`. Write `06-editing-timeline.md` first (t, source in/out, layer,
+Read `references/editing.md` (the craft: shot lengths, where to cut, match cuts, montage
+structures, which transition when, looks, text, sound) and `references/edit-recipes.md` (the
+tested ffmpeg for each). Write `06-editing-timeline.md` first (t, source in/out, layer,
 transition, speed, audio, graphic, purpose), then build beats → joins → logo → narration → loudness.
-List every graphic in `07-motion-graphics.md` and render each one with `graphic.mjs` from
-`templates/`. **Check it yourself**: frames at every beat and every graphic, silences, the logo
-never over the aircraft or the panel control the beat is about, text inside the safe areas, and
-no static shot over 5 s.
+For a teaser or showcase, start from `templates/teaser-build.py`: the timeline as a list of
+beats, with take labels, titles and intro/outro cards. List every graphic in
+`07-motion-graphics.md` and render each one with `graphic.mjs` from `templates/`. **Check it
+yourself**: frames at 10 % and 90 % of every beat and at every graphic, a 5 fps strip across a
+title, silences, the logo never over the aircraft or the panel control the beat is about, text
+inside the safe areas, and no static shot over 5 s.
 
 ### 6. Thumbnails, titles, copy, Shorts
 

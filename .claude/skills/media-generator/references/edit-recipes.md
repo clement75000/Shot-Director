@@ -18,9 +18,15 @@ recording.
    supplies or names as licensed or royalty-free; never pick one off the web yourself).
 5. **Check** (end of this file).
 
-In and out points come from the timeline, `logs/director.shots.jsonl` and the contact sheets,
+In and out points come from the timeline, `logs/<pass>.shots.jsonl` and the contact sheets,
 never from memory. A take's own start and end (t0/t1) are the cleanest cut points: the camera
-switches there.
+switches there. Which cut, how long and why: `editing.md`.
+
+`templates/teaser-build.py` does all of this from one list of beats (source, in, length, framing,
+take label), plus titles, an intro and an outro card: copy it into the project and edit the lists.
+Per beat it crops the Dev Mode bar (`crop=1880:1058:20:22,scale=1920:1080`), punches in on the
+panel (`crop=1493:840:407:162` for a panel docked right at 1080p), blurs the status line's airline
+name, draws the take label, and puts a 40 ms audio fade at both ends so hard cuts don't click.
 
 ## Transitions
 
@@ -29,19 +35,31 @@ switches there.
 ffmpeg -i a.mp4 -i b.mp4 -filter_complex "[0:v][1:v]xfade=transition=zoomin:duration=0.5:offset=3.5[v];[0:a][1:a]acrossfade=d=0.5[a]" -map "[v]" -map "[a]" out.mp4
 ```
 
-| Feel                   | xfade `transition=`                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| Clean product cut      | a hard cut (concat), `fade` 0.3 s, `fadeblack` between chapters                           |
-| Zoom transition        | `zoomin` (0.4–0.6 s): from the panel's ▶ into the move it starts                          |
-| Masking / reveal       | `circleopen`, `circleclose`, `radial`, `rectcrop`, `horzopen`, `vertopen`                 |
-| Directional energy     | `smoothleft/right/up/down`, `slideleft`, `wipeleft` (match the camera's motion direction) |
-| Brand sweep            | `wiperight` under a blue arc graphic (the logo's motion arc, `graphic.mjs`)               |
-| Glitch accent (rarely) | `pixelize`, `hblur`, `squeezeh`                                                           |
-| Impact cut             | a hard cut on the beat + 2 white frames (`color=white:d=0.067`) or a 6-frame punch-in     |
+Tested here (ffmpeg 7/8): `fade`, `dissolve`, `fadeblack`, `fadewhite`, `hblur`, `smoothleft`,
+`slideleft`, `wipeleft`, `zoomin`, `circleopen`, `radial`, `pixelize`. When to use which:
+`editing.md`.
 
-In a chain, each next offset is the output length so far minus the duration. Compute the offsets
-in a script, not by hand. Camera-move transitions (match cut, whip, overtake wipe;
-`shot-director.md`) beat any xfade: use one only when the cut needs it.
+| Feel               | xfade `transition=` (duration)                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Clean product cut  | a hard cut (concat); `fade`/`dissolve` 0.5–1 s for time passing; `fadeblack` 0.5 s chapters       |
+| Whip               | `hblur` 0.2–0.3 s between two fast shots moving the same way (a strong horizontal smear)          |
+| Flash              | `fadewhite` 0.1–0.15 s on a hit (2–4 white frames)                                                |
+| Zoom transition    | `zoomin` ≤ 0.3 s, from a centred ▶: it dives into shot A's centre and shows a flat colour mid-way |
+| Directional energy | `smoothleft/right/up/down`, `slideleft`, `wipeleft` (match the camera's motion direction)         |
+| Brand sweep        | `wiperight` under a blue arc graphic (the logo's motion arc, `graphic.mjs`)                       |
+| Novelty (avoid)    | `pixelize`, `radial`, `circleopen`, `squeezeh`: they work, but cheapen a cinematic cut            |
+
+### J-cut and L-cut (sound leads or trails the picture)
+
+The picture cuts at 2.0 s; A's sound trails 0.8 s under B (L-cut) while B's fades in:
+
+```sh
+ffmpeg -t 3 -i a.mp4 -t 3 -i b.mp4 -filter_complex "[0:v]trim=0:2,setpts=PTS-STARTPTS[va];[1:v]trim=0:3,setpts=PTS-STARTPTS[vb];[va][vb]concat=n=2:v=1:a=0[v];[0:a]atrim=0:2.8,afade=t=out:st=2.0:d=0.8[aa];[1:a]atrim=0:3,adelay=2000|2000,afade=t=in:st=2.0:d=0.5[ab];[aa][ab]amix=inputs=2:normalize=0[a]" -map "[v]" -map "[a]" lcut.mp4
+```
+
+For a J-cut, start B's sound 0.5–1 s before its picture (`adelay` smaller than the cut time, A's
+sound fading out early). In a beat-per-file build, render each beat's sound 0.8 s longer than its
+picture and mix the sound track separately from the picture concat.
 
 ## Speed ramp and time
 
@@ -57,13 +75,46 @@ take itself in real time at least once, because smoothness is the selling point.
 (×0.5) on a hero moment: `setpts=2*PTS,minterpolate=fps=30:mi_mode=blend` (`mci` smears propellers
 and text). Time-lapse for taxi or a long turn: ×6–×12 with a `»×8` badge in a corner.
 
+## Looks and effects (all tested)
+
+```sh
+# Grade: a little contrast and saturation, warm highlights / cool shadows, a soft vignette
+-vf "eq=contrast=1.06:saturation=1.12:gamma=0.98,colorbalance=rs=0.03:bs=-0.04:rh=0.03:bh=-0.03,vignette=PI/5"
+# or a preset curve
+-vf "curves=preset=medium_contrast"
+# Letterbox 2.39:1 on 1080p (140 px bars)
+-vf "drawbox=x=0:y=0:w=iw:h=140:color=black:t=fill,drawbox=x=0:y=ih-140:w=iw:h=140:color=black:t=fill"
+# Bloom: blend in RGB, or the screen blend tints everything purple
+-filter_complex "[0:v]format=gbrp,split[a][b];[b]gblur=sigma=24[g];[a][g]blend=all_mode=screen:all_opacity=0.22,format=yuv420p[v]"
+# Film grain (light)
+-vf "noise=alls=6:allf=t"
+# Camera shake, small and slow (spotter shots only)
+-vf "crop=iw-48:ih-48:24+12*sin(2*PI*t*1.3):24+9*sin(2*PI*t*1.9),scale=1920:1080"
+# Motion blur on a fast move (or a whip's frames)
+-vf "tmix=frames=3:weights=1 2 1"
+# Slow motion x0.5 with motion interpolation (smears props and text: crop them out)
+-vf "setpts=2*PTS,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:vsbmc=1"
+# Freeze the last frame 1.5 s (for a title), with silence padded under it
+-vf "tpad=stop_mode=clone:stop_duration=1.5" -af "apad=pad_dur=1.5"
+# Punch-in on a hit: 1 -> 1.15x over 0.2 s
+-vf "crop=w='iw/(1+0.15*min(t/0.2\,1))':h='ih/(1+0.15*min(t/0.2\,1))':x='(iw-out_w)/2':y='(ih-out_h)/2',scale=1920:1080,setsar=1"
+# Ken Burns on a still (3 s, to 1.12x)
+-loop 1 -t 3 -i still.png -vf "zoompan=z='min(zoom+0.0009,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"
+# Take label chip, bottom-right, fading in after 0.15 s and out at the end of a D-second beat
+-vf "drawtext=fontfile='C\:/Windows/Fonts/segoeuib.ttf':text='Gate orbit':fontsize=38:fontcolor=0xEEF3F7:alpha='min(1,max(0,(t-0.15)/0.3))*min(1,max(0,(D-t)/0.25))':box=1:boxcolor=0x0E141B@0.72:boxborderw=16|22:x=w-tw-70:y=h-th-80"
+# Blur a private detail (x,y,w,h of the box)
+-filter_complex "[0:v]split[m][c];[c]crop=96:26:1458:223,boxblur=luma_radius=8:luma_power=2:chroma_radius=5:chroma_power=2[b];[m][b]overlay=1458:223"
+```
+
+`boxblur`'s chroma radius must stay under the crop's half-height: give luma and chroma separately.
+
 ## Split view: panel | camera (the cause-effect shot)
 
 The panel sits inside the sim picture, so crop it out of the same capture (find its box on a frame:
 it is docked at the left by default) and put it beside the move:
 
 ```sh
-ffmpeg -i raw/director.mp4 -filter_complex "color=c=0x0E141B:s=1920x1080:d=<len>[bg];[0:v]crop=<pw>:<ph>:<px>:<py>,scale=-2:900[p];[0:v]scale=1280:-2[s];[bg][s]overlay=600:(H-h)/2[t];[t][p]overlay=48:(H-h)/2,drawtext=fontfile='C\:/Windows/Fonts/segoeuib.ttf':text='THE PANEL':fontcolor=0x5CB2FF:fontsize=26:x=48:y=40,drawtext=fontfile='C\:/Windows/Fonts/segoeuib.ttf':text='THE SHOT':fontcolor=0x5CB2FF:fontsize=26:x=600:y=40[v]" -map "[v]" -map 0:a -t <len> split.mp4
+ffmpeg -i raw/<pass>.mp4 -filter_complex "color=c=0x0E141B:s=1920x1080:d=<len>[bg];[0:v]crop=<pw>:<ph>:<px>:<py>,scale=-2:900[p];[0:v]scale=1280:-2[s];[bg][s]overlay=600:(H-h)/2[t];[t][p]overlay=48:(H-h)/2,drawtext=fontfile='C\:/Windows/Fonts/segoeuib.ttf':text='THE PANEL':fontcolor=0x5CB2FF:fontsize=26:x=48:y=40,drawtext=fontfile='C\:/Windows/Fonts/segoeuib.ttf':text='THE SHOT':fontcolor=0x5CB2FF:fontsize=26:x=600:y=40[v]" -map "[v]" -map 0:a -t <len> split.mp4
 ```
 
 The tested equal-halves layout: two 928 px pictures at x=24 and x=968, labels above them. Its
@@ -119,6 +170,14 @@ Templates in `templates/`. Copy one per use, change the text, keep the brand (`b
   it, 4–6 s. Save new templates here when they turn out well.
 - Read a frame of each graphic before you overlay it: `--png` keeps the frames, or render a still
   with `out.png --at <s>`.
+- **One animation per element** (in, hold and out as one keyframes rule with percentages). Two
+  animations with `fill-mode: both` on one element fight, and the text blinks.
+- **Renderer speed**: each frame's capture gets slower as the frame count grows. A 2.6 s
+  transparent title (78 frames) renders in seconds; a 6 s opaque full-frame card took over 5
+  minutes. Render a card's animated part only (`--dur 2.1 --png`), then hold its last frame and
+  fade it in ffmpeg: `-framerate 30 -i card/f%05d.png -vf "tpad=stop_mode=clone:stop_duration=<s>,fade=t=out:st=<s-0.45>:d=0.45,format=yuv420p"`.
+  An opaque card needs no alpha: encode it to H.264, not to a PNG `.mov`.
+- Embed images in a page as `data:` URIs when in doubt; `file:` paths work too.
 
 ## Vertical (Shorts / TikTok / Reels)
 
@@ -148,7 +207,9 @@ Templates in `templates/`. Copy one per use, change the text, keep the brand (`b
 
 ## Checks before hand-over
 
-- Frames at every beat boundary, every graphic, every split and the logo in each layout: Read them.
+- Frames at 10 % and 90 % of every beat (heads, tails, occlusions such as an orbit passing behind a
+  jet bridge), every graphic, every split and the logo in each layout: Read them.
+- A 5 fps strip across one title (`fps=5,crop=…,tile=4x5`): it shows a blink or a jump.
 - No static shot over 5 s: `-vf "select='gt(scene,0.3)',showinfo"` lists the cuts. Look at the
   gaps between them.
 - No shot under ~1 s that nobody can read (a camera switch just inside a clip edge).
