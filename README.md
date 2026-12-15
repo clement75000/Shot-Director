@@ -3,15 +3,21 @@
 **Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the
 in-game toolbar, for any aircraft.**
 
-> Phase 0 (foundations). The package plays the 20 built-in takes and imports share codes. See
-> [docs/roadmap.md](docs/roadmap.md) for what comes next, and [docs/spikes.md](docs/spikes.md) for
-> what is being checked in the simulators right now.
+> Phase 1 (Play + Shape), before the private beta. The package plays the 20 built-in takes, shapes
+> your own and shares them. See [docs/roadmap.md](docs/roadmap.md) for what comes next, and
+> [docs/spikes.md](docs/spikes.md) for what is being checked in the simulators right now.
 
 ## What it does
 
 - **Play**: pick a take (an orbit at the gate, a roadside taxi shot, a takeoff chase, a flyby…)
   and press ▶. Takes that don't fit what the aircraft is doing are greyed out, with the reason.
+- **Shape**: make your own take from a template (Orbit, Flyby, Chase, Reveal, Roadside,
+  Walk-around, Engine, Fixed cuts) with a few sliders, see its path from above and the side,
+  preview it live in the simulator, and save it. Guards flag a path that leaves the LOD ring,
+  goes through the fuselage or loses the aircraft.
 - **Any aircraft**: takes record the aircraft they were made on, and scale to the one you fly.
+  **Measure** (Settings) finds an aircraft's nose and tail with the camera when the estimate is
+  off, and measurements can be shared too.
 - **Share**: takes and packs travel as `.sdtake` / `.sdpack` files or as one-line `SD1.` share
   codes ([format](docs/take-format.md)), and so do aircraft measurements (`.sdfit`).
 - **Safe camera**:
