@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './document.ts';
+import { createRun } from './evaluator.ts';
+import type { Pose } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
 import type { Take, ViewMap } from './schema.ts';
 import { decodeShareCode, encodeShareCode } from './share-code.ts';
@@ -15,6 +17,15 @@ import {
   viewsFile,
   viewsFromCamerasCfg,
 } from './views.ts';
+
+const parked: Pose = {
+  latitude: 48.7,
+  longitude: 2.36,
+  altitude: 100,
+  altitudeAboveGround: 30,
+  heading: 90,
+  groundSpeedKt: 0,
+};
 
 const preset = (id: string): Take => {
   const take = PRESET_BY_ID.get(id);
@@ -162,8 +173,15 @@ describe('resolveRoles', () => {
   it('stands in for the views an aircraft does not have', () => {
     const played = resolveRoles(cams, { model: 'ZZZZ' }, [], size);
     expect(played.shots.every((s) => s.kind === 'path')).toBe(true);
-    // Placed on the take's own fit (the A320 it was made on), which then scales to the aircraft.
-    expect(played.shots[0]).toEqual(standInShot('tail', cams.fit, 6));
+    // Placed on the flown aircraft: the take's fit brings it back there, to the centimetre.
+    const run = createRun(played, { aircraft: size, holdSec: 6 });
+    const frame = run.frame(1, parked);
+    const want = standInShot('tail', size, 6);
+    const at = frame?.kind === 'camera' ? frame.position : [0, 0, 0];
+    const key = want.kind === 'path' ? (want.keys[0] ?? [0, 0, 0]) : [0, 0, 0];
+    at.forEach((c, i) => {
+      expect(c).toBeCloseTo(key[i] ?? 0, 1);
+    });
     // The seats stay seats: every aircraft has a pilot view.
     const seated = resolveRoles(seats, { model: 'ZZZZ' }, [], size);
     expect(seated.shots[1]).toEqual({

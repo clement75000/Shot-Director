@@ -1,5 +1,5 @@
 import type { Vec3 } from './geometry.ts';
-import { aircraftModel } from './evaluator.ts';
+import { aircraftModel, fitTo } from './evaluator.ts';
 import {
   LIMITS,
   VIEWS_FORMAT,
@@ -143,9 +143,10 @@ export function standInShot(role: ViewRole, size: ShapeSize, durationSec: number
       break;
     case 'engine-left':
     case 'engine-right': {
+      // Behind, outboard and above the engine, clear of a big nacelle (found live on the A310).
       const [x, y, z] = engineOn(size, side).at;
-      at = [x + side * Math.max(2, w * 0.08), y + Math.max(1, r * 0.6), z - l * 0.12];
-      look = [x, y, z + l * 0.03];
+      at = [x + side * Math.max(3, w * 0.1), y + Math.max(1.5, r * 0.8), z - l * 0.18];
+      look = [x, y, z + l * 0.02];
       break;
     }
   }
@@ -168,8 +169,8 @@ const boundTo = (take: Take, model: string): boolean =>
  * of that role (its map's), or, when it has none, the view as written if the take is for this
  * type, the captain's seat for a seat, or a still camera standing in. Other shots are unchanged.
  *
- * `size` is the aircraft the stand-ins are placed on: the take's own fit, unless the take does not
- * scale (`scaleBy: 'none'`), when it is the flown aircraft's.
+ * Stand-ins are placed on the flown aircraft (`flownSize`, with its engines when known), then
+ * written in the take's own frame, so the take's fit brings them back onto it.
  */
 export function resolveRoles(
   take: Take,
@@ -180,7 +181,23 @@ export function resolveRoles(
   if (!take.shots.some((s) => s.kind === 'view' && s.view.role !== undefined)) return take;
   const map = viewMapFor(aircraft, maps);
   const bound = boundTo(take, aircraftModel(aircraft.model ?? ''));
-  const size: ShapeSize = take.fit.scaleBy === 'none' ? flownSize : take.fit;
+  const f = fitTo(take.fit, flownSize);
+  const back = ([x, y, z]: readonly number[]): [number, number, number] => [
+    cm((x ?? 0) / f.x),
+    cm((y ?? 0) / f.y),
+    cm(((z ?? 0) - f.shiftZ) / f.z),
+  ];
+  const standIn = (role: ViewRole, durationSec: number): Shot => {
+    const shot = standInShot(role, flownSize, durationSec);
+    if (shot.kind !== 'path') return shot;
+    return {
+      ...shot,
+      keys: shot.keys.map(back),
+      ...(shot.look?.kind === 'target'
+        ? { look: { kind: 'target', point: back(shot.look.point) } }
+        : {}),
+    };
+  };
   const shots = take.shots.map((shot): Shot => {
     if (shot.kind !== 'view' || shot.view.role === undefined) return shot;
     const role = shot.view.role;
@@ -190,7 +207,7 @@ export function resolveRoles(
     if (role === 'captain' || role === 'first-officer') {
       return { ...shot, view: { type: 'pilot', index: 1, role } };
     }
-    return standInShot(role, size, shot.durationSec);
+    return standIn(role, shot.durationSec);
   });
   return { ...take, shots };
 }
