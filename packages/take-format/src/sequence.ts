@@ -1,5 +1,5 @@
 import { RAD, type Vec3 } from './geometry.ts';
-import { aircraftModel, fitTo, shotMapping, type Fit } from './evaluator.ts';
+import { aircraftModel, fitTo, shotMapping, type AircraftSize, type Fit } from './evaluator.ts';
 import {
   FORMAT_VERSION,
   LIMITS,
@@ -8,10 +8,11 @@ import {
   type Look,
   type Shot,
   type Take,
+  type TakeFit,
   type TakeWhen,
   type ViewRole,
 } from './schema.ts';
-import type { ShapeSize } from './templates.ts';
+import { shapeSize } from './templates.ts';
 
 /**
  * Sequences (docs/ux-flows.md, "Sequence"): one take made of steps, each one of the aircraft's own
@@ -36,8 +37,11 @@ export interface SequenceInput {
   readonly id: string;
   readonly title: string;
   readonly steps: readonly SequenceStep[];
-  /** The aircraft flown now: the sequence's fit. */
-  readonly size: ShapeSize;
+  /**
+   * The aircraft flown now, as the module knows it (no nose until it is measured or read): the
+   * steps are copied onto it as the module would play them, and its size is the sequence's fit.
+   */
+  readonly aircraft: AircraftSize | null;
   /** Its type (`ATC MODEL`): a view without a role keeps the sequence to it. */
   readonly model?: string | undefined;
   /** How long a held shot lasts (takes with `holds`). */
@@ -63,8 +67,9 @@ export const ORBIT_STEP_DEG = 10;
  * A take's shots as they play on the aircraft `to`, in its frame: positions, look targets and
  * anchors are mapped by the take's fit. An orbit stays an orbit when the aircraft scales the same
  * across and along; otherwise it becomes the path it draws (an ellipse). Held shots last `holdSec`.
+ * `to` is the aircraft as the module knows it: without its nose, the take's is kept (no shift).
  */
-export function refitShots(take: Take, to: ShapeSize, holdSec: number): Shot[] {
+export function refitShots(take: Take, to: AircraftSize, holdSec: number): Shot[] {
   const f = fitTo(take.fit, to);
   const held = (durationSec: number): number =>
     take.holds === true ? clamp(holdSec, LIMITS.holdMinSec, LIMITS.holdMaxSec) : durationSec;
@@ -197,10 +202,41 @@ export function combinedWhen(takes: readonly Take[]): { when: TakeWhen } | { err
   };
 }
 
+/**
+ * How the sequence adapts to other aircraft: as its camera takes do. Takes that keep their
+ * metres whatever the aircraft (`none`) make a sequence that keeps them too; they can't share one
+ * with takes that scale.
+ */
+export function sequenceScale(
+  steps: readonly SequenceStep[],
+): { scaleBy: TakeFit['scaleBy'] } | { error: string } {
+  const kinds = new Set(
+    steps.flatMap((s) =>
+      s.kind === 'take' && s.take.shots.some((shot) => shot.kind !== 'view')
+        ? [s.take.fit.scaleBy]
+        : [],
+    ),
+  );
+  if (kinds.has('none')) {
+    return kinds.size === 1
+      ? { scaleBy: 'none' }
+      : {
+          error:
+            'These takes never play together: one keeps its distances on every aircraft, one scales.',
+        };
+  }
+  return { scaleBy: kinds.size === 1 && kinds.has('length') ? 'length' : 'wingspan' };
+}
+
 /** The sequence as one take, or why it can't be one. */
 export function buildSequence(input: SequenceInput): SequenceResult {
-  const { steps, size, holdSec, blendSec } = input;
+  const { steps, holdSec, blendSec } = input;
   if (steps.length === 0) return { ok: false, error: 'Add a view or a take first.' };
+  const size = shapeSize(input.aircraft);
+  // Unknown aircraft: the steps are copied onto the size the sequence records.
+  const to = input.aircraft ?? size;
+  const scaled = sequenceScale(steps);
+  if ('error' in scaled) return { ok: false, error: scaled.error };
   const shots: Shot[] = [];
   let unnamedView = false;
   for (const step of steps) {
@@ -213,7 +249,7 @@ export function buildSequence(input: SequenceInput): SequenceResult {
               view: { ...step.view },
             },
           ]
-        : refitShots(step.take, size, holdSec);
+        : refitShots(step.take, to, holdSec);
     if (step.kind === 'view' && step.view.role === undefined) unnamedView = true;
     if (
       step.kind === 'take' &&
@@ -251,7 +287,7 @@ export function buildSequence(input: SequenceInput): SequenceResult {
       wingspanM: size.wingspanM,
       lengthM: size.lengthM,
       noseM: size.noseM,
-      scaleBy: 'wingspan',
+      scaleBy: scaled.scaleBy,
       ...(size.points ? { points: size.points } : {}),
     },
     shots,

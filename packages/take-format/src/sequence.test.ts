@@ -118,7 +118,14 @@ describe('combinedWhen', () => {
 });
 
 describe('buildSequence', () => {
-  const base = { id: 'seq', title: 'Arrival', size: C172, model: 'C172', holdSec: 5, blendSec: 0 };
+  const base = {
+    id: 'seq',
+    title: 'Arrival',
+    aircraft: C172,
+    model: 'C172',
+    holdSec: 5,
+    blendSec: 0,
+  };
 
   it('makes one take of views and takes, fitted to the aircraft flown now', () => {
     const result = buildSequence({
@@ -164,6 +171,43 @@ describe('buildSequence', () => {
       steps: [{ kind: 'view', name: 'Seat 2', view: { type: 'pilot', index: 2 }, durationSec: 4 }],
     });
     expect(result.ok && result.take.when.aircraft).toEqual(['C172']);
+  });
+
+  it('plays each step as the module plays the take, before the nose is known', () => {
+    // The module fits with no shift until it knows the nose: so does the copy.
+    const noNose = { wingspanM: C172.wingspanM, lengthM: C172.lengthM, points: C172.points };
+    const original = preset('crane-reveal');
+    const result = buildSequence({
+      ...base,
+      aircraft: noNose,
+      steps: [{ kind: 'take', take: original }],
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.take.fit.noseM).toBeCloseTo(C172.lengthM * 0.465, 2);
+    const a = createRun(original, { aircraft: noNose, holdSec: 5 });
+    const b = createRun(result.take, { aircraft: noNose });
+    for (let t = 0; t < a.durationSec; t += 0.5) {
+      expect(distance(position(a.frame(t, parked)), position(b.frame(t, parked)))).toBeLessThan(
+        0.05,
+      );
+    }
+  });
+
+  it('keeps the distances of takes that don’t scale', () => {
+    const fixed: Take = {
+      ...preset('gate-orbit'),
+      fit: { ...preset('gate-orbit').fit, scaleBy: 'none' },
+    };
+    const result = buildSequence({ ...base, steps: [{ kind: 'take', take: fixed }] });
+    expect(result.ok && result.take.fit.scaleBy).toBe('none');
+    const mixed = buildSequence({
+      ...base,
+      steps: [
+        { kind: 'take', take: fixed },
+        { kind: 'take', take: preset('gate-orbit') },
+      ],
+    });
+    expect(!mixed.ok && mixed.error).toMatch(/keeps its distances/);
   });
 
   it('refuses what can’t be one take', () => {
