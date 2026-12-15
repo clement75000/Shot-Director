@@ -79,7 +79,9 @@ its Camera API, S7 with its input events.
   do: the gear as a point of interest (MSFS 2020 returns zeros for contact points). Measure was checked
   live in MSFS 2020, 2026-12-14, on the A32NX (nose 13.6 m, length 38.0 m) and the C172 (spinner
   tip at 2.8 m; slim tips pass beside the camera, which runs 0.1–0.2 m right of the centreline, so
-  the player stops where the tip is level with it).
+  the player stops where the tip is level with it). Measured again on 2026-12-15 (747-8i, CJ4,
+  TBM 930): the nose sits at 0.42 of the length without a propeller in it, so the estimate uses
+  that instead of the eyepoint (it was 7.5 m off on the 747 and 10.6 m on the CJ4).
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.
