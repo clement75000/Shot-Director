@@ -65,12 +65,12 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   times what is usual for the engine type (jet 1.05, turboprop 0.82, piston 0.75, glider 0.4,
   measured on the simulator's aircraft), and the nose is just ahead of a propeller on the
   centreline ahead of the cockpit, otherwise 0.42 of the length ahead of the reference point
-  (measured: A320neo 0.41, 747-8i and CJ4 0.42, TBM 930 0.43). Each take then fits axis by axis
+  (measured: A320neo 0.41, 747-8i and CJ4 0.42, TBM 930 0.43, 787-8 0.50). Each take then fits axis by axis
   (`docs/take-format.md`, `fit`). MSFS 2020 returns zeros for `CONTACT POINT POSITION`, and has no
   SimVar for the length.
 
   The nose isn't placed from the eyepoint, because an aircraft's `eyepoint` need not be where its
-  pilot sits: the 747-8i's is 10.5 m behind the nose, the CJ4's is in the cabin, and the A32NX puts
+  pilot sits: the 747-8i's is 10.5 m behind the nose, the CJ4's and the 787-8's are in the cabin, and the A32NX puts
   its own 0.3 m behind the nose tip and moves its pilot camera 2.3 m aft with `InitialXyz`. The
   estimate can still be a metre or two off (the A32NX's nose is at 0.36 of its length).
   So the player can **measure** the aircraft (Settings → Measure): Shot Director's camera looks
