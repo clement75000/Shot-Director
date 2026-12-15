@@ -83,6 +83,15 @@ its Camera API, S7 with its input events.
   TBM 930): the nose sits at 0.42 of the length without a propeller in it, so the estimate uses
   that instead of the eyepoint (it was 7.5 m off on the 747 and 10.6 m on the CJ4). Checked on the
   787-8, measured afterwards: 1.2 m off, where the eyepoint put it 30.2 m off.
+- 🟡 **Views by role** (format v4). A view shot can say what it shows (`role`: captain, first
+  officer, left/right window, wing and engine, tail, belly) and plays the flown aircraft's own view
+  of it, from a view map, or a still camera standing in. Maps are built in for the aircraft that
+  come with MSFS 2020 (from their `cameras.cfg`: fixed views are numbered in the order of the
+  `FixedOnPlane` cameras, seats in the order of the `Pilot` ones, found live on the A310,
+  2026-12-15), and players name views themselves in **Views** (Settings), by hand or with **Scan**
+  (`CAMERA VIEW TYPE AND INDEX MAX` counts them), and share them as `.sdviews` files and codes.
+  Seats & windows and Exterior cams now play on any aircraft. Still to do: a live check of Scan and
+  of the presets on more aircraft.
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.
@@ -126,7 +135,10 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
 
 ## Phase 4: Direct — ⬜
 
-Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots.
+- 🟡 **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
+  order, cut or glided, saved as one take that fits any aircraft. Not yet: editing a saved
+  sequence step by step.
+- ⬜ Triggers, aircraft-rigid and world anchors, airport spots.
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
 
