@@ -1,5 +1,13 @@
 import type { Vec3 } from './geometry.ts';
-import { FORMAT_VERSION, TAKE_FORMAT, type Look, type Shot, type Take } from './schema.ts';
+import {
+  FORMAT_VERSION,
+  TAKE_FORMAT,
+  type CameraViewType,
+  type Look,
+  type Shot,
+  type Take,
+  type ViewRole,
+} from './schema.ts';
 
 /**
  * The starter library: the 20 camera plans Remote-Cockpit flew live on the FlyByWire A32NX
@@ -54,8 +62,12 @@ const target = ([x, y, z]: Vec3): Look => ({ kind: 'target', point: [x, y, z] })
  * look at empty air. Its other takes fit any aircraft.
  */
 const A320_FAMILY = ['A19N', 'A20N', 'A21N', 'A319', 'A320', 'A321'];
-/** The FlyByWire A32NX (and Asobo's A320neo, which shares its cameras): views found live on it. */
-const A32NX = ['A20N'];
+/** One of the aircraft's own views, by what it shows (and its index on the A32NX). */
+const role = (r: ViewRole, type: CameraViewType, index: number): Shot => ({
+  kind: 'view',
+  durationSec: 6,
+  view: { type, index, role: r },
+});
 
 export const PRESETS: readonly Take[] = [
   preset({
@@ -483,39 +495,39 @@ export const PRESETS: readonly Take[] = [
   preset({
     id: 'seats-and-windows',
     title: 'Seats & windows',
-    description: 'The A32NX’s cockpit seats, then its passenger windows.',
-    tags: ['interior', 'cuts', 'a32nx'],
+    description: 'The cockpit seats, then a passenger window on each side.',
+    tags: ['interior', 'cuts'],
     holds: true,
-    scaleBy: 'none',
-    when: { aircraft: [...A32NX] },
-    // A32NX, found live: pilot seats 1 (captain) and 4 (copilot). Fixed cameras 0 to 12 are outside
-    // the aircraft (0 above the tail); 13 to 18 are passenger windows, one side then the other:
-    // 13/14 over the engine, 15/16 over the wing, 17/18 aft.
+    when: {},
+    // Each view says what it shows: an aircraft plays its own view of it (its view map), or a still
+    // camera standing in. The indices are the A32NX's, found live: pilot seats 1 (captain) and 4
+    // (first officer), passenger windows 13 (right, over the engine) and 14 (left).
     shots: [
-      { kind: 'view', durationSec: 6, view: { type: 'pilot', index: 1 } },
-      { kind: 'view', durationSec: 6, view: { type: 'pilot', index: 4 } },
-      { kind: 'view', durationSec: 6, view: { type: 'fixed', index: 13 } },
-      { kind: 'view', durationSec: 6, view: { type: 'fixed', index: 15 } },
-      { kind: 'view', durationSec: 6, view: { type: 'fixed', index: 17 } },
-      { kind: 'view', durationSec: 6, view: { type: 'fixed', index: 14 } },
-      { kind: 'view', durationSec: 6, view: { type: 'pilot', index: 1 } },
+      role('captain', 'pilot', 1),
+      role('first-officer', 'pilot', 4),
+      role('window-right', 'fixed', 13),
+      role('window-left', 'fixed', 14),
+      role('captain', 'pilot', 1),
     ],
   }),
   preset({
     id: 'exterior-cams',
     title: 'Exterior cams',
-    description: 'The A32NX’s own cameras around it, CAM 1 to 13, cutting from one to the next.',
-    tags: ['exterior', 'cuts', 'a32nx'],
+    description:
+      'The aircraft’s own outside cameras, tail, wings, engines and belly, cutting from one to the next.',
+    tags: ['exterior', 'cuts'],
     holds: true,
-    scaleBy: 'none',
-    when: { aircraft: [...A32NX] },
-    // A32NX, found live: fixed cameras 0 to 12 (CAM 1 to 13 in the simulator) are outside the
-    // aircraft, 13 to 18 are the passenger windows (Seats & windows).
-    shots: Array.from({ length: 13 }, (_, index): Shot => ({
-      kind: 'view',
-      durationSec: 6,
-      view: { type: 'fixed', index },
-    })),
+    when: {},
+    // The A32NX's fixed cameras, found live: 0 on the tail, 1 and 2 on the wings, 3 under the
+    // belly, 9 and 12 at the engines.
+    shots: [
+      role('tail', 'fixed', 0),
+      role('wing-left', 'fixed', 1),
+      role('engine-left', 'fixed', 12),
+      role('belly', 'fixed', 3),
+      role('engine-right', 'fixed', 9),
+      role('wing-right', 'fixed', 2),
+    ],
   }),
 ];
 

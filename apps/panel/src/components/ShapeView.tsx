@@ -36,6 +36,8 @@ interface Props {
   readonly onPreview: (take: Take) => void;
   readonly onSave: (take: Take, shape: ShapeRecipe) => void;
   readonly onClose: () => void;
+  /** Opens Sequence instead (offered for a new take): views and takes, in order. */
+  readonly onSequence?: (() => void) | undefined;
   /** For the take ids (tests pass a fixed clock). */
   readonly now?: () => number;
 }
@@ -69,6 +71,7 @@ export function ShapeView({
   onPreview,
   onSave,
   onClose,
+  onSequence,
   now = Date.now,
 }: Props) {
   const [templateId, setTemplateId] = useState<TemplateId>(editing?.shape?.template ?? ORBIT.id);
@@ -161,6 +164,16 @@ export function ShapeView({
               {t.title}
             </button>
           ))}
+          {onSequence && !editing && (
+            <button
+              type="button"
+              class="sd-template"
+              aria-label="Make a sequence of views and takes"
+              onClick={onSequence}
+            >
+              Sequence…
+            </button>
+          )}
         </div>
         <p class="sd-muted sd-shape-desc">{template.description}</p>
         <PathPreview trace={trace} size={size} ringM={ringM} />

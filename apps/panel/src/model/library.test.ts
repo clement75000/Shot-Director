@@ -77,7 +77,8 @@ describe('takes for other aircraft', () => {
   it('are not listed at all', () => {
     expect(ids(parked)).toHaveLength(PRESETS.length);
     expect(ids(ct)).not.toContain('engine');
-    expect(ids(ct)).not.toContain('seats-and-windows');
+    // Views by role play on any aircraft: its own views, or stand-ins.
+    expect(ids(ct)).toContain('seats-and-windows');
     expect(ids(ct)).toContain('gate-orbit');
     const listed = groupEntries(entries, ct, false).flatMap((g) => g.entries.map((e) => e.take.id));
     expect(listed).toEqual(ids(ct));

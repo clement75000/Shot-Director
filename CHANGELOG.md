@@ -43,3 +43,21 @@ workflow publishes the section whose heading matches the tag.
   On other aircraft the panel doesn't list them.
 - 6DOF cameras are placed from the flown aircraft's eyepoint (they were 15 m off on anything but
   the A32NX).
+- Views by role (take format v4): a view shot can say what it shows (`role`: a seat, a passenger
+  window, a wing, an engine, the tail or the belly), and plays the flown aircraft's own view of it.
+  Maps of the default aircraft's views are built in; **Views** (Settings → Name views) names the
+  view on screen or scans them all, and shares the map as an `.sdviews` file or an `SD1.` code. An
+  aircraft without the view gets a still camera standing in. Seats & windows and Exterior cams now
+  play on any aircraft.
+- Walk-around, Engine and Wing view play on any aircraft: drawn for the A320 family, they are
+  rebuilt elsewhere from the Shape templates on the flown aircraft's size (Wing view becomes its
+  left-window view).
+- Built-in view maps are found when the simulator gives the type translated (`ATC MODEL` is
+  "Caravan" for the C208, "Skyhawk" for the C172, "キャラバン" in Japanese). A window camera
+  standing in sits behind the wing, clear of a high wing's strut.
+- **Views** scan: a view counts as shown once the camera holds it for a second (the simulator
+  reports a seat it doesn't have for one frame before showing another).
+- Sequences (Shape a take → Sequence…): string the aircraft's views and library takes into one
+  take, with cuts or glides between camera moves.
+- The status gives the camera now and how many views of each type the aircraft has. Aircraft that
+  give their type as `ATCCOM.AC_MODEL A310` are recognised.

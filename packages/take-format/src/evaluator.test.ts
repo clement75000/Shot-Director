@@ -118,13 +118,14 @@ describe('aircraftModel', () => {
     expect(aircraftModel(' fdct ')).toBe('FDCT');
     expect(aircraftModel('TT:ATCCOM.AC_MODEL_A20N.0.text')).toBe('A20N');
     expect(aircraftModel('TT:ATCCOM.AC_MODEL C172.0.text')).toBe('C172');
+    expect(aircraftModel('ATCCOM.AC_MODEL A310')).toBe('A310');
     expect(aircraftModel('')).toBe('');
   });
 });
 
 describe('takeMismatch', () => {
   it('keeps a bound take to its aircraft types', () => {
-    const bound = preset('seats-and-windows');
+    const bound: Take = { ...preset('seats-and-windows'), when: { aircraft: ['A20N'] } };
     const parkedOn = (model?: string) => ({ onGround: true, groundSpeedKt: 0, model });
     expect(takeMismatch(bound, parkedOn('A20N'))).toBeNull();
     expect(takeMismatch(bound, parkedOn('TT:ATCCOM.AC_MODEL_A20N.0.text'))).toBeNull();
@@ -335,22 +336,30 @@ describe('createRun', () => {
     });
   });
 
-  it('cuts through the 13 exterior aircraft cameras, CAM 1 to 13', () => {
+  it('cuts through the aircraft’s own outside cameras, by what they show', () => {
     const cams = preset('exterior-cams');
-    expect(takeDurationSec(cams)).toBe(13 * 6);
-    expect(cams.when).toEqual({ aircraft: ['A20N'] });
+    expect(takeDurationSec(cams)).toBe(6 * 6);
+    expect(cams.when).toEqual({});
+    expect(cams.shots.map((s) => (s.kind === 'view' ? s.view.role : s.kind))).toEqual([
+      'tail',
+      'wing-left',
+      'engine-left',
+      'belly',
+      'engine-right',
+      'wing-right',
+    ]);
     const run = createRun(cams, { holdSec: 2 });
     expect(run.frame(0, parked)).toEqual({
       kind: 'view',
       shot: 0,
       view: { type: 'fixed', index: 0 },
     });
-    expect(run.frame(24.5, parked)).toEqual({
+    expect(run.frame(10.5, parked)).toEqual({
       kind: 'view',
-      shot: 12,
-      view: { type: 'fixed', index: 12 },
+      shot: 5,
+      view: { type: 'fixed', index: 2 },
     });
-    expect(run.frame(26.1, parked)).toBeNull();
+    expect(run.frame(12.1, parked)).toBeNull();
   });
 });
 

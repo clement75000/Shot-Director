@@ -102,9 +102,7 @@ describe('App', () => {
   it('changes the hold time for cuts within its limits, when a take listed holds', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
-    // Parked, no take that fits holds its shots: the hold time is not shown.
-    expect(screen.queryByRole('button', { name: 'Longer cuts' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    // Parked, Seats & windows holds its shots: the hold time is shown.
     const longer = screen.getByRole('button', { name: 'Longer cuts' });
     for (let i = 0; i < 40; i++) fireEvent.click(longer);
     expect(screen.getByText('30 s')).toBeTruthy();

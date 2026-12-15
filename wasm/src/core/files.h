@@ -30,12 +30,12 @@ public:
 };
 
 /**
- * A file name the panel may write: a take id (`a-z`, `0-9`, `-`, 1-64) then `.sdtake`, `.sdpack` or
- * `.sdfit`.
+ * A file name the panel may write: a take id (`a-z`, `0-9`, `-`, 1-64) then `.sdtake`, `.sdpack`,
+ * `.sdfit` or `.sdviews`.
  */
 bool isExportName(const std::string& name);
 
-/** A file the Inbox imports: ends in `.sdtake`, `.sdpack` or `.sdfit`, in any case. */
+/** A file the Inbox imports: ends in `.sdtake`, `.sdpack`, `.sdfit` or `.sdviews`, in any case. */
 bool isTakeFileName(const std::string& name);
 
 struct InboxFile {

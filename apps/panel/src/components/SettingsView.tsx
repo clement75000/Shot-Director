@@ -34,6 +34,10 @@ interface Props {
   readonly aircraft: Status['aircraft'];
   /** Opens Measure, for this aircraft's length and nose. */
   readonly onMeasure: () => void;
+  /** Opens Views, to name what this aircraft's own views show. */
+  readonly onViews: () => void;
+  /** What Views says of this aircraft, e.g. "17 views · built in". */
+  readonly viewsText: string;
   /** The measurements the module keeps (stable: read on opening). */
   readonly onProfiles: () => Promise<readonly KeptProfile[] | { readonly error: string }>;
   readonly onForgetProfile: (
@@ -65,6 +69,8 @@ export function SettingsView({
   onRing,
   aircraft,
   onMeasure,
+  onViews,
+  viewsText,
   onProfiles,
   onForgetProfile,
   onKeepProfiles,
@@ -168,6 +174,21 @@ export function SettingsView({
               {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
             </button>
           </div>
+          <div class="sd-ring" role="group" aria-label="Views of this aircraft">
+            <div class="sd-ring-text">
+              <span class="sd-label">Views</span>
+              <span class="sd-muted sd-ring-for">{viewsText}</span>
+            </div>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              disabled={ringKey === null}
+              aria-label="Name this aircraft’s views"
+              onClick={onViews}
+            >
+              Name views
+            </button>
+          </div>
         </Section>
 
         <Section
@@ -258,8 +279,8 @@ export function SettingsView({
               <div class="sd-row-text">
                 <span class="sd-row-label">Where it is</span>
                 <span class="sd-row-hint">
-                  Paste the path in File Explorer’s address bar. Drop .sdtake, .sdpack and .sdfit
-                  files in Inbox; Save file writes to Exports.
+                  Paste the path in File Explorer’s address bar. Drop .sdtake, .sdpack, .sdfit and
+                  .sdviews files in Inbox; Save file writes to Exports.
                 </span>
               </div>
             </div>

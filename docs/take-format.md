@@ -1,4 +1,4 @@
-# Take format, version 3
+# Take format, version 4
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -7,11 +7,12 @@ implementation is `packages/take-format/src/schema.ts`. The C++ runtime
 
 ## Files
 
-| Extension | `format`             | Holds                                                            |
-| --------- | -------------------- | ---------------------------------------------------------------- |
-| `.sdtake` | `shot-director/take` | one take                                                         |
-| `.sdpack` | `shot-director/pack` | 1–200 takes, with a pack title, author and licence               |
-| `.sdfit`  | `shot-director/fit`  | 1–200 aircraft as players measured them ([below](#fit-profiles)) |
+| Extension  | `format`              | Holds                                                            |
+| ---------- | --------------------- | ---------------------------------------------------------------- |
+| `.sdtake`  | `shot-director/take`  | one take                                                         |
+| `.sdpack`  | `shot-director/pack`  | 1–200 takes, with a pack title, author and licence               |
+| `.sdfit`   | `shot-director/fit`   | 1–200 aircraft as players measured them ([below](#fit-profiles)) |
+| `.sdviews` | `shot-director/views` | what 1–200 aircraft's own views show ([below](#view-maps))       |
 
 Files are UTF-8 JSON, at most 2,000,000 characters. Every object is **strict**: an unknown key
 makes the file invalid. This keeps typos from being silently ignored, and keeps the room open
@@ -23,7 +24,7 @@ The simulator gives the add-on a work folder of its own, with two folders in it:
 
 | Folder    | Use                                                                                                                                       |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `Inbox`   | Put `.sdtake` / `.sdpack` / `.sdfit` files here, then **Import Inbox files** in the panel.                                                |
+| `Inbox`   | Put `.sdtake` / `.sdpack` / `.sdfit` / `.sdviews` files here, then **Import Inbox files** in the panel.                                   |
 | `Exports` | **Save file** writes a take here as `<take id>.sdtake`, 2-space JSON with a final LF. Packs and measurements are named after their title. |
 
 The work folder is `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\work` (Steam) or
@@ -59,7 +60,7 @@ Angles are in degrees:
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 3,
+  "version": 4,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -199,12 +200,37 @@ default), because beyond it the simulator shows a coarser model.
 ### `view`
 
 ```json
-{ "kind": "view", "durationSec": 4, "view": { "type": "pilot", "index": 1 } }
+{
+  "kind": "view",
+  "durationSec": 4,
+  "view": { "type": "fixed", "index": 12, "role": "window-left" }
+}
 ```
 
 Holds one of the aircraft's own views. Types are `pilot`, `instrument`, `quickview`,
 `externalQuickview` and `fixed`; the index is 0–99. Which views exist depends on the aircraft.
 When a view doesn't exist, the simulator settles on a nearby one, and Shot Director accepts it.
+
+The simulator numbers them from the aircraft's `cameras.cfg`: `pilot` views from 1, in the order
+of the cameras of the `Pilot` sub-category; `fixed` views from 0, in the order of the
+`FixedOnPlane` cameras (found live on the A310 and the A32NX). So the same index shows different
+things on different aircraft.
+
+`role` (version 4, optional) says what the view shows, the same on every aircraft:
+
+| `role`                        | Shows                                  |
+| ----------------------------- | -------------------------------------- |
+| `captain`, `first-officer`    | a cockpit seat                         |
+| `window-left`, `window-right` | a passenger window                     |
+| `wing-left`, `wing-right`     | a wing                                 |
+| `engine-left`, `engine-right` | an engine                              |
+| `tail`, `belly`               | the camera on the fin, under the belly |
+
+Left and right are the pilot's. A player plays a view with a role as the flown aircraft's own view
+of that role, from the player's [view map](#view-maps) of the aircraft, or else from the one built
+in for its type. Without either, it plays the `type` and `index` as written when the take is
+bound to this type (`when.aircraft`), the first pilot view for a seat, and otherwise a still
+camera standing in, placed from the aircraft's size. A view without a role is played as written.
 
 ## Safety rules of the runtime
 
@@ -220,7 +246,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 3,
+  "version": 4,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -262,6 +288,40 @@ at 1, and reads the same in a file (`.sdfit`) or a share code.
 - 1–200 entries. Importing keeps each one, replacing an earlier measurement of the same aircraft
   and eyepoint.
 
+## View maps
+
+A view maps file shares what each of an aircraft's own views shows, as players named them
+(**Views** in the panel), so takes made on another aircraft find the same view. It has versions of
+its own, starting at 1, and reads the same in a file (`.sdviews`) or a share code.
+
+```jsonc
+{
+  "format": "shot-director/views",
+  "version": 1,
+  "title": "A310 views",
+  "author": "…", // optional, as are description and license
+  "aircraft": [
+    {
+      "model": "A310", // the simulator's ATC MODEL; or leave it out and give the title
+      "views": [
+        { "name": "Porthole 01", "type": "fixed", "index": 11, "role": "window-right" },
+        { "name": "Close pilot", "type": "pilot", "index": 2 },
+      ],
+    },
+  ],
+}
+```
+
+- Each map needs `model` or `title` (as in fit profiles). With a `model`, it is for every aircraft
+  of that type; without one, for aircraft of that title only.
+- 1–100 views a map, each with a `name` (1–40 characters), a `type`, an `index` (0–99) and an
+  optional `role`. A role is the first view that has it.
+- Importing keeps each map, replacing the player's earlier map of the same aircraft.
+- Shot Director has maps built in for the aircraft that come with MSFS 2020
+  (`packages/take-format/scripts/view-maps.ts` writes them from their `cameras.cfg`). Two aircraft
+  of one type with different cameras (Asobo's and FlyByWire's A320neo) are told apart by their
+  number of fixed views.
+
 ## Versions
 
 `version` is a whole number. A reader:
@@ -278,8 +338,10 @@ A change that an older reader would misread needs a new version and a migration.
 | 2       | `fit.noseM`, and each axis fits on its own. Version 1 takes get `noseM = 0.465 · lengthM`. |
 |         | `when.aircraft`, to bind a take to aircraft types.                                         |
 | 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
+| 4       | A view's `role`. Version 3 files read as they are.                                         |
 
-Fit profiles files (`shot-director/fit`) are numbered on their own: version 1 is the first.
+Fit profiles files (`shot-director/fit`) and view maps files (`shot-director/views`) are numbered
+on their own: version 1 is the first.
 
 ## Golden vectors
 

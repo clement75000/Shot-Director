@@ -44,7 +44,7 @@ describe('take files', () => {
     const message = inboxMessage(readInbox([]), undefined);
     expect(message).toEqual({
       ok: false,
-      text: 'The Inbox is empty. Put .sdtake, .sdpack or .sdfit files in the Inbox folder of Shot Director’s work folder.',
+      text: 'The Inbox is empty. Put .sdtake, .sdpack, .sdfit or .sdviews files in the Inbox folder of Shot Director’s work folder.',
     });
   });
 

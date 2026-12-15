@@ -44,6 +44,12 @@ function Controls() {
       },
     ],
     [
+      'A310',
+      () => {
+        bridge.setAircraft(FAKE_AIRCRAFT.a310);
+      },
+    ],
+    [
       'No flight',
       () => {
         bridge.setAircraft(null);

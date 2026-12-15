@@ -19,10 +19,11 @@ size), the take playing (takeId, elapsedSec, durationSec) and the last end (`fin
 | **Detail / texture** | `engine` (12 s, A320 family), `nose-gear` (12 s, ≤ 30 kt), `walk-around` (85 s, A320 family) | `taxi-follow` (14 s, ≥ 4 kt)                             |                         | `wing-view` (14 s, A320 family), `gear-belly` (12 s)                        |
 | **Hero / speed**     |                                                                                              |                                                          | `takeoff-chase`         | `air-flyby` (12 s), `low-hang` (12 s: passes overhead), `tail-chase` (14 s) |
 | **Montage / rhythm** |                                                                                              |                                                          |                         | `fixed-cuts` (42 s: 7 still cameras, cutting)                               |
-| **A32NX only**       | `seats-and-windows`, `exterior-cams` (the aircraft's own cameras)                            |                                                          |                         |                                                                             |
+| **Own views**        | `seats-and-windows`, `exterior-cams` (the aircraft's own cameras, by role)                   |                                                          |                         |                                                                             |
 
-Presets marked "A320 family" or "A32NX only" refuse other aircraft, so don't plan them on a CJ4
-or a Cessna. Everything else fits any aircraft (it scales by wingspan or length). On aircraft much
+Presets marked "A320 family" refuse other aircraft, so don't plan them on a CJ4 or a Cessna. The
+"own views" presets play each aircraft's own view of a role (seat, window, wing, engine, tail,
+belly), or a still camera standing in where the aircraft has none (check those in a screenshot). Everything else fits any aircraft (it scales by wingspan or length). On aircraft much
 smaller than an A320, check the framing in a screenshot: a 38 m orbit radius scales down, but
 the ground clearance does not.
 

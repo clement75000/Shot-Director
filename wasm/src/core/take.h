@@ -1,4 +1,4 @@
-// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 3): the
+// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 4): the
 // panel validates files with that schema first; parseTake re-checks the limits that matter for
 // safety and refuses anything else it cannot play.
 #pragma once
@@ -22,6 +22,8 @@ enum class LookKind { Target, Direction };
 
 /** `CAMERA VIEW TYPE AND INDEX:0` values (MSFS camera variables). */
 enum class ViewType { Pilot = 1, Instrument = 2, Quickview = 3, ExternalQuickview = 4, Fixed = 5 };
+/** The format's name of a view type (`pilot`, `instrument`, `quickview`, `externalQuickview`, `fixed`). */
+const char* viewTypeName(ViewType type);
 
 struct Look {
     LookKind kind = LookKind::Target;
@@ -101,7 +103,7 @@ struct Take {
     std::vector<Shot> shots;
 };
 
-/** Reads a take (format `shot-director/take`, versions 1 to 3). On failure, `error` says why. */
+/** Reads a take (format `shot-director/take`, versions 1 to 4). On failure, `error` says why. */
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
 /** Why the take does not fit what the aircraft is doing, or empty when it does. */

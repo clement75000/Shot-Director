@@ -1,4 +1,10 @@
-import { decodeShareCode, type FitFile, type Take } from '@shot-director/take-format';
+import {
+  decodeShareCode,
+  type FitFile,
+  type Take,
+  type ViewsFile,
+} from '@shot-director/take-format';
+import { viewMapsMessage } from '../model/files.ts';
 import { useState } from 'preact/hooks';
 import { importMessage } from '../model/library.ts';
 import { setSimInputFocus } from '../sim-input.ts';
@@ -7,6 +13,8 @@ interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
   /** Keeps the measurements of a fit profiles code in the module, and says how it went. */
   readonly onImportFit: (fit: FitFile) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  /** Keeps the view maps of a views code. */
+  readonly onImportViews: (views: ViewsFile) => void;
   /** Imports the take files in the work folder's Inbox, and says how it went. */
   readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
   /** The aircraft type flown now (`ATC MODEL`), when known. */
@@ -21,7 +29,14 @@ const FIELD_ID = 'sd-import-code';
  * Paste a share code (SD1.…), or import the Inbox files, to add takes to the library, or keep an
  * aircraft's measurement.
  */
-export function ImportCode({ onImport, onImportFit, onInbox, model, inboxCount }: Props) {
+export function ImportCode({
+  onImport,
+  onImportFit,
+  onImportViews,
+  onInbox,
+  model,
+  inboxCount,
+}: Props) {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [reading, setReading] = useState(false);
@@ -53,6 +68,11 @@ export function ImportCode({ onImport, onImportFit, onInbox, model, inboxCount }
           if (kept.ok) setCode('');
           setMessage(kept);
         });
+        return;
+      case 'views':
+        onImportViews(doc.views);
+        setCode('');
+        setMessage({ ok: true, text: viewMapsMessage(doc.views.aircraft) });
         return;
       case 'take':
       case 'pack': {

@@ -24,7 +24,9 @@ already does.
 ```
 
 1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take. When nothing
-   fits, **Show all takes** says why each one can't play.
+   fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
+   drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
+   Engine templates on its size, and Wing view plays its left-window view.
 2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
    progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
    card says "Status lost: Stop may not reach it".
@@ -122,7 +124,7 @@ The eight templates:
   to the simulator; if the copy fails, the code stays selected for Ctrl+C. ✓
 - Under the share code, **Save file** writes the take to the work folder's `Exports` as
   `<take id>.sdtake`. In Import & share, **Import Inbox files** reads every `.sdtake`,
-  `.sdpack` and `.sdfit` in its `Inbox` and says which files could not be read (see
+  `.sdpack`, `.sdfit` and `.sdviews` in its `Inbox` and says which files could not be read (see
   [take-format.md](take-format.md#the-work-folder)).
 - **Make a pack**, in Import & share (its **Back** goes back there): pick the player's and imported takes (the presets
   are in every library), give a title, an optional author and how others may reuse them (Credit
@@ -145,6 +147,8 @@ they hold while folded:
 │ │ Full detail up to here…           │ │
 │ │ Fit                  [Measure again]│ │
 │ │ 38.1 m long, nose 15.3 m · measured│ │
+│ │ Views                   [Name views]│ │
+│ │ 24 named · built in               │ │
 │ └───────────────────────────────────┘ │
 │ ┌ Measured aircraft ── 2 aircraft  › ┐ │
 │ ┌ Other aircraft ───── 1 ring set  › ┐ │
@@ -157,7 +161,8 @@ they hold while folded:
 - **This aircraft**, named in its header: its LOD ring (how far out the simulator still draws the
   full aircraft; fixed cameras let go past it; 55 m until set), and its **Fit**: its length and
   nose and whether they are estimated or measured ("Size unknown: measure it" when the aircraft
-  does not say), with **Measure** (below).
+  does not say), with **Measure** (below), and its **Views**: how many of its own views are named,
+  built in or by the player, with **Name views** ([Views](#views), below).
 - **Measured aircraft** (folded, "2 aircraft"): every measurement kept, with **Share** and
   **Forget** (below).
 - **Other aircraft** (folded, "2 rings set"): the rings set for other aircraft, each with
@@ -168,6 +173,75 @@ they hold while folded:
   **Copy**, to paste in File Explorer's address bar. Opening the folder or picking a file needs
   Windows: App-Installer offers "Open takes folder" and "Import file…".
 - A footer gives the module's version.
+
+## Views
+
+An aircraft's own views (seats, fixed cameras) are numbered differently on every aircraft: the
+A310's right passenger window is fixed camera 11, the A32NX's is 13. **Views**, from Settings,
+says what each view of this aircraft shows, so a take made on one aircraft plays the same view on
+another ([roles](take-format.md#view)).
+
+```
+┌ Views ──────────────────────── [Back]┐
+│ ┌ The A310 ──────── 17 views · yours ┐│
+│ │ [Name the view on screen]  [Scan]  ││
+│ │ On screen: Fixed camera 8 (Light). ││
+│ │ Porthole 01      [Show][Edit][Remove]│
+│ │ Right window · Fixed camera 11     ││
+│ └────────────────────────────────────┘│
+│ ┌ Share ─────────────── Code or file ›┐│
+└──────────────────────────────────────┘
+```
+
+- The list starts from the map built in for the aircraft type, when there is one; the first change
+  makes it the player's own (header: "built in" / "yours").
+- **Name the view on screen** names the view the simulator shows now (picked in the simulator): a
+  name, and what it shows: one of ten roles (Captain, First officer, Left and Right window, wing
+  and engine, Tail, Belly) or Something else.
+- **Scan** shows every seat from 1, then every fixed camera from 0, as many as the simulator counts
+  (`CAMERA VIEW TYPE AND INDEX MAX`), and asks for each one: **Keep**, **Skip** or **Stop scan**.
+  The counts are an upper bound: a view the camera never reaches within 2.5 s (an index past the
+  last shows the last) is skipped. A view counts as reached once the camera holds it for a
+  second: the simulator reports a seat it doesn't have for one frame before it shows another.
+- **Show**, **Edit** and **Remove** on each view. A role belongs to one view: giving it to another
+  takes it from the first.
+- **Share** gives the map's `SD1.` code and **Save file** (`Exports/<aircraft>-views.sdviews`);
+  **Forget my names** goes back to the built-in map. Shared maps come in through Import & share
+  and the Inbox, like takes.
+
+## Sequence
+
+**Sequence…**, the last kind of move in Shape a take, strings the aircraft's own views and library
+takes into one take:
+
+```
+┌ Sequence ───────────── [Back to takes]┐
+│ ┌ Steps ───────────────── 3 · 0:34 ─┐ │
+│ │ 1. Captain   View · 0:05 [▲][▼][✕]│ │
+│ │ 2. Gate orbit Take · 0:24         │ │
+│ │ 3. Right window View · 0:05       │ │
+│ ┌ Add a view ───────────── 5 s each ┐ │
+│ │ [3 s][5 s][8 s]                   │ │
+│ │ [Captain] [First officer] [Left…] │ │
+│ ┌ Add a take ──────── 9 play here › ┐ │
+│ ┌ Finish ───────────────────────────┐ │
+│ │ Title [My sequence]               │ │
+│ │ [Cut][Glide 2 s][Glide 4 s]       │ │
+│ │ [Preview] [Save to my takes]      │ │
+└───────────────────────────────────────┘
+```
+
+- Views are added by role, so the sequence plays on any aircraft: each plays that aircraft's own
+  view of the role, or a still camera standing in (marked \* when this aircraft has no view of it).
+  Views of this aircraft without a role are offered too; one of them keeps the sequence to this
+  aircraft type.
+- **Add a take** lists the library's takes that play here now. Each is copied onto this aircraft
+  (an orbit drawn as an ellipse becomes the path it draws), so all steps share one fit and the
+  sequence adapts to other aircraft like any take.
+- **Glide** inserts a move from the end of one camera move to the start of the next; views and
+  fixed cameras always cut.
+- **Preview** plays it; **Save to my takes** adds it to the library. A sequence holds 64 shots at
+  most, and its takes must be able to play together (ground or air, speeds, aircraft).
 
 ## Measure the aircraft ✓
 

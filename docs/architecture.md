@@ -87,6 +87,11 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
   eyepoint, the one `EYEPOINT POSITION` gives (until it is read, the A32NX's). `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+- **View counts.** `CAMERA VIEW TYPE AND INDEX MAX:1…5`, read every second in a definition of
+  their own (a simulator without them leaves the shape whole), say how many views of each type the
+  aircraft has; the status gives them, and the camera now, for Views' Scan and "Name the view on
+  screen". The panel resolves a view's role (`packages/take-format/src/views.ts`) before `play`:
+  the module plays the type and index it is given.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -148,7 +153,7 @@ Reply (`SD_REPLY`; CommBus only):
 ```
 
 `export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake`,
-`.sdpack` or `.sdfit`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` / `.sdfit` up to
+`.sdpack`, `.sdfit` or `.sdviews`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` / `.sdfit` / `.sdviews` up to
 2 MB, by name, up to 4 MB in all. `folder` lists the take files in both folders, by name, without
 reading them (for Settings).
 
@@ -169,7 +174,11 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "sim": { "connected": true },
   "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
-                "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]] } | null,
+                "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]],
+                "views": { "pilot": 6, "instrument": 42, "quickview": 8, "externalQuickview": 8,
+                           "fixed": 13 } } | null,   // views: once the simulator gives them
+  "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
+              "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
   "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
 }

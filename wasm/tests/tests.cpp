@@ -116,17 +116,6 @@ RunOptions optionsOf(const JsonValue& v) {
     return o;
 }
 
-const char* viewTypeName(ViewType t) {
-    switch (t) {
-        case ViewType::Pilot: return "pilot";
-        case ViewType::Instrument: return "instrument";
-        case ViewType::Quickview: return "quickview";
-        case ViewType::ExternalQuickview: return "externalQuickview";
-        case ViewType::Fixed: return "fixed";
-    }
-    return "?";
-}
-
 // ---------------------------------------------------------------------------------------------
 
 void testGolden() {
@@ -530,6 +519,20 @@ void testController() {
     CHECK(sv.get("playing")->get("takeId")->asString() == "orbit");
     CHECK_NEAR(sv.get("playing")->get("scale")->asNumber(), 11.0 / 35.8, 1e-5);
     CHECK(sv.get("last")->isNull());
+    // The camera now, and no view counts until the simulator gives them.
+    CHECK(sv.get("camera")->get("state")->asNumber() == kCockpit.state);
+    CHECK(sv.get("camera")->get("view")->asString() == "pilot");
+    CHECK(sv.get("camera")->get("index")->asNumber() == kCockpit.viewIndex);
+    CHECK(sv.get("aircraft")->get("views") == nullptr);
+    ctx.aircraft.viewCounts[0] = 6;
+    ctx.aircraft.viewCounts[4] = 13;
+    ctx.camera = kOurs;
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("views")->get("pilot")->asNumber() == 6);
+    CHECK(sv.get("aircraft")->get("views")->get("fixed")->asNumber() == 13);
+    CHECK(sv.get("aircraft")->get("views")->get("instrument")->asNumber() == 0);
+    CHECK(sv.get("camera")->get("view")->isNull());
+    ctx.camera = kCockpit;
 
     const char* stop = R"({"v":1,"id":5,"op":"stop"})";
     r = c.handle(stop, std::strlen(stop), ctx, changed);
@@ -600,6 +603,7 @@ void testFiles() {
     CHECK(isTakeFileName("From Friend.SDTAKE") && !isTakeFileName("notes.txt"));
     CHECK(isExportName("a20n-fit.sdfit") && !isExportName(".sdfit") && isTakeFileName("A20N.SDFIT"));
     CHECK(!isExportName(std::string(65, 'a') + ".sdfit") && isExportName(std::string(64, 'a') + ".sdfit"));
+    CHECK(isExportName("a310-views.sdviews") && !isExportName(".sdviews") && isTakeFileName("A310.SDVIEWS"));
 
     Director d;
     Controller c(d);
@@ -665,9 +669,9 @@ void testFormatVersions() {
     noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
     CHECK(!parseTake(parse(noNose.c_str()), take, error));
     CHECK(error.find("take.fit.noseM") != std::string::npos);
-    std::string v4 = v2;
-    v4.replace(v4.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":4)");
-    CHECK(!parseTake(parse(v4.c_str()), take, error));
+    std::string v5 = v2;
+    v5.replace(v5.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":5)");
+    CHECK(!parseTake(parse(v5.c_str()), take, error));
 
     // Version 3: points of interest.
     const char* v3 =
@@ -687,6 +691,18 @@ void testFormatVersions() {
     badPoint.replace(badPoint.find(R"([1,2,3])"), std::strlen(R"([1,2,3])"), R"([1,2])");
     CHECK(!parseTake(parse(badPoint.c_str()), take, error));
     CHECK(error.find("take.fit.points.engine4") != std::string::npos);
+
+    // Version 4: a view says what it shows; the module plays the type and index.
+    const char* v4 =
+        R"({"format":"shot-director/take","version":4,"id":"r","title":"R","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+        R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"fixed","index":12,"role":"window-left"}}]})";
+    CHECK(parseTake(parse(v4), take, error));
+    CHECK(take.shots[0].viewType == ViewType::Fixed && take.shots[0].viewIndex == 12);
+    std::string badRole = v4;
+    badRole.replace(badRole.find(R"("window-left")"), std::strlen(R"("window-left")"), R"("cabin")");
+    CHECK(!parseTake(parse(badRole.c_str()), take, error));
+    CHECK(error.find("view.role") != std::string::npos);
 }
 
 void testAircraftBinding() {
@@ -694,6 +710,7 @@ void testAircraftBinding() {
     CHECK(aircraftModel(" a20n ") == "A20N");
     CHECK(aircraftModel("TT:ATCCOM.AC_MODEL_A20N.0.text") == "A20N");
     CHECK(aircraftModel("TT:ATCCOM.AC_MODEL C172.0.text") == "C172");
+    CHECK(aircraftModel("ATCCOM.AC_MODEL A310") == "A310");
     Take take;
     std::string error;
     const char* bound =

@@ -1271,3 +1271,73 @@ input:focus-visible {
   font-size: 12px;
   text-align: center;
 }
+
+/* ---- views */
+.sd-views-intro {
+  margin: 0 var(--sd-space-1) var(--sd-space-2);
+  font-size: 13px;
+}
+.sd-views-actions {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--sd-space-2) 0 0;
+}
+.sd-views-actions .sd-btn {
+  margin: 0 var(--sd-space-2) var(--sd-space-2) 0;
+}
+.sd-views-hint {
+  display: block;
+  margin: 0 0 var(--sd-space-2);
+}
+.sd-view-draft {
+  display: flex;
+  flex-direction: column;
+  padding: var(--sd-space-2) 0;
+  border-top: 1px solid var(--sd-line);
+}
+.sd-view-draft .sd-input {
+  margin: var(--sd-space-1) 0 0;
+}
+.sd-view-draft-shows {
+  margin-top: var(--sd-space-3);
+}
+.sd-roles {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--sd-space-1);
+}
+/* A role to pick: picked is underlined in the accent, like a segment, not told by fill alone. */
+.sd-role {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 6px 6px 0;
+  padding: 0 12px;
+  border: 1px solid var(--sd-line);
+  border-bottom: 3px solid var(--sd-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sd-muted);
+  cursor: pointer;
+}
+.sd-role--on {
+  border-bottom-color: var(--sd-accent);
+  background: var(--sd-surface-2);
+  color: var(--sd-text);
+  font-weight: 600;
+}
+.sd-role:active {
+  transform: translateY(1px);
+}
+
+/* ---- sequence */
+.sd-btn--icon {
+  min-width: 44px;
+  padding: 0 10px;
+}
+.sd-sequence .sd-segmented {
+  display: inline-flex;
+  margin: var(--sd-space-1) 0 var(--sd-space-2);
+}
+.sd-sequence-title {
+  margin: var(--sd-space-1) 0 0;
+}

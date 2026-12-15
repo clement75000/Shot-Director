@@ -24,6 +24,7 @@ bool isExportName(const std::string& name) {
     size_t extension = 0;
     if (endsWith(name, ".sdtake", false) || endsWith(name, ".sdpack", false)) extension = 7;
     if (endsWith(name, ".sdfit", false)) extension = 6;
+    if (endsWith(name, ".sdviews", false)) extension = 8;
     if (extension == 0 || name.size() <= extension) return false;
     const size_t stem = name.size() - extension;
     if (stem > 64) return false;
@@ -36,7 +37,8 @@ bool isExportName(const std::string& name) {
 }
 
 bool isTakeFileName(const std::string& name) {
-    return endsWith(name, ".sdtake", true) || endsWith(name, ".sdpack", true) || endsWith(name, ".sdfit", true);
+    return endsWith(name, ".sdtake", true) || endsWith(name, ".sdpack", true) || endsWith(name, ".sdfit", true) ||
+           endsWith(name, ".sdviews", true);
 }
 
 bool listTakeFiles(Folder& folder, const char* dir, std::vector<std::string>& names) {

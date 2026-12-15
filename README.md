@@ -18,6 +18,10 @@ in-game toolbar, for any aircraft.**
 - **Any aircraft**: takes record the aircraft they were made on, and scale to the one you fly.
   **Measure** (Settings) finds an aircraft's nose and tail with the camera when the estimate is
   off, and measurements can be shared too.
+- **Views**: takes can use an aircraft's own views (seats, windows, wings, engines, tail, belly)
+  by what they show, so the same take finds the right window on an A310 and on an A320. Maps of the
+  default aircraft are built in; name your own views (or scan them) and share the map.
+- **Sequence**: string views and takes into one take, with cuts or glides.
 - **Share**: takes and packs travel as `.sdtake` / `.sdpack` files or as one-line `SD1.` share
   codes ([format](docs/take-format.md)), and so do aircraft measurements (`.sdfit`).
 - **Safe camera**:
