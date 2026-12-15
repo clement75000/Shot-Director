@@ -261,10 +261,29 @@ std::string Controller::statusJson(const Context& context) const {
             }
             w.endArray();
         }
+        bool counted = false;
+        for (int n : context.aircraft.viewCounts) counted = counted || n > 0;
+        if (counted) {
+            w.key("views").beginObject();
+            for (int t = 1; t <= 5; ++t)
+                w.kv(viewTypeName(static_cast<ViewType>(t)), context.aircraft.viewCounts[t - 1]);
+            w.endObject();
+        }
         w.endObject();
     } else {
         w.null();
     }
+    // The camera now: the simulator's `CAMERA STATE`, and the view it shows (null for none).
+    w.key("camera").beginObject().kv("state", context.camera.state);
+    const int state = context.camera.state;
+    const bool showsView = state == 2 || state == 3 || state == 5;  // cockpit, external, fixed
+    if (showsView && context.camera.viewType >= 1 && context.camera.viewType <= 5) {
+        w.kv("view", viewTypeName(static_cast<ViewType>(context.camera.viewType)))
+            .kv("index", context.camera.viewIndex);
+    } else {
+        w.key("view").null();
+    }
+    w.endObject();
     w.key("playing");
     if (const Run* run = director_.run()) {
         w.beginObject()

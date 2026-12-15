@@ -30,6 +30,12 @@ struct AircraftInfo {
     bool hasEyepoint = false;
     Vec3 eyepoint;              // EYEPOINT POSITION: camera positions are relative to it
     std::vector<Vec3> engines;  // STRUCT ENGINE POSITION:1…n: points of interest engine1…engine4
+    /**
+     * `CAMERA VIEW TYPE AND INDEX MAX:1…5`: how many views of each type (pilot, instrument,
+     * quickview, external quickview, fixed) the aircraft has; 0 when the simulator does not say.
+     * An upper bound: pilot views count from 1, and an index past the last snaps to it.
+     */
+    int viewCounts[5] = {0, 0, 0, 0, 0};
 };
 
 /** The shape a take fits to: the player's measurement when there is one, otherwise the estimate. */

@@ -8,7 +8,7 @@ namespace sd {
 
 namespace {
 
-// Limits of format version 3 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 4 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
 constexpr double kShotMinSec = 0.5;
 constexpr size_t kMaxAircraft = 16;
@@ -88,6 +88,15 @@ struct Reader {
         return fail(w + ".kind", "unknown");
     }
 
+    static bool viewRole(const std::string& s) {
+        static const char* const kRoles[] = {"captain",    "first-officer", "window-left", "window-right",
+                                             "wing-left",  "wing-right",    "engine-left", "engine-right",
+                                             "tail",       "belly"};
+        for (const char* r : kRoles)
+            if (s == r) return true;
+        return false;
+    }
+
     bool viewType(const std::string& s, ViewType& out) {
         if (s == "pilot") out = ViewType::Pilot;
         else if (s == "instrument") out = ViewType::Instrument;
@@ -114,6 +123,11 @@ struct Reader {
             if (!number(*view, "index", 0, 99, index, where + ".view")) return false;
             if (index != std::floor(index)) return fail(where + ".view.index", "not a whole number");
             out.viewIndex = static_cast<int>(index);
+            // Version 4: what the view shows. The panel plays the flown aircraft's view of the
+            // role, so the module plays the type and index it is given; it only checks the name.
+            if (const JsonValue* role = view->get("role")) {
+                if (!viewRole(role->asString())) return fail(where + ".view.role", "unknown");
+            }
             return true;
         }
         if (!ease(v, out.ease, where) || !look(v, out.look, where)) return false;
@@ -193,7 +207,7 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
     const double v = version ? version->asNumber() : 0;
-    if (v != 1.0 && v != 2.0 && v != 3.0) return r.fail("take.version", "unsupported version");
+    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0) return r.fail("take.version", "unsupported version");
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");
@@ -267,6 +281,17 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     return true;
 }
 
+const char* viewTypeName(ViewType type) {
+    switch (type) {
+        case ViewType::Pilot: return "pilot";
+        case ViewType::Instrument: return "instrument";
+        case ViewType::Quickview: return "quickview";
+        case ViewType::ExternalQuickview: return "externalQuickview";
+        case ViewType::Fixed: return "fixed";
+    }
+    return "pilot";
+}
+
 std::string aircraftModel(const std::string& raw) {
     size_t begin = 0;
     size_t end = raw.size();
@@ -275,15 +300,17 @@ std::string aircraftModel(const std::string& raw) {
     std::string s = raw.substr(begin, end - begin);
     std::string upper;
     for (char c : s) upper += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    const std::string prefix = "TT:ATCCOM.AC_MODEL";
+    // `TT:ATCCOM.AC_MODEL_A20N.0.text`, or `ATCCOM.AC_MODEL A310` as some aircraft give it.
+    const std::string tt = "TT:";
+    const std::string prefix = "ATCCOM.AC_MODEL";
     const std::string suffix = ".0.TEXT";
-    if (upper.size() >= prefix.size() + suffix.size() && upper.compare(0, prefix.size(), prefix) == 0 &&
-        upper.compare(upper.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        upper = upper.substr(prefix.size(), upper.size() - prefix.size() - suffix.size());
-        if (!upper.empty() && (upper[0] == '_' || upper[0] == ' ')) upper.erase(0, 1);
-        return aircraftModel(upper);
-    }
-    return upper;
+    size_t from = upper.compare(0, tt.size(), tt) == 0 ? tt.size() : 0;
+    if (upper.compare(from, prefix.size(), prefix) != 0) return upper;
+    std::string code = upper.substr(from + prefix.size());
+    if (code.size() >= suffix.size() && code.compare(code.size() - suffix.size(), suffix.size(), suffix) == 0)
+        code.erase(code.size() - suffix.size());
+    if (!code.empty() && (code[0] == '_' || code[0] == ' ')) code.erase(0, 1);
+    return aircraftModel(code);
 }
 
 std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model) {

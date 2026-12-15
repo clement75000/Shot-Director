@@ -51,8 +51,9 @@ enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_CAMERA_WRITE,
     DEF_SHAPE,
     CDD_AREA,
+    DEF_VIEW_COUNTS,
 };
-enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE };
+enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS };
 enum Event : SIMCONNECT_CLIENT_EVENT_ID { EVT_FRAME = 1, EVT_SIM_START, EVT_SIM_STOP };
 enum ClientData : SIMCONNECT_CLIENT_DATA_ID { CD_COMMAND = 1, CD_STATUS };
 
@@ -81,6 +82,10 @@ struct ShapeData {
     double engineType;
     double engineCount;
     SIMCONNECT_DATA_XYZ engines[kMaxEngines];
+};
+/** `CAMERA VIEW TYPE AND INDEX MAX:1…5`: views of each type. */
+struct ViewCountData {
+    double counts[5];
 };
 struct CameraWrite {
     double state;
@@ -298,6 +303,13 @@ struct Module {
             std::snprintf(name, sizeof name, "STRUCT ENGINE POSITION:%d", i);
             check(SimConnect_AddToDataDefinition(sim, DEF_SHAPE, name, "feet", SIMCONNECT_DATATYPE_XYZ), name);
         }
+        // Apart from the shape: a simulator that doesn't know these leaves the shape whole.
+        for (int t = 1; t <= 5; ++t) {
+            char name[48];
+            std::snprintf(name, sizeof name, "CAMERA VIEW TYPE AND INDEX MAX:%d", t);
+            check(SimConnect_AddToDataDefinition(sim, DEF_VIEW_COUNTS, name, "number", SIMCONNECT_DATATYPE_FLOAT64),
+                  name);
+        }
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA STATE", "number"), "CAMERA STATE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA VIEW TYPE AND INDEX:0", "number"),
               "CAMERA VIEW TYPE");
@@ -312,6 +324,9 @@ struct Module {
         check(SimConnect_RequestDataOnSimObject(sim, REQ_SHAPE, DEF_SHAPE, SIMCONNECT_OBJECT_ID_USER,
                                                 SIMCONNECT_PERIOD_SECOND),
               "request aircraft shape");
+        check(SimConnect_RequestDataOnSimObject(sim, REQ_VIEW_COUNTS, DEF_VIEW_COUNTS, SIMCONNECT_OBJECT_ID_USER,
+                                                SIMCONNECT_PERIOD_SECOND),
+              "request view counts");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_FRAME, "Frame"), "subscribe Frame");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_START, "SimStart"), "subscribe SimStart");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_STOP, "SimStop"), "subscribe SimStop");
@@ -486,6 +501,24 @@ struct Module {
                         logLine("WARN", "aircraft shape: %lu bytes, expected %lu",
                                 static_cast<unsigned long>(data->dwSize - header),
                                 static_cast<unsigned long>(sizeof(ShapeData)));
+                    }
+                } else if (obj->dwRequestID == REQ_VIEW_COUNTS) {
+                    const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
+                                                              reinterpret_cast<const char*>(obj));
+                    if (data->dwSize >= header + sizeof(ViewCountData)) {
+                        const auto* v = reinterpret_cast<const ViewCountData*>(&obj->dwData);
+                        bool changed = false;
+                        for (int t = 0; t < 5; ++t) {
+                            const double n = v->counts[t];
+                            const int count = n > 0 && n < 1000 ? static_cast<int>(n + 0.5) : 0;
+                            changed = changed || count != context.aircraft.viewCounts[t];
+                            context.aircraft.viewCounts[t] = count;
+                        }
+                        if (changed)
+                            logLine("INFO", "views: pilot %d, instrument %d, quickview %d, external %d, fixed %d",
+                                context.aircraft.viewCounts[0], context.aircraft.viewCounts[1],
+                                context.aircraft.viewCounts[2], context.aircraft.viewCounts[3],
+                                context.aircraft.viewCounts[4]);
                     }
                 } else if (obj->dwRequestID == REQ_TITLE) {
                     const auto* t = reinterpret_cast<const TitleData*>(&obj->dwData);
