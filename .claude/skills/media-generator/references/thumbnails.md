@@ -8,7 +8,7 @@ can be redone.
 ## Pick the frames first
 
 The picture makes the thumbnail. Pull 5–10 candidate frames per concept from the footage
-(`ffmpeg -ss <t> -i raw/director.mp4 -frames:v 1 f-<t>.png`), from the contact sheets, and read
+(`ffmpeg -ss <t> -i raw/<pass>.mp4 -frames:v 1 f-<t>.png`), from the contact sheets, and read
 them. Prefer golden light, contrast against sky or sea, a sharp aircraft (no motion blur, not
 mid-whip), a clear diagonal, and no sim UI, HUD or pointer. Reject a frame where the text side is
 busy or bright.
