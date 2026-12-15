@@ -22,7 +22,7 @@ import {
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
-import { fitImportMessage } from '../model/fits.ts';
+import { fitBatches, fitImportMessage } from '../model/fits.ts';
 import type { KeptProfile } from '../protocol.ts';
 import {
   aircraftKey,
@@ -230,14 +230,31 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setOnlyPlayable(false);
   };
   /** Keeps shared measurements in the module, and says what that changes. */
-  const keepFits = (profiles: readonly FitProfile[]): Promise<{ ok: boolean; text: string }> =>
-    bridge
-      .send({ op: 'fit', profiles })
-      .then((reply) =>
-        reply.ok
-          ? { ok: true, text: fitImportMessage(profiles, reply.fitsNow ?? false, ringKey) }
-          : { ok: false, text: reply.error ?? 'The measurements could not be kept.' },
-      );
+  // One command per file's worth: the module takes that many at once.
+  const keepFits = (profiles: readonly FitProfile[]): Promise<{ ok: boolean; text: string }> => {
+    let kept = 0;
+    let fitsNow = false;
+    const sendBatch = (batches: readonly FitProfile[][]): Promise<string | null> => {
+      const [batch, ...rest] = batches;
+      if (!batch) return Promise.resolve(null);
+      return bridge.send({ op: 'fit', profiles: batch }).then((reply) => {
+        if (!reply.ok) return reply.error ?? 'The measurements could not be kept.';
+        kept += batch.length;
+        fitsNow = fitsNow || (reply.fitsNow ?? false);
+        return sendBatch(rest);
+      });
+    };
+    return sendBatch(fitBatches(profiles)).then((error) => {
+      if (error === null) return { ok: true, text: fitImportMessage(profiles, fitsNow, ringKey) };
+      return {
+        ok: false,
+        text:
+          kept > 0
+            ? `Kept ${String(kept)} of ${String(profiles.length)} aircraft measurements. ${error}`
+            : error,
+      };
+    });
+  };
   // Stable, so Settings lists the measurements once on opening, not on every status.
   const listProfiles = useCallback(
     (): Promise<readonly KeptProfile[] | { error: string }> =>

@@ -1,6 +1,6 @@
 import { type FitProfile } from '@shot-director/take-format';
 import { describe, expect, it } from 'vitest';
-import { fitImportMessage, keptKey, keptName, keptSize, shareableFit } from './fits.ts';
+import { fitBatches, fitImportMessage, keptKey, keptName, keptSize, shareableFit } from './fits.ts';
 
 const a32nx: FitProfile = {
   model: 'A20N',
@@ -36,5 +36,14 @@ describe('fitImportMessage', () => {
     expect(fitImportMessage([a32nx, { ...a32nx, model: 'C172' }], false, 'model:B738')).toBe(
       'Kept 2 aircraft measurements, for when you fly one of them.',
     );
+  });
+});
+
+describe('fitBatches', () => {
+  it('splits shared measurements into commands the module takes', () => {
+    const many = Array.from({ length: 450 }, (_, i) => ({ ...a32nx, title: `A${String(i)}` }));
+    expect(fitBatches(many).map((b) => b.length)).toEqual([200, 200, 50]);
+    expect(fitBatches(many).flat()).toEqual(many);
+    expect(fitBatches([])).toEqual([]);
   });
 });
