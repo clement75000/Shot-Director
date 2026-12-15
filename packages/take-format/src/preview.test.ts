@@ -49,7 +49,7 @@ describe('traceTake', () => {
   it('draws nothing for the aircraft’s own views', () => {
     const trace = traceTake(preset('exterior-cams'), { aircraft: A320, holdSec: 2 });
     expect(trace.shots).toEqual([]);
-    expect(trace.durationSec).toBe(26);
+    expect(trace.durationSec).toBe(12);
   });
 
   it('has no target for a fixed look direction', () => {

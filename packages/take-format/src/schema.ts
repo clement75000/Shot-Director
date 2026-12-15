@@ -1,8 +1,9 @@
 import * as z from 'zod/mini';
 
 /**
- * The take file format, version 3 (docs/take-format.md is the public specification). Files are
- * UTF-8 JSON: a single take (`.sdtake`), a pack of takes (`.sdpack`), or fit profiles (`.sdfit`). Every limit below is part
+ * The take file format, version 4 (docs/take-format.md is the public specification). Files are
+ * UTF-8 JSON: a single take (`.sdtake`), a pack of takes (`.sdpack`), fit profiles (`.sdfit`) or
+ * view maps (`.sdviews`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
  *
  * Written with `zod/mini`: it tree-shakes, so the toolbar panel (which runs in the simulator's
@@ -10,10 +11,13 @@ import * as z from 'zod/mini';
  */
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 /** Fit profiles (`.sdfit`): aircraft as players measured them. Versioned on their own. */
 export const FIT_FORMAT = 'shot-director/fit';
 export const FIT_FORMAT_VERSION = 1;
+/** View maps (`.sdviews`): what each of an aircraft's own views shows. Versioned on their own. */
+export const VIEWS_FORMAT = 'shot-director/views';
+export const VIEWS_FORMAT_VERSION = 1;
 
 /** Limits of the format (also enforced by the C++ runtime). */
 export const LIMITS = {
@@ -37,6 +41,9 @@ export const LIMITS = {
   /** Aircraft in one fit profiles file, and the length of an aircraft's title. */
   profilesPerFile: 200,
   aircraftTitleLength: 256,
+  /** Views named for one aircraft, and the length of a view's name. */
+  viewsPerAircraft: 100,
+  viewNameLength: 40,
 } as const;
 
 const between = (lo: number, hi: number) => z.number().check(z.gte(lo), z.lte(hi));
@@ -91,6 +98,28 @@ export const cameraViewTypeSchema = z.enum([
   'fixed',
 ]);
 
+/**
+ * What a view shows, the same on every aircraft (version 4). A view shot with a role plays the
+ * flown aircraft's view of that role when its view map has one, and a stand-in otherwise.
+ * Left and right are the pilot's.
+ */
+export const VIEW_ROLES = [
+  'captain',
+  'first-officer',
+  'window-left',
+  'window-right',
+  'wing-left',
+  'wing-right',
+  'engine-left',
+  'engine-right',
+  'tail',
+  'belly',
+] as const;
+export const viewRoleSchema = z.enum(VIEW_ROLES);
+
+/** One of an aircraft's own views: its type and its index, as the simulator numbers them. */
+export const viewIndexSchema = z.int().check(z.gte(0), z.lte(99));
+
 export const shotSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     /** A circle around the aircraft: 0° = ahead of the nose, 90° = right wing, 180° = behind. */
@@ -136,7 +165,9 @@ export const shotSchema = z.discriminatedUnion('kind', [
     durationSec: duration,
     view: z.strictObject({
       type: cameraViewTypeSchema,
-      index: z.int().check(z.gte(0), z.lte(99)),
+      index: viewIndexSchema,
+      /** What the view shows (version 4): another aircraft plays its own view of this role. */
+      role: z.optional(viewRoleSchema),
     }),
   }),
 ]);
@@ -249,6 +280,41 @@ export const fitFileSchema = z.strictObject({
   aircraft: z.array(fitProfileSchema).check(z.minLength(1), z.maxLength(LIMITS.profilesPerFile)),
 });
 
+const aircraftModelText = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(LIMITS.aircraftLength));
+const aircraftTitleText = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(LIMITS.aircraftTitleLength));
+
+/** A view a player named: what it is called, which view it is, and what it shows. */
+export const namedViewSchema = z.strictObject({
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.viewNameLength)),
+  type: cameraViewTypeSchema,
+  index: viewIndexSchema,
+  role: z.optional(viewRoleSchema),
+});
+
+/** The views of one aircraft type (or title), as a player named them. */
+export const viewMapSchema = z
+  .strictObject({
+    model: z.optional(aircraftModelText),
+    title: z.optional(aircraftTitleText),
+    views: z.array(namedViewSchema).check(z.minLength(1), z.maxLength(LIMITS.viewsPerAircraft)),
+  })
+  .check(
+    z.refine((m) => m.model !== undefined || m.title !== undefined, {
+      error: 'Give the aircraft type (model) or its title.',
+    }),
+  );
+
+export const viewsFileSchema = z.strictObject({
+  format: z.literal(VIEWS_FORMAT),
+  version: z.literal(VIEWS_FORMAT_VERSION),
+  ...meta,
+  aircraft: z.array(viewMapSchema).check(z.minLength(1), z.maxLength(LIMITS.profilesPerFile)),
+});
+
 export type Ease = z.infer<typeof easeSchema>;
 export type Look = z.infer<typeof lookSchema>;
 export type Shot = z.infer<typeof shotSchema>;
@@ -263,3 +329,7 @@ export type Take = z.infer<typeof takeSchema>;
 export type Pack = z.infer<typeof packSchema>;
 export type FitProfile = z.infer<typeof fitProfileSchema>;
 export type FitFile = z.infer<typeof fitFileSchema>;
+export type ViewRole = z.infer<typeof viewRoleSchema>;
+export type NamedView = z.infer<typeof namedViewSchema>;
+export type ViewMap = z.infer<typeof viewMapSchema>;
+export type ViewsFile = z.infer<typeof viewsFileSchema>;

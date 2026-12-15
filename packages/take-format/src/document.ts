@@ -5,26 +5,31 @@ import {
   FORMAT_VERSION,
   PACK_FORMAT,
   TAKE_FORMAT,
+  VIEWS_FORMAT,
+  VIEWS_FORMAT_VERSION,
   fitFileSchema,
   packSchema,
   takeSchema,
+  viewsFileSchema,
   type FitFile,
   type Pack,
   type Take,
+  type ViewsFile,
 } from './schema.ts';
 
 /**
- * Reading take, pack and fit profile files: the one boundary where outside JSON becomes a `Take`. Older
+ * Reading take, pack, fit profile and view map files: the one boundary where outside JSON becomes a `Take`. Older
  * versions are migrated here, step by step, before validation; a file from a newer version than
  * this build is refused with a clear message instead of being half-read.
  */
 export type ShotDirectorDocument =
   | { readonly kind: 'take'; readonly take: Take }
   | { readonly kind: 'pack'; readonly pack: Pack }
-  | { readonly kind: 'fit'; readonly fit: FitFile };
+  | { readonly kind: 'fit'; readonly fit: FitFile }
+  | { readonly kind: 'views'; readonly views: ViewsFile };
 
 /** What a file or share code can hold. */
-export type ShareableDocument = Take | Pack | FitFile;
+export type ShareableDocument = Take | Pack | FitFile | ViewsFile;
 
 export type ParseResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
@@ -69,10 +74,12 @@ const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
   1: eachTake(addNose, 2),
   // Version 3 only adds optional fields (points of interest): a version 2 file reads as it is.
   2: eachTake((take) => take, 3),
+  // Version 4 only adds an optional field (a view's role): a version 3 file reads as it is.
+  3: eachTake((take) => take, 4),
 };
 
 const headerSchema = z.looseObject({
-  format: z.enum([TAKE_FORMAT, PACK_FORMAT, FIT_FORMAT]),
+  format: z.enum([TAKE_FORMAT, PACK_FORMAT, FIT_FORMAT, VIEWS_FORMAT]),
   version: z.int().check(z.gte(1)),
 });
 
@@ -93,7 +100,7 @@ const newer = (version: number): ParseResult<never> => ({
   error: `This file needs a newer Shot Director (format version ${String(version)}).`,
 });
 
-/** Parses already-decoded JSON (a take, a pack or fit profiles). */
+/** Parses already-decoded JSON (a take, a pack, fit profiles or view maps). */
 export function parseDocumentValue(value: unknown): ParseResult<ShotDirectorDocument> {
   const header = headerSchema.safeParse(value);
   if (!header.success) {
@@ -107,6 +114,13 @@ export function parseDocumentValue(value: unknown): ParseResult<ShotDirectorDocu
     return fit.success
       ? { ok: true, value: { kind: 'fit', fit: fit.data } }
       : { ok: false, error: describe(fit.error) };
+  }
+  if (format === VIEWS_FORMAT) {
+    if (version > VIEWS_FORMAT_VERSION) return newer(version);
+    const views = viewsFileSchema.safeParse(header.data);
+    return views.success
+      ? { ok: true, value: { kind: 'views', views: views.data } }
+      : { ok: false, error: describe(views.error) };
   }
   if (version > FORMAT_VERSION) return newer(version);
   let doc: Record<string, unknown>;
@@ -132,7 +146,7 @@ export function parseDocumentValue(value: unknown): ParseResult<ShotDirectorDocu
   return { ok: true, value: { kind: 'pack', pack: pack.data } };
 }
 
-/** Parses the text of a `.sdtake`, `.sdpack` or `.sdfit` file. */
+/** Parses the text of a `.sdtake`, `.sdpack`, `.sdfit` or `.sdviews` file. */
 export function parseDocument(text: string): ParseResult<ShotDirectorDocument> {
   if (text.length > MAX_DOCUMENT_CHARS) return { ok: false, error: 'This file is too large.' };
   let value: unknown;
@@ -144,7 +158,7 @@ export function parseDocument(text: string): ParseResult<ShotDirectorDocument> {
   return parseDocumentValue(value);
 }
 
-/** The takes a document holds, in order (none in fit profiles). */
+/** The takes a document holds, in order (none in fit profiles or view maps). */
 export function documentTakes(doc: ShotDirectorDocument): readonly Take[] {
   switch (doc.kind) {
     case 'take':
@@ -152,10 +166,11 @@ export function documentTakes(doc: ShotDirectorDocument): readonly Take[] {
     case 'pack':
       return doc.pack.takes;
     case 'fit':
+    case 'views':
       return [];
   }
 }
 
-/** A take, pack or fit profiles as file text: stable key order, two-space indent, trailing newline. */
+/** A take, pack, fit profiles or view maps as file text: stable key order, two-space indent, trailing newline. */
 export const serializeDocument = (doc: ShareableDocument): string =>
   `${JSON.stringify(doc, null, 2)}\n`;

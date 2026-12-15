@@ -84,7 +84,8 @@ export type Frame =
   | {
       readonly kind: 'view';
       readonly shot: number;
-      readonly view: Extract<Shot, { kind: 'view' }>['view'];
+      /** The view to show (its role, if any, was resolved before the take was played). */
+      readonly view: Pick<Extract<Shot, { kind: 'view' }>['view'], 'type' | 'index'>;
     };
 
 export interface Run {
@@ -137,10 +138,11 @@ export function takeDurationSec(take: Take, holdSec?: number): number {
 
 /**
  * An aircraft type code as takes write it: the simulator's `ATC MODEL`, which is either the code
- * (`A20N`) or, when not translated, a key such as `TT:ATCCOM.AC_MODEL_A20N.0.text`.
+ * (`A20N`) or, when not translated, a key such as `TT:ATCCOM.AC_MODEL_A20N.0.text` (some aircraft,
+ * such as the A310, give it as `ATCCOM.AC_MODEL A310`).
  */
 export function aircraftModel(raw: string): string {
-  const key = /^TT:ATCCOM\.AC_MODEL[_ ]?(.*?)\.0\.text$/i.exec(raw.trim());
+  const key = /^(?:TT:)?ATCCOM\.AC_MODEL[_ ]?(.*?)(?:\.0\.text)?$/i.exec(raw.trim());
   return (key?.[1] ?? raw).trim().toUpperCase();
 }
 
@@ -273,7 +275,13 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const shot = take.shots[index];
       const shotSec = durations[index] ?? 0;
       if (!shot) return null;
-      if (shot.kind === 'view') return { kind: 'view', shot: index, view: shot.view };
+      if (shot.kind === 'view') {
+        return {
+          kind: 'view',
+          shot: index,
+          view: { type: shot.view.type, index: shot.view.index },
+        };
+      }
       if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));

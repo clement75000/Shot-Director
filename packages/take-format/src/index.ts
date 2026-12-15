@@ -7,3 +7,5 @@ export * from './fit-profiles.ts';
 export * from './presets.ts';
 export * from './templates.ts';
 export * from './preview.ts';
+export * from './views.ts';
+export * from './sequence.ts';
