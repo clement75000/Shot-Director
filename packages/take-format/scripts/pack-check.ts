@@ -53,7 +53,7 @@ function untar(gz: Uint8Array): Map<string, Uint8Array> {
 const files = untar(readFileSync(join(packDir, tarball)));
 rmSync(packDir, { recursive: true, force: true });
 const names = [...files.keys()].sort();
-const allowed = /^(package\.json|README\.md|LICENSE|dist\/[a-z-]+\.(js|d\.ts))$/;
+const allowed = /^(package\.json|README\.md|LICENSE|dist\/[a-z-]+(\.generated)?\.(js|d\.ts))$/;
 for (const n of names) check(allowed.test(n), `unexpected file in the package: ${n}`);
 for (const n of ['package.json', 'README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts']) {
   check(files.has(n), `missing from the package: ${n}`);
