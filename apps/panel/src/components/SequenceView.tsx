@@ -11,7 +11,7 @@ import {
 } from '@shot-director/take-format';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { availability, formatSeconds, type LibraryEntry } from '../model/library.ts';
-import { sizeFromStatus } from '../model/shape.ts';
+import { aircraftFromStatus } from '../model/shape.ts';
 import { ROLE_ORDER, currentViews, viewPlace } from '../model/views.ts';
 import type { Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
@@ -106,7 +106,7 @@ export function SequenceView({
       id: takeIdFrom(title, now()),
       title,
       steps: steps.map((s) => s.step),
-      size: sizeFromStatus(status),
+      aircraft: aircraftFromStatus(status),
       model: status?.aircraft?.model,
       holdSec,
       blendSec: Number(blend),

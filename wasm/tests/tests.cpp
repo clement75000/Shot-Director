@@ -431,6 +431,14 @@ void testDirectorModeChange() {
     d.onFrame(6.12, 6.12, kParked, seat4, out);  // the first cockpit frame: written again
     d.onFrame(6.14, 6.14, kParked, CameraReading{2, 1, 1}, out);  // fell back to seat 1
     CHECK(out.size() == 2 && sameView(out[0].view, seat4) && sameView(out[1].view, seat4));
+    // Then the player picks seat 3: a second other view is theirs, not fought, nor by the timed
+    // rewrites.
+    out.clear();
+    d.onFrame(6.16, 6.16, kParked, CameraReading{2, 1, 3}, out);
+    CHECK(out.empty() && !d.settling());
+    d.onTick(6.5, out);
+    d.onTick(7.1, out);
+    CHECK(out.empty());
 
     // A view the player picks is not fought.
     d.play(takeOf(kSeatToWindowTake), o, seat4, 10);
@@ -444,6 +452,22 @@ void testDirectorModeChange() {
     d.onFrame(25.1, 15.1, kParked, CameraReading{3, 4, 0}, out);  // the player picks an outside view
     CHECK(!d.playing() && d.lastEnd()->reason == EndReason::ViewPicked);
     CHECK(!d.settling() && out.empty());
+
+    // During a view shot's grace too: a second other view in the new mode ends the take.
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 30);
+    d.onFrame(40, 30, kParked, seat4, out);
+    d.onFrame(42, 32, kParked, seat4, out);  // adopted
+    d.onFrame(43.1, 33.1, kParked, seat4, out);  // window 13
+    out.clear();
+    d.onFrame(43.12, 33.12, kParked, window13, out);
+    d.onFrame(43.14, 33.14, kParked, CameraReading{5, 5, 0}, out);  // the fallback: written again
+    CHECK(out.size() == 2);
+    out.clear();
+    d.onFrame(43.2, 33.2, kParked, CameraReading{5, 5, 7}, out);  // the player picks window 7
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::ViewPicked);
+    CHECK(out.empty() && !d.settling());
+    d.onTick(33.5, out);
+    CHECK(out.empty());
 }
 
 void testDirectorReplace() {
@@ -506,6 +530,11 @@ void testController() {
     std::string invalid = playCommand(R"({"format":"x"})", 4);
     r = c.handle(invalid.c_str(), invalid.size(), ctx, changed);
     CHECK(r.find("Invalid take: take.format") != std::string::npos);
+    // Until the aircraft's eyepoint is read, a camera move would be placed from another one's.
+    r = c.handle(play.c_str(), play.size(), ctx, changed);
+    CHECK(r.find("still loading") != std::string::npos && !d.playing());
+    ctx.aircraft.hasEyepoint = true;
+    ctx.aircraft.eyepoint = Vec3{0, 1, 1.5};
 
     r = c.handle(play.c_str(), play.size(), ctx, changed);
     CHECK(r == R"({"id":2,"ok":true})" && changed);

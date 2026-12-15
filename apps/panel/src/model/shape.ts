@@ -1,5 +1,6 @@
 import {
   POINT_NAMES,
+  type AircraftSize,
   estimatedHeightAboveGroundM,
   shapeSize,
   takeGuards,
@@ -18,18 +19,29 @@ export const PREVIEW_ID = 'shape-preview';
 /** The speed a preview assumes for a take that needs the aircraft rolling while it is parked. */
 export const TYPICAL_TAXI_KT = 15;
 
-/** The size a take is shaped on: the aircraft flown now, as the module measures it. */
-export function sizeFromStatus(status: Status | null): ShapeSize {
+/**
+ * The aircraft flown now exactly as the module plays takes on it: no nose until it is measured or
+ * read, so takes fit it with no shift, as they play. `null` while no aircraft is known.
+ */
+export function aircraftFromStatus(status: Status | null): AircraftSize | null {
   const aircraft = status?.aircraft;
-  if (!aircraft) return shapeSize(null);
+  if (!aircraft) return null;
   const { wingspanM, lengthM, noseM, engines } = aircraft;
   const points = enginePoints(engines);
-  return shapeSize({
+  return {
     wingspanM,
     ...(lengthM === undefined ? {} : { lengthM }),
     ...(noseM === undefined ? {} : { noseM }),
     ...(points === undefined ? {} : { points }),
-  });
+  };
+}
+
+/**
+ * The size a take is shaped on: the aircraft flown now, as the module measures it, with its nose
+ * estimated when it is not known (a frame to draw in; fit takes with `aircraftFromStatus`).
+ */
+export function sizeFromStatus(status: Status | null): ShapeSize {
+  return shapeSize(aircraftFromStatus(status));
 }
 
 /** The engines the module reports, as points of interest (`engine1` first). */

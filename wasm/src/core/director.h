@@ -119,6 +119,9 @@ private:
         double untilWall = 0;
         int rewrites = 0;
         bool echoed = false;  // the first frame of the new mode got its write
+        // The first other view the new mode read: the simulator's fallback, written over.
+        bool hasFallback = false;
+        CameraReading fallback;
     };
     Settle settle_;
     CameraReading lastCamera_;

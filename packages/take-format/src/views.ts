@@ -1,5 +1,5 @@
 import type { Vec3 } from './geometry.ts';
-import { aircraftModel, fitTo } from './evaluator.ts';
+import { aircraftModel, fitTo, type AircraftSize } from './evaluator.ts';
 import {
   LIMITS,
   VIEWS_FORMAT,
@@ -13,7 +13,7 @@ import {
   type ViewsFile,
 } from './schema.ts';
 import { BUILT_IN_VIEWS } from './view-maps.generated.ts';
-import { engineOn, type ShapeSize } from './templates.ts';
+import { engineOn, shapeSize, type ShapeSize } from './templates.ts';
 
 /**
  * View maps (docs/take-format.md, "View maps"): what each of an aircraft's own views shows. A view
@@ -174,19 +174,21 @@ const boundTo = (take: Take, model: string): boolean =>
  * of that role (its map's), or, when it has none, the view as written if the take is for this
  * type, the captain's seat for a seat, or a still camera standing in. Other shots are unchanged.
  *
- * Stand-ins are placed on the flown aircraft (`flownSize`, with its engines when known), then
- * written in the take's own frame, so the take's fit brings them back onto it.
+ * Stand-ins are placed on the flown aircraft (`flown`, as the module knows it: its engines when
+ * known, its nose estimated when not), then written in the take's own frame by the fit the module
+ * plays it with (no nose, no shift), so that fit brings them back onto it.
  */
 export function resolveRoles(
   take: Take,
   aircraft: ViewedAircraft,
   maps: readonly ViewMap[],
-  flownSize: ShapeSize,
+  flown: AircraftSize | null,
 ): Take {
   if (!take.shots.some((s) => s.kind === 'view' && s.view.role !== undefined)) return take;
   const map = viewMapFor(aircraft, maps);
   const bound = boundTo(take, aircraftModel(aircraft.model ?? ''));
-  const f = fitTo(take.fit, flownSize);
+  const flownSize = shapeSize(flown);
+  const f = fitTo(take.fit, flown ?? flownSize);
   const back = ([x, y, z]: readonly number[]): [number, number, number] => [
     cm((x ?? 0) / f.x),
     cm((y ?? 0) / f.y),

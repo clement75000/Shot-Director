@@ -3,6 +3,7 @@ import { parseDocument, serializeDocument } from './document.ts';
 import { createRun } from './evaluator.ts';
 import type { Pose } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
+import { shapeSize } from './templates.ts';
 import type { Take, ViewMap } from './schema.ts';
 import { decodeShareCode, encodeShareCode } from './share-code.ts';
 import {
@@ -197,6 +198,19 @@ describe('resolveRoles', () => {
       kind: 'view',
       durationSec: 6,
       view: { type: 'pilot', index: 1, role: 'first-officer' },
+    });
+  });
+
+  it('places stand-ins where the module plays them before it knows the nose', () => {
+    // No nose: the module fits with no shift, and the stand-in still lands on the estimate.
+    const noNose = { wingspanM: 11, lengthM: 8.3 };
+    const played = resolveRoles(cams, { model: 'ZZZZ' }, [], noNose);
+    const frame = createRun(played, { aircraft: noNose, holdSec: 6 }).frame(1, parked);
+    const want = standInShot('tail', shapeSize(noNose), 6);
+    const at = frame?.kind === 'camera' ? frame.position : [0, 0, 0];
+    const key = want.kind === 'path' ? (want.keys[0] ?? [0, 0, 0]) : [0, 0, 0];
+    at.forEach((c, i) => {
+      expect(c).toBeCloseTo(key[i] ?? 0, 1);
     });
   });
 

@@ -17,7 +17,7 @@ import {
 import * as z from 'zod/mini';
 import type { Status } from '../protocol.ts';
 import type { KeyValueStore } from '../storage.ts';
-import { sizeFromStatus } from './shape.ts';
+import { aircraftFromStatus } from './shape.ts';
 
 /**
  * The player's view maps (docs/ux-flows.md, "Views"): what each of an aircraft's own views shows,
@@ -41,7 +41,7 @@ export function viewedAircraft(status: Status | null): ViewedAircraft {
 
 /** The take as this aircraft plays it: the roles of its views resolved (views.ts in the format). */
 export const takeForPlay = (take: Take, status: Status | null, maps: readonly ViewMap[]): Take =>
-  resolveRoles(take, viewedAircraft(status), maps, sizeFromStatus(status));
+  resolveRoles(take, viewedAircraft(status), maps, aircraftFromStatus(status));
 
 /**
  * A new map for the aircraft flown now: under its type when it has one (every livery), else under

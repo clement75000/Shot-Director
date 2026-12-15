@@ -1,4 +1,5 @@
 import {
+  LIMITS,
   fitFile,
   fitFileSchema,
   fitProfileKey,
@@ -37,6 +38,18 @@ export function shareableFit(
   return checked.success
     ? { ok: true, file: checked.data }
     : { ok: false, error: 'This measurement can’t be shared: the aircraft’s name is too long.' };
+}
+
+/**
+ * Shared measurements in commands the module takes: at most one file's worth each (its own limit,
+ * `kMaxFitProfiles`), so an Inbox of several full files is kept whole.
+ */
+export function fitBatches(profiles: readonly FitProfile[]): FitProfile[][] {
+  const batches: FitProfile[][] = [];
+  for (let i = 0; i < profiles.length; i += LIMITS.profilesPerFile) {
+    batches.push(profiles.slice(i, i + LIMITS.profilesPerFile));
+  }
+  return batches;
 }
 
 /**
