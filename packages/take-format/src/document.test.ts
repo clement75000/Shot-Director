@@ -41,6 +41,32 @@ describe('parseDocument', () => {
     });
   });
 
+  it('migrates version 1: the nose sits where an A320 has it', () => {
+    const { wingspanM, lengthM, scaleBy } = first.fit;
+    const v1 = { ...first, version: 1, fit: { wingspanM, lengthM, scaleBy } };
+    expect(parseDocumentValue(v1)).toEqual({
+      ok: true,
+      value: { kind: 'take', take: { ...first, fit: { ...first.fit, noseM: 17.48 } } },
+    });
+    const pack = { format: PACK_FORMAT, version: 1, title: 'Old', takes: [v1] };
+    const result = parseDocumentValue(pack);
+    if (!result.ok) throw new Error(result.error);
+    expect(documentTakes(result.value)[0]?.fit.noseM).toBe(17.48);
+  });
+
+  it('migrates version 2 as it is: version 3 only adds points of interest', () => {
+    const v2 = { ...first, version: 2 };
+    expect(parseDocumentValue(v2)).toEqual({ ok: true, value: { kind: 'take', take: first } });
+    const result = parseDocumentValue({
+      format: PACK_FORMAT,
+      version: 2,
+      title: 'Old',
+      takes: [v2],
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(documentTakes(result.value)[0]).toEqual(first);
+  });
+
   it('says what is wrong in plain words', () => {
     expect(parseDocument('{nope')).toEqual({ ok: false, error: 'This file is not valid JSON.' });
     expect(parseDocument('{"hello":1}')).toEqual({

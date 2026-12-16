@@ -39,6 +39,8 @@ jobs:
       # The C++ runtime is tested against these: they must match the TypeScript reference.
       - run: pnpm golden:check
       - run: pnpm build
+      # What npm would get: only dist, types that resolve, and a consumer that runs.
+      - run: pnpm --filter @shot-director/take-format pack:check
       - run: pnpm audit --prod --audit-level high
 
   native:
@@ -67,10 +69,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the whole history, to count the commits
+      # x.y.z-dev.<commit count>.<short sha>, e.g. 0.1.0-dev.65.f0ca9a4: the same numbers as
+      # App-Installer's name for the build (dev-65-f0ca9a4), so the panel's About matches it.
       - id: v
-        env:
-          RUN: ${{ github.run_number }}
-        run: echo "version=$(node -p "require('./package.json').version")-dev.$RUN" >> "$GITHUB_OUTPUT"
+        run: |
+          count="$(git rev-list --count HEAD)"
+          sha="$(git rev-parse HEAD | cut -c1-7)"
+          echo "version=$(node -p "require('./package.json').version")-dev.$count.$sha" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [verify, native, version]
@@ -103,8 +109,8 @@ jobs:
           if gh release view dev-build >/dev/null 2>&1; then
             gh release delete dev-build --yes --cleanup-tag
           fi
-          cp "out/shot-director-$VERSION.zip" out/shot-director-dev.zip
-          gh release create dev-build out/shot-director-dev.zip \
+          # The versioned file name: App-Installer reads the version from it.
+          gh release create dev-build "out/shot-director-$VERSION.zip" \
             --target "$SHA" --prerelease --title "Dev build $VERSION" --notes "$notes"
 
   notify:

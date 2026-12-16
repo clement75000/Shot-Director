@@ -52,7 +52,8 @@ Editor → Build All in Developer Mode.
 
 **Pass.**
 
-- The panel header shows the module version and the aircraft title within a second of opening.
+- The panel header shows the aircraft title within a second of opening, and Settings shows the
+  module's version.
 - Play and Stop answer at once. Errors come back as notices (for example, play **Air flyby**
   while parked: "Only in flight.").
 
@@ -79,7 +80,16 @@ Editor → Build All in Developer Mode.
 
 ## S4: eyepoint and size
 
-The module assumes the A32NX eyepoint `[0, 2.5, 15]` and reads `WING SPAN`.
+The module reads `EYEPOINT POSITION` and `WING SPAN`, and estimates the length and nose
+(`docs/architecture.md`, "Fitting any aircraft").
+
+Found on 2026-12-13 (MSFS 2020, Flight Design CT): with the A32NX eyepoint assumed, every 6DOF
+camera landed 15 m aft and 2.35 m low, under the apron. `EYEPOINT POSITION` and
+`STRUCT ENGINE POSITION:n` (from 1) work from SimConnect, in feet from the reference point;
+`CONTACT POINT POSITION` returns zeros. On the A32NX (FlyByWire, Air France livery) the simulator
+gives the eyepoint (−0.53, 1.33, 13.33), not the `[0, 2.5, 15]` assumed before: cameras were 0.53 m
+left and 1.17 m low (the walk-around's eye at 0.5 m). Its estimated nose, 15.83 m, lines the
+presets up along the length exactly where they played before. `ATC MODEL` reads `A20N`.
 
 **Steps.** Play **Walk-around** on the A32NX, then on a small aircraft (for example the C172).
 
@@ -87,16 +97,31 @@ The module assumes the A32NX eyepoint `[0, 2.5, 15]` and reads `WING SPAN`.
 
 - On the A32NX, the camera walks at eye height around the aircraft and doesn't sit in the fuselage.
 - On the C172, the panel shows a scale of about ×0.31, and the walk-around stays around the
-  aircraft.
+  aircraft. The log has an `aircraft:` line with its estimated length (about 8.3 m) and nose.
 - Write down where the camera ends up wrong. For a DevMode check, these SimVars may give the
   eyepoint: `EYEPOINT POSITION` (if it exists in your SDK), `STATIC CG TO GROUND`.
 
 **Fallback.** A per-aircraft calibration wizard (20 s), saved in an aircraft fit profile.
 
+Found on 2026-12-14 (MSFS 2020, A32NX parked), with still cameras played through the client data
+API and screenshots, then with Measure itself: in the frame takes play in, the A32NX's nose tip
+is at **13.6 m** (1 m up; inside at 13.5) and the end of its tail cone at **−24.4 m** (2.5 m up),
+so 38.0 m long (the real aircraft is 37.57 m; the APU exhaust sticks out). The
+estimated nose, 15.83 m, is 2.2 m too far forward: the aircraft's `cameras.cfg` puts its
+`eyepoint` 0.3 m behind the nose tip and moves the pilot camera 2.3 m aft
+(`InitialXyz = -0.045, 0.77, -2.274`), so "a little ahead of the eyepoint" misses. No SimVar shows
+that. A camera on the axis looking at the nose makes the nose easy to find: just outside, the view
+shows the radome; once inside the skin, it changes at once (the nose-gear bay, or the world). The
+height matters, as the nose curves back below its tip, and the tail cone sweeps up: at the
+eyepoint's height the camera passes under it. This became Measure (`docs/ux-flows.md`): the
+fallback, built. Measured, the presets play the A32NX a little better than estimated (Nose gear
+centres the wheel), so their A320 fit stays as it is.
+
 ## S5: field of view in 6DOF
 
-**Steps.** During a 6DOF take, zoom (default `=`/`-`), or set `CAMERA GAMEPLAY PITCH YAW`/zoom
-SimVars from DevMode → SimVar watcher.
+**Steps.** During a 6DOF take, zoom (default `=`/`-`), send the `ZOOM_IN` / `ZOOM_OUT` /
+`ZOOM_1X` events through SimConnect, or write the zoom SimVars (`COCKPIT CAMERA ZOOM`,
+`CHASE CAMERA ZOOM`, `DRONE CAMERA FOV`).
 
 **Pass.** Zoom changes stay applied while the module keeps placing the camera, and can be written.
 
@@ -104,8 +129,8 @@ SimVars from DevMode → SimVar watcher.
 
 ## S6: reading the free camera's pose
 
-**Steps.** In drone mode, watch `CAMERA REQUEST ACTION`, `CAMERA GAMEPLAY PITCH YAW:0/1` and any
-camera position SimVars in the watcher while you move it.
+**Steps.** In drone mode, record `CAMERA REQUEST ACTION`, `CAMERA GAMEPLAY PITCH YAW:0/1` and any
+camera position SimVars from a SimConnect client while you move it.
 
 **Pass.** Position and orientation can be read relative to the aircraft. This would make a
 "capture this view as a keyframe" button possible.
@@ -125,8 +150,8 @@ camera position SimVars in the watcher while you move it.
 
 **Steps.**
 
-1. Copy a share code to the clipboard. Make one in the browser preview: `pnpm --filter
-@shot-director/panel dev` → export, or use any `SD1.` code.
+1. Copy a share code to the clipboard: **Share** → **Copy** on one of your takes in the panel, or
+   any `SD1.` code.
 2. Paste it into the Import field (Ctrl+V).
 
 **Pass.** The code appears in the field, Import adds the take, and typing in the field doesn't
@@ -162,17 +187,90 @@ and the zip contains `modules/shot-director.wasm`.
 
 ## Results
 
-| Spike                    | 2020               | 2024 | Notes |
-| ------------------------ | ------------------ | ---- | ----- |
-| S1 6DOF from WASM        |                    |      |       |
-| S2 CommBus               |                    |      |       |
-| S3 panel lifecycle       |                    |      |       |
-| S4 eyepoint / size       |                    |      |       |
-| S5 FOV                   |                    |      |       |
-| S6 camera pose           |                    |      |       |
-| S7 hotkeys               |                    |      |       |
-| S8 paste                 |                    |      |       |
-| S9 CI toolchain          | ✓ when CI is green |      |       |
-| S10 `.spb`               |                    |      |       |
-| S11 one package          |                    |      |       |
-| S12 other camera add-ons |                    |      |       |
+| Spike                    | 2020                     | 2024           | Notes                                                                     |
+| ------------------------ | ------------------------ | -------------- | ------------------------------------------------------------------------- |
+| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     |                | Gate orbit to the end, Stop, replace; driven over client data             |
+| S2 CommBus               | ✓ 2026-12-14 (A32NX)     |                | Status under a second after opening; Play, Stop and notices within 0.15 s |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     |                | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
+| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both       |
+| S5 FOV                   | ✗ 2026-12-14 (A32NX)     |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
+| S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007            |
+| S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop           |
+| S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take            |
+| S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim    |
+| S10 `.spb`               | ✓ 2026-12-14             |                | Built with SDK 2020; the toolbar button opened the panel all session      |
+| S11 one package          |                          |                |                                                                           |
+| S12 other camera add-ons |                          |                |                                                                           |
+
+**S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
+
+- `SimConnect_MapInputEventToClientEvent` from a SimConnect client (Shift+Ctrl+U, Shift+Ctrl+K,
+  Ctrl+Shift+F11, the input group on at the highest priority): every call is accepted, but key
+  presses never arrive.
+- While a take plays, the simulator ignores the player's view keys: End (view mode), Insert
+  (drone), F10 (cockpit view), Ctrl+1, keypad 8 and the joystick hat left the camera in our 6DOF
+  state (`CAMERA STATE` 7) and the take played on. So `viewPicked` doesn't fire from keys; it
+  stays as a guard for anything else that changes the camera.
+- Keys synthesized with `SendInput` don't reach the simulator at all (End did nothing even with
+  no take playing), so this can only be checked by hand.
+
+The kill switch is therefore the panel's Stop (the toolbar button reopens the panel), and Stop
+through the client data API for external apps. Still to try: a joystick button through the same
+mapping, and the input events of MSFS 2024.
+
+**S3 in MSFS 2020, 2026-12-14 (A32NX, parked).** Walk-around (1:25) started from the panel:
+
+- The panel was closed 23 s in and reopened from the toolbar 8 s later. The take played on, and the
+  reopened panel showed it with 0:53 left, the right time.
+- In a second run the panel was undocked, and Stop in the undocked window ended the take
+  (`take ended: stopped`).
+- The default size (`defaultWidth="22"`, `defaultHeight="60"`, 616 × 972 px on a 1080p screen)
+  was kept: nothing to change.
+
+**S5 in MSFS 2020, 2026-12-14 (A32NX, parked).** The 6DOF camera has a field of view of its own,
+and nothing changes it:
+
+- The player's zoom keys did nothing while a 6DOF take played.
+- 15 `ZOOM_IN`, 30 `ZOOM_OUT` and one `ZOOM_1X` sent from a SimConnect client were accepted (no
+  exception) and left the frame unchanged, during a take and in the cockpit view alike.
+- `COCKPIT CAMERA ZOOM`, `CHASE CAMERA ZOOM` and `DRONE CAMERA FOV` exist (percent, 50 by default)
+  and can be written. Writing `COCKPIT CAMERA ZOOM` = 95 zooms the cockpit view at once. During a
+  take (`CAMERA STATE` 7), writing each of the three to 95 (and the drone's to 5) left the frame
+  unchanged, and a cockpit zoom of 95 set before the take started wasn't carried into it.
+- `SimConnect_CameraSetRelative6DOF` takes a position and angles only.
+
+The fallback is taken: no FOV in takes for now ([ADR-0006](adr/0006-no-fov-in-msfs-2020.md)).
+Still to try: MSFS 2024, whose Camera API may offer a field of view.
+
+**S6 in MSFS 2020, 2026-12-14 (A32NX, parked).** The free camera's pose can't be read:
+
+- No SimVar gives the camera's position: `CAMERA POSITION`, `CAMERA LATITUDE`, `CAMERA ALTITUDE`
+  and similar names are unrecognised (SimConnect exception 7). The SDK has no camera call besides
+  `SimConnect_CameraSetRelative6DOF`, which only writes.
+- The drone was switched on by writing `CAMERA STATE` = 4, then flown and turned by hand for 37 s.
+  Every camera SimVar stayed the same throughout: `CAMERA GAMEPLAY PITCH YAW:0/1` stayed at 0,
+  `CAMERA REQUEST ACTION` at 0, `DRONE CAMERA FOCUS` at 0.
+- In the cockpit view, `CAMERA GAMEPLAY PITCH YAW:0/1` (degrees) follows the player's head look,
+  from −24° to +28° in pitch and −143° to +101° in yaw. With the eyepoint already known (S4), a
+  cockpit look can be captured: a direction, from a known place.
+
+The fallback is taken: keyframes come from Shot Director's own camera
+([ADR-0007](adr/0007-keyframes-from-our-own-camera.md)).
+
+**S2 in MSFS 2020, 2026-12-14 (A32NX, parked).** Timed through the Coherent GT debugger:
+
+- After a reload of the panel, the header showed "Airbus A320 Neo Air France F-GITK · On the
+  ground · 0 kt" within about 0.75 s. Settings showed "Module 0.1.0-local".
+- Play on Gate orbit showed it playing 72 ms after the click, and Stop cleared it 131 ms after.
+- Play on Air flyby while parked showed the notice "Only in flight." 33 ms after the click.
+- The console had no warnings or errors.
+
+**S10 in MSFS 2020, 2026-12-14.** The panel was opened, closed and reopened from its toolbar
+button throughout the S2, S3, S5 and S6 runs.
+
+**S9 in MSFS 2020, 2026-12-14.** CI's module built until then never started: MSFS didn't compile
+it and it wrote no log. Clang 17 uses sign-ext and mutable-globals by default, and MSFS 2020 skips
+a module that declares them. The SDK's own clang (LLVM 15) uses bulk-memory only.
+`wasm/build-wasm.sh` now builds with `-mcpu=mvp -mbulk-memory`, and the package assembly refuses a
+module that uses anything else. The CI package 0.1.0-dev.76 then started, and played Gate orbit
+to the end on the A32NX.

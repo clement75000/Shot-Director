@@ -9,9 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "../src/core/aircraft.h"
 #include "../src/core/controller.h"
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
+#include "../src/core/files.h"
+#include "../src/core/fit_profiles.h"
 #include "../src/core/json.h"
 #include "../src/core/take.h"
 
@@ -93,22 +96,24 @@ RunOptions optionsOf(const JsonValue& v) {
             o.hasAircraft = true;
             o.aircraft.wingspanM = aircraft->get("wingspanM")->asNumber();
             if (const JsonValue* length = aircraft->get("lengthM")) o.aircraft.lengthM = length->asNumber();
+            if (const JsonValue* nose = aircraft->get("noseM")) {
+                o.aircraft.hasNose = true;
+                o.aircraft.noseM = nose->asNumber();
+            }
+            if (const JsonValue* points = aircraft->get("points")) {
+                for (int i = 0; i < kPointCount; ++i) {
+                    const JsonValue* p = points->get(kPointNames[i]);
+                    if (!p || p->items().size() != 3) continue;
+                    o.aircraft.points.has[i] = true;
+                    o.aircraft.points.at[i] = Vec3{p->items()[0].asNumber(), p->items()[1].asNumber(),
+                                                   p->items()[2].asNumber()};
+                }
+            }
         }
     }
     if (const JsonValue* d = v.get("maxDistanceM")) o.maxDistanceM = d->asNumber();
     if (const JsonValue* g = v.get("minAboveGroundM")) o.minAboveGroundM = g->asNumber();
     return o;
-}
-
-const char* viewTypeName(ViewType t) {
-    switch (t) {
-        case ViewType::Pilot: return "pilot";
-        case ViewType::Instrument: return "instrument";
-        case ViewType::Quickview: return "quickview";
-        case ViewType::ExternalQuickview: return "externalQuickview";
-        case ViewType::Fixed: return "fixed";
-    }
-    return "?";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -221,6 +226,10 @@ const Pose kParked{37.6188, -122.375, 7.1, 3.1, 284, 0};
 const CameraReading kCockpit{2, 1, 0};
 const CameraReading kOurs{7, 0, 0};
 
+bool sameView(const CameraReading& a, const CameraReading& b) {
+    return a.state == b.state && a.viewType == b.viewType && a.viewIndex == b.viewIndex;
+}
+
 int countKind(const std::vector<SimCommand>& out, SimCommand::Kind kind) {
     int n = 0;
     for (const SimCommand& c : out) n += c.kind == kind ? 1 : 0;
@@ -308,6 +317,36 @@ void testDirectorNotShown() {
     CHECK(d.lastEnd()->reason == EndReason::NotShown);
 }
 
+const char* kFixedTake =
+    R"({"format":"shot-director/take","version":2,"id":"roadside","title":"Roadside","when":{},)"
+    R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+    R"("shots":[{"kind":"fixed","durationSec":8,"anchor":{"ahead":0,"side":-40,"up":4,"aboveGround":true}}]})";
+
+void testDirectorOutOfRing() {
+    g_test = "director: a fixed camera past the LOD ring ends the take early";
+    std::vector<SimCommand> out;
+    {
+        Director d;  // 40 m out, inside the 55 m ring: plays to its end
+        d.play(takeOf(kFixedTake), RunOptions{}, kCockpit, 0);
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        d.onFrame(8.5, 8.5, kParked, kOurs, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    }
+    {
+        Director d;  // a 30 m ring: ends at once, and the view comes back
+        RunOptions options;
+        options.maxDistanceM = 30;
+        d.play(takeOf(kFixedTake), options, kCockpit, 0);
+        out.clear();
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::OutOfRing);
+        CHECK(std::string(endReasonName(EndReason::OutOfRing)) == "outOfRing");
+        CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
+    }
+}
+
 void testDirectorViews() {
     g_test = "director: view shots, grace and adoption";
     Director d;
@@ -334,6 +373,101 @@ void testDirectorViews() {
     d.onFrame(4.8, 4.8, kParked, CameraReading{3, 4, 0}, out);  // player moved away
     CHECK(!d.playing());
     CHECK(d.lastEnd()->reason == EndReason::ViewPicked);
+}
+
+const char* kSeatToWindowTake =
+    R"({"format":"shot-director/take","version":1,"id":"seats","title":"Seats","when":{},)"
+    R"("fit":{"wingspanM":35.8,"lengthM":37.6,"scaleBy":"none"},"holds":true,)"
+    R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"pilot","index":4}},)"
+    R"({"kind":"view","durationSec":3,"view":{"type":"fixed","index":13}}]})";
+
+void testDirectorModeChange() {
+    g_test = "director: a mode change shows its default view; ours is written again at once";
+    Director d;
+    std::vector<SimCommand> out;
+    RunOptions o;
+    o.hasHold = true;
+    o.holdSec = 3;
+    const CameraReading seat4{2, 1, 4};
+    const CameraReading window13{5, 5, 13};
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 0);
+    d.onFrame(0, 0, kParked, seat4, out);  // same mode as before: no frame rewrites
+    d.onFrame(0.1, 0.1, kParked, seat4, out);
+    out.clear();
+    d.onFrame(1, 1, kParked, CameraReading{2, 1, 1}, out);  // seat 1 read in cockpit mode: not fought
+    CHECK(out.empty());
+    d.onFrame(2, 2, kParked, seat4, out);  // grace over: adopted
+
+    d.onFrame(3.1, 3.1, kParked, seat4, out);  // next shot: window 13, in another mode
+    CHECK(out.size() == 1 && sameView(out[0].view, window13));
+    CHECK(d.settling());
+    out.clear();
+    // As logged live: the simulator reads ours for a frame, then falls back to fixed 0. The first
+    // frame of the new mode is written again, to land with the fallback.
+    d.onFrame(3.12, 3.12, kParked, window13, out);
+    CHECK(out.size() == 1 && out[0].kind == SimCommand::Kind::WriteView && sameView(out[0].view, window13));
+    out.clear();
+    d.onFrame(3.14, 3.14, kParked, CameraReading{5, 5, 0}, out);  // fell back: written again at once
+    CHECK(out.size() == 1 && sameView(out[0].view, window13));
+    d.onFrame(3.16, 3.16, kParked, CameraReading{5, 5, 0}, out);  // the reading lags a frame
+    d.onFrame(3.18, 3.18, kParked, window13, out);
+    CHECK(out.size() == 2);
+    d.onFrame(3.20, 3.20, kParked, CameraReading{5, 5, 0}, out);  // the third and last
+    d.onFrame(3.22, 3.22, kParked, CameraReading{5, 5, 0}, out);  // capped: not fought
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 3);
+    out.clear();
+    d.onTick(3.45, out);  // the 300 ms rewrite still comes
+    CHECK(out.size() == 1);
+    out.clear();
+    d.onFrame(4.7, 4.7, kParked, window13, out);  // 1.5 s on: no longer watched
+    CHECK(!d.settling());
+
+    // The view given back at the end is watched too: seat 1 after window 13 fell back to seat 4.
+    d.onFrame(6.1, 6.1, kParked, window13, out);
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    CHECK(out.size() == 1 && sameView(out[0].view, seat4));  // given back: seat 4, from before
+    CHECK(d.settling());
+    out.clear();
+    d.onFrame(6.12, 6.12, kParked, seat4, out);  // the first cockpit frame: written again
+    d.onFrame(6.14, 6.14, kParked, CameraReading{2, 1, 1}, out);  // fell back to seat 1
+    CHECK(out.size() == 2 && sameView(out[0].view, seat4) && sameView(out[1].view, seat4));
+    // Then the player picks seat 3: a second other view is theirs, not fought, nor by the timed
+    // rewrites.
+    out.clear();
+    d.onFrame(6.16, 6.16, kParked, CameraReading{2, 1, 3}, out);
+    CHECK(out.empty() && !d.settling());
+    d.onTick(6.5, out);
+    d.onTick(7.1, out);
+    CHECK(out.empty());
+
+    // A view the player picks is not fought.
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 10);
+    out.clear();
+    d.onFrame(20, 10, kParked, seat4, out);
+    d.onFrame(20.1, 10.1, kParked, seat4, out);
+    d.onFrame(22, 12, kParked, seat4, out);  // adopted
+    d.onFrame(23.1, 13.1, kParked, seat4, out);  // window 13
+    d.onFrame(25, 15, kParked, window13, out);  // adopted
+    out.clear();
+    d.onFrame(25.1, 15.1, kParked, CameraReading{3, 4, 0}, out);  // the player picks an outside view
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::ViewPicked);
+    CHECK(!d.settling() && out.empty());
+
+    // During a view shot's grace too: a second other view in the new mode ends the take.
+    d.play(takeOf(kSeatToWindowTake), o, seat4, 30);
+    d.onFrame(40, 30, kParked, seat4, out);
+    d.onFrame(42, 32, kParked, seat4, out);  // adopted
+    d.onFrame(43.1, 33.1, kParked, seat4, out);  // window 13
+    out.clear();
+    d.onFrame(43.12, 33.12, kParked, window13, out);
+    d.onFrame(43.14, 33.14, kParked, CameraReading{5, 5, 0}, out);  // the fallback: written again
+    CHECK(out.size() == 2);
+    out.clear();
+    d.onFrame(43.2, 33.2, kParked, CameraReading{5, 5, 7}, out);  // the player picks window 7
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::ViewPicked);
+    CHECK(out.empty() && !d.settling());
+    d.onTick(33.5, out);
+    CHECK(out.empty());
 }
 
 void testDirectorReplace() {
@@ -383,6 +517,7 @@ void testController() {
 
     ctx.aircraft.known = true;
     ctx.aircraft.title = "Cessna \"172\"";
+    ctx.aircraft.model = "TT:ATCCOM.AC_MODEL C172.0.text";
     ctx.aircraft.wingspanM = 11;
     ctx.camera = kCockpit;
     const char* groundOnly =
@@ -395,6 +530,11 @@ void testController() {
     std::string invalid = playCommand(R"({"format":"x"})", 4);
     r = c.handle(invalid.c_str(), invalid.size(), ctx, changed);
     CHECK(r.find("Invalid take: take.format") != std::string::npos);
+    // Until the aircraft's eyepoint is read, a camera move would be placed from another one's.
+    r = c.handle(play.c_str(), play.size(), ctx, changed);
+    CHECK(r.find("still loading") != std::string::npos && !d.playing());
+    ctx.aircraft.hasEyepoint = true;
+    ctx.aircraft.eyepoint = Vec3{0, 1, 1.5};
 
     r = c.handle(play.c_str(), play.size(), ctx, changed);
     CHECK(r == R"({"id":2,"ok":true})" && changed);
@@ -404,9 +544,24 @@ void testController() {
     CHECK(sv.get("v")->asNumber() == 1);
     CHECK(sv.get("sim")->get("connected")->asBool());
     CHECK(sv.get("aircraft")->get("title")->asString() == "Cessna \"172\"");
+    CHECK(sv.get("aircraft")->get("model")->asString() == "C172");
     CHECK(sv.get("playing")->get("takeId")->asString() == "orbit");
     CHECK_NEAR(sv.get("playing")->get("scale")->asNumber(), 11.0 / 35.8, 1e-5);
     CHECK(sv.get("last")->isNull());
+    // The camera now, and no view counts until the simulator gives them.
+    CHECK(sv.get("camera")->get("state")->asNumber() == kCockpit.state);
+    CHECK(sv.get("camera")->get("view")->asString() == "pilot");
+    CHECK(sv.get("camera")->get("index")->asNumber() == kCockpit.viewIndex);
+    CHECK(sv.get("aircraft")->get("views") == nullptr);
+    ctx.aircraft.viewCounts[0] = 6;
+    ctx.aircraft.viewCounts[4] = 13;
+    ctx.camera = kOurs;
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("views")->get("pilot")->asNumber() == 6);
+    CHECK(sv.get("aircraft")->get("views")->get("fixed")->asNumber() == 13);
+    CHECK(sv.get("aircraft")->get("views")->get("instrument")->asNumber() == 0);
+    CHECK(sv.get("camera")->get("view")->isNull());
+    ctx.camera = kCockpit;
 
     const char* stop = R"({"v":1,"id":5,"op":"stop"})";
     r = c.handle(stop, std::strlen(stop), ctx, changed);
@@ -424,18 +579,455 @@ void testController() {
     CHECK(r.find("Unknown command: dance") != std::string::npos);
 }
 
+/** A work folder in memory: "dir/name" -> text, plus the folders made. */
+class MemoryFolder : public Folder {
+public:
+    std::vector<std::string> dirs;
+    std::vector<std::pair<std::string, std::string>> files;
+    bool canMakeDirs = true;
+
+    bool ensureDir(const std::string& dir) override {
+        for (const std::string& d : dirs) {
+            if (d == dir) return true;
+        }
+        if (!canMakeDirs) return false;
+        dirs.push_back(dir);
+        return true;
+    }
+    bool writeFile(const std::string& path, const std::string& text) override {
+        for (auto& f : files) {
+            if (f.first == path) {
+                f.second = text;
+                return true;
+            }
+        }
+        files.emplace_back(path, text);
+        return true;
+    }
+    bool listFiles(const std::string& dir, std::vector<std::string>& names) override {
+        names.clear();
+        for (const auto& f : files) {
+            if (f.first.compare(0, dir.size() + 1, dir + "/") == 0) names.push_back(f.first.substr(dir.size() + 1));
+        }
+        return true;
+    }
+    bool readFile(const std::string& path, size_t maxBytes, std::string& text) override {
+        for (const auto& f : files) {
+            if (f.first == path) {
+                if (f.second.size() > maxBytes) return false;
+                text = f.second;
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+void testFiles() {
+    g_test = "files: export to Exports, import from Inbox";
+    CHECK(isExportName("my-orbit-1.sdtake") && isExportName("pack.sdpack"));
+    CHECK(!isExportName("-x.sdtake") && !isExportName(".sdtake") && !isExportName("A.sdtake"));
+    CHECK(!isExportName("../x.sdtake") && !isExportName("x.txt") && !isExportName("x.SDTAKE"));
+    CHECK(!isExportName(std::string(65, 'a') + ".sdtake") && isExportName(std::string(64, 'a') + ".sdtake"));
+    CHECK(isTakeFileName("From Friend.SDTAKE") && !isTakeFileName("notes.txt"));
+    CHECK(isExportName("a20n-fit.sdfit") && !isExportName(".sdfit") && isTakeFileName("A20N.SDFIT"));
+    CHECK(!isExportName(std::string(65, 'a') + ".sdfit") && isExportName(std::string(64, 'a') + ".sdfit"));
+    CHECK(isExportName("a310-views.sdviews") && !isExportName(".sdviews") && isTakeFileName("A310.SDVIEWS"));
+
+    Director d;
+    Controller c(d);
+    Context ctx;
+    bool changed = false;
+    const char* save = R"({"v":1,"id":5,"op":"export","file":"my-orbit.sdtake","text":"{\"a\":1}\n"})";
+    std::string r = c.handle(save, std::strlen(save), ctx, changed);
+    CHECK(r.find("can't be used") != std::string::npos);  // no folder yet
+
+    MemoryFolder folder;
+    c.setFolder(&folder);
+    r = c.handle(save, std::strlen(save), ctx, changed);
+    CHECK(r == R"({"id":5,"ok":true,"file":"Exports/my-orbit.sdtake"})");
+    CHECK(folder.files.size() == 1 && folder.files[0].second == "{\"a\":1}\n");
+    const char* badName = R"({"v":1,"id":6,"op":"export","file":"../evil.sdtake","text":"x"})";
+    r = c.handle(badName, std::strlen(badName), ctx, changed);
+    CHECK(r.find("Invalid file name.") != std::string::npos && folder.files.size() == 1);
+
+    folder.files.emplace_back("Inbox/b.sdpack", "{\"pack\":true}");
+    folder.files.emplace_back("Inbox/A.SDTAKE", "{\"take\":\"a\"}");
+    folder.files.emplace_back("Inbox/readme.txt", "ignored");
+    folder.files.emplace_back("Inbox/huge.sdtake", std::string(kMaxFileBytes + 1, ' '));
+    const char* inbox = R"({"v":1,"id":7,"op":"inbox"})";
+    r = c.handle(inbox, std::strlen(inbox), ctx, changed);
+    JsonValue reply;
+    CHECK(parseJson(r.c_str(), r.size(), reply, nullptr));
+    const JsonValue* files = reply.get("files");
+    const JsonValue* skipped = reply.get("skipped");
+    CHECK(reply.get("ok") && reply.get("ok")->asBool());
+    CHECK(files && files->items().size() == 2 && skipped && skipped->items().size() == 1);
+    if (files && files->items().size() == 2) {
+        CHECK(files->items()[0].get("name")->asString() == "A.SDTAKE");
+        CHECK(files->items()[0].get("text")->asString() == "{\"take\":\"a\"}");
+        CHECK(files->items()[1].get("name")->asString() == "b.sdpack");
+    }
+    if (skipped && skipped->items().size() == 1) CHECK(skipped->items()[0].get("name")->asString() == "huge.sdtake");
+
+    // `folder` lists names only: the huge file is counted, the text file is not.
+    const char* list = R"({"v":1,"id":8,"op":"folder"})";
+    r = c.handle(list, std::strlen(list), ctx, changed);
+    CHECK(r == R"({"id":8,"ok":true,"inbox":["A.SDTAKE","b.sdpack","huge.sdtake"],"exports":["my-orbit.sdtake"]})");
+
+    MemoryFolder locked;
+    locked.canMakeDirs = false;
+    c.setFolder(&locked);
+    r = c.handle(inbox, std::strlen(inbox), ctx, changed);
+    CHECK(r.find("can't be used") != std::string::npos);
+}
+
+void testFormatVersions() {
+    g_test = "take: version 2 needs the nose, version 1 gets the A320's";
+    Take take;
+    std::string error;
+    const char* v2 =
+        R"({"format":"shot-director/take","version":2,"id":"o","title":"O","when":{},)"
+        R"("fit":{"wingspanM":10,"lengthM":8,"noseM":2.25,"scaleBy":"wingspan"},)"
+        R"("shots":[{"kind":"orbit","durationSec":2,"radius":30,"height":4,"fromDeg":0,"toDeg":90}]})";
+    CHECK(parseTake(parse(v2), take, error));
+    CHECK_NEAR(take.fit.noseM, 2.25, 1e-12);
+    CHECK(parseTake(parse(kOrbitTake), take, error));  // version 1
+    CHECK_NEAR(take.fit.noseM, 17.48, 1e-12);
+    std::string noNose = v2;
+    noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
+    CHECK(!parseTake(parse(noNose.c_str()), take, error));
+    CHECK(error.find("take.fit.noseM") != std::string::npos);
+    std::string v5 = v2;
+    v5.replace(v5.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":5)");
+    CHECK(!parseTake(parse(v5.c_str()), take, error));
+
+    // Version 3: points of interest.
+    const char* v3 =
+        R"({"format":"shot-director/take","version":3,"id":"e","title":"E","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"wingspan",)"
+        R"("points":{"engine1":[-5.75,-1.5,3],"engine4":[1,2,3]}},)"
+        R"("shots":[{"kind":"path","durationSec":4,"near":"engine1","keys":[[-9,-1,10],[-12,1,16]]}]})";
+    CHECK(parseTake(parse(v3), take, error));
+    CHECK(take.fit.points.has[0] && !take.fit.points.has[1] && take.fit.points.has[3]);
+    CHECK_NEAR(take.fit.points.at[0].x, -5.75, 1e-12);
+    CHECK(take.shots[0].near == 0);
+    std::string badNear = v3;
+    badNear.replace(badNear.find(R"("near":"engine1")"), std::strlen(R"("near":"engine1")"), R"("near":"wing")");
+    CHECK(!parseTake(parse(badNear.c_str()), take, error));
+    CHECK(error.find("near") != std::string::npos);
+    std::string badPoint = v3;
+    badPoint.replace(badPoint.find(R"([1,2,3])"), std::strlen(R"([1,2,3])"), R"([1,2])");
+    CHECK(!parseTake(parse(badPoint.c_str()), take, error));
+    CHECK(error.find("take.fit.points.engine4") != std::string::npos);
+
+    // Version 4: a view says what it shows; the module plays the type and index.
+    const char* v4 =
+        R"({"format":"shot-director/take","version":4,"id":"r","title":"R","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+        R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"fixed","index":12,"role":"window-left"}}]})";
+    CHECK(parseTake(parse(v4), take, error));
+    CHECK(take.shots[0].viewType == ViewType::Fixed && take.shots[0].viewIndex == 12);
+    std::string badRole = v4;
+    badRole.replace(badRole.find(R"("window-left")"), std::strlen(R"("window-left")"), R"("cabin")");
+    CHECK(!parseTake(parse(badRole.c_str()), take, error));
+    CHECK(error.find("view.role") != std::string::npos);
+}
+
+void testAircraftBinding() {
+    g_test = "take: bound to aircraft types";
+    CHECK(aircraftModel(" a20n ") == "A20N");
+    CHECK(aircraftModel("TT:ATCCOM.AC_MODEL_A20N.0.text") == "A20N");
+    CHECK(aircraftModel("TT:ATCCOM.AC_MODEL C172.0.text") == "C172");
+    CHECK(aircraftModel("ATCCOM.AC_MODEL A310") == "A310");
+    Take take;
+    std::string error;
+    const char* bound =
+        R"({"format":"shot-director/take","version":2,"id":"b","title":"B","when":{"aircraft":["A20N","a320"]},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+        R"("shots":[{"kind":"view","durationSec":3,"view":{"type":"pilot","index":1}}]})";
+    CHECK(parseTake(parse(bound), take, error));
+    CHECK(take.when.aircraft.size() == 2 && take.when.aircraft[1] == "A320");
+    CHECK(takeMismatch(take, true, 0, "A20N").empty());
+    CHECK(takeMismatch(take, true, 0, "TT:ATCCOM.AC_MODEL_A320.0.text").empty());
+    CHECK(takeMismatch(take, true, 0, "FDCT") == "Only for the A20N, A320.");
+    CHECK(takeMismatch(take, true, 0, "") == "Only for the A20N, A320.");
+    std::string none = bound;
+    none.replace(none.find(R"(["A20N","a320"])"), std::strlen(R"(["A20N","a320"])"), "[]");
+    CHECK(!parseTake(parse(none.c_str()), take, error));
+}
+
+void testFitProfiles() {
+    g_test = "fit profiles: measured aircraft, kept in the work folder";
+    CHECK(aircraftKey("TT:ATCCOM.AC_MODEL_A20N.0.text", "x") == "model:A20N");
+    CHECK(aircraftKey("", "  My Glider ") == "title:My Glider");
+    CHECK(aircraftKey("", "  ").empty());
+    CHECK(validMeasurement(37, 13.6));
+    CHECK(!validMeasurement(0.5, 0));
+    CHECK(!validMeasurement(121, 0));
+    CHECK(!validMeasurement(10, -121));
+    CHECK(!validMeasurement(std::nan(""), 0));
+
+    FitProfiles profiles;
+    const Vec3 fbw{-0.53, 1.33, 13.33};
+    profiles.set(FitProfile{"model:A20N", fbw, 37, 13.6, "FlyByWire A320neo"});
+    CHECK(profiles.find("model:A20N", Vec3{-0.5, 1.3, 13.4}) != nullptr);  // same eyepoint, rounded
+    CHECK(profiles.find("model:A20N", Vec3{0, 2.5, 15}) == nullptr);      // another A320neo
+    CHECK(profiles.find("model:C172", fbw) == nullptr);
+    CHECK(profiles.find("", fbw) == nullptr);
+    profiles.set(FitProfile{"model:A20N", fbw, 37.2, 13.5, "FlyByWire A320neo"});  // measured again: replaced
+    CHECK(profiles.all().size() == 1);
+    CHECK_NEAR(profiles.find("model:A20N", fbw)->noseM, 13.5, 1e-12);
+
+    // Through a file: what is written reads back; bad entries are left out.
+    FitProfiles copy;
+    CHECK(copy.fromJson(profiles.toJson()));
+    CHECK(copy.all().size() == 1);
+    CHECK_NEAR(copy.all()[0].lengthM, 37.2, 1e-9);
+    CHECK_NEAR(copy.all()[0].eyepoint.z, 13.33, 1e-9);
+    CHECK(copy.all()[0].title == "FlyByWire A320neo");
+    CHECK(copy.fromJson(R"({"v":1,"profiles":[{"key":"model:C172","eyepoint":[0,1,0],"lengthM":8.2,"noseM":2.4},)"
+                        R"({"key":"model:BAD","eyepoint":[0,1],"lengthM":8,"noseM":2},)"
+                        R"({"key":"model:BIG","eyepoint":[0,1,0],"lengthM":500,"noseM":2}]})"));
+    CHECK(copy.all().size() == 1 && copy.all()[0].key == "model:C172");
+    CHECK(!copy.fromJson(R"({"v":2,"profiles":[]})"));
+    CHECK(!copy.fromJson("nope"));
+    CHECK(copy.all().empty());
+
+    CHECK(profiles.forget("model:A20N", fbw));
+    CHECK(!profiles.forget("model:A20N", fbw));
+    for (size_t i = 0; i <= kMaxFitProfiles; ++i) {
+        profiles.set(FitProfile{"title:" + std::to_string(i), fbw, 10, 2, ""});
+    }
+    CHECK(profiles.all().size() == kMaxFitProfiles);
+    CHECK(profiles.all()[0].key == "title:1");  // the oldest went
+
+    // As the protocol and .sdfit files carry them: `model` and/or `title`, not the key.
+    FitProfile shared;
+    CHECK(readProfile(parse(R"({"model":" a20n ","title":"FBW","eyepoint":[0,1.3,13],"lengthM":38,"noseM":13.6})"),
+                      shared));
+    CHECK(shared.key == "model:A20N" && shared.title == "FBW" && std::fabs(shared.eyepoint.y - 1.3) < 1e-12);
+    std::string written;
+    JsonWriter w(written);
+    writeProfile(w, shared);
+    CHECK(written == R"({"model":"A20N","title":"FBW","eyepoint":[0,1.3,13],"lengthM":38,"noseM":13.6})");
+    CHECK(readProfile(parse(R"({"title":"My glider","eyepoint":[0,1,0],"lengthM":7,"noseM":2})"), shared));
+    CHECK(shared.key == "title:My glider");
+    written.clear();
+    JsonWriter w2(written);
+    writeProfile(w2, shared);
+    CHECK(written == R"({"title":"My glider","eyepoint":[0,1,0],"lengthM":7,"noseM":2})");
+    const char* bad[] = {
+        R"({"eyepoint":[0,1,0],"lengthM":7,"noseM":2})",                          // no aircraft
+        R"({"model":"C172","eyepoint":[0,1],"lengthM":7,"noseM":2})",             // short eyepoint
+        R"({"model":"C172","eyepoint":[0,1,3000],"lengthM":7,"noseM":2})",        // far eyepoint
+        R"({"model":"C172","eyepoint":[0,1,0],"lengthM":0.5,"noseM":2})",         // too short
+        R"({"model":"C172","eyepoint":[0,1,0],"lengthM":7})",                     // no nose
+        R"({"model":7,"eyepoint":[0,1,0],"lengthM":7,"noseM":2})",                // not text
+        R"({"model":"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456","eyepoint":[0,1,0],"lengthM":7,"noseM":2})",
+    };
+    for (const char* b : bad) CHECK(!readProfile(parse(b), shared));
+    CHECK(shared.key == "title:My glider");  // unchanged by what failed
+}
+
+void testControllerFit() {
+    g_test = "controller: measuring the aircraft";
+    Director d;
+    Controller c(d);
+    MemoryFolder folder;
+    c.setFolder(&folder);
+    Context ctx;
+    ctx.simConnected = true;
+    bool changed = false;
+    auto send = [&](const char* json) { return c.handle(json, std::strlen(json), ctx, changed); };
+
+    const char* measure = R"({"v":1,"id":1,"op":"fit","lengthM":37,"noseM":13.6})";
+    CHECK(send(measure).find("Load a flight first.") != std::string::npos);
+    ctx.aircraft.known = true;
+    ctx.aircraft.model = "A20N";
+    ctx.aircraft.wingspanM = 35.8;
+    ctx.aircraft.shape = AircraftShape{37.59, true, 15.83};
+    CHECK(send(measure).find("still loading") != std::string::npos);
+    ctx.aircraft.hasEyepoint = true;
+    ctx.aircraft.eyepoint = Vec3{-0.53, 1.33, 13.33};
+
+    JsonValue sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "estimated");
+    CHECK_NEAR(sv.get("aircraft")->get("noseM")->asNumber(), 15.83, 1e-9);
+
+    CHECK(send(R"({"v":1,"id":2,"op":"fit","lengthM":0.2,"noseM":1})").find("Invalid measurement") !=
+          std::string::npos);
+    CHECK(send(R"({"v":1,"id":3,"op":"fit","noseM":1})").find("Invalid measurement") != std::string::npos);
+    CHECK(send(measure) == R"({"id":1,"ok":true})" && changed);
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "measured");
+    CHECK_NEAR(sv.get("aircraft")->get("eyeHeightM")->asNumber(), 1.33, 1e-9);
+    CHECK_NEAR(sv.get("aircraft")->get("lengthM")->asNumber(), 37, 1e-9);
+    CHECK_NEAR(sv.get("aircraft")->get("noseM")->asNumber(), 13.6, 1e-9);
+    CHECK(folder.files.size() == 1 && folder.files[0].first == kFitProfilesFile);
+
+    // Kept: a new module (a new session) reads it from the folder.
+    Director d2;
+    Controller c2(d2);
+    c2.setFolder(&folder);
+    CHECK(c2.fittedShape(ctx.aircraft).measured);
+    CHECK_NEAR(c2.fittedShape(ctx.aircraft).shape.noseM, 13.6, 1e-9);
+    // Not on another aircraft of the type with its eyepoint elsewhere.
+    AircraftInfo asobo = ctx.aircraft;
+    asobo.eyepoint = Vec3{0, 2.5, 15};
+    CHECK(!c2.fittedShape(asobo).measured);
+    CHECK_NEAR(c2.fittedShape(asobo).shape.noseM, 15.83, 1e-9);
+
+    // Takes fit to the measurement: an A320 take made with nose 13.6 plays as made.
+    const char* take =
+        R"({"format":"shot-director/take","version":2,"id":"m","title":"M","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37,"noseM":13.6,"scaleBy":"wingspan"},)"
+        R"("shots":[{"kind":"orbit","durationSec":2,"radius":30,"height":4,"fromDeg":0,"toDeg":90}]})";
+    ctx.camera = kCockpit;
+    std::string play = playCommand(take, 4);
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK(d.run() != nullptr && std::fabs(d.run()->scale() - 1) < 1e-9);
+
+    // The engines read go to the evaluator as points of interest, and out in the status.
+    ctx.aircraft.engines = {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}};
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK(d.run()->options().aircraft.points.has[0] && d.run()->options().aircraft.points.has[1]);
+    CHECK(!d.run()->options().aircraft.points.has[2]);
+    CHECK_NEAR(d.run()->options().aircraft.points.at[1].x, 5.75, 1e-12);
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("engines")->items().size() == 2);
+    CHECK_NEAR(sv.get("aircraft")->get("engines")->items()[0].items()[0].asNumber(), -5.75, 1e-9);
+
+    // A measuring play lowers the ground floor while parked (checked through the run's options).
+    std::string probe = playCommand(take, 5);
+    probe.insert(probe.size() - 1, R"(,"measure":true)");
+    CHECK(c.handle(probe.c_str(), probe.size(), ctx, changed) == R"({"id":5,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, 0.2, 1e-12);
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, kMinAboveGroundM, 1e-12);
+    ctx.aircraft.onGround = false;  // in flight the floor stays
+    CHECK(c.handle(probe.c_str(), probe.size(), ctx, changed) == R"({"id":5,"ok":true})");
+    CHECK_NEAR(d.run()->options().minAboveGroundM, kMinAboveGroundM, 1e-12);
+    ctx.aircraft.onGround = true;
+
+    CHECK(send(R"({"v":1,"id":6,"op":"fit","forget":true})") == R"({"id":6,"ok":true})" && changed);
+    CHECK(parse(c.statusJson(ctx)).get("aircraft")->get("fit")->asString() == "estimated");
+    CHECK(send(R"({"v":1,"id":7,"op":"fit","forget":true})") == R"({"id":7,"ok":true})" && !changed);
+
+    // Shared profiles: kept for any aircraft, listed back, and forgotten by name.
+    CHECK(send(R"({"v":1,"id":8,"op":"fit","profiles":[)"
+               R"({"model":"C172","title":"Cessna Skyhawk","eyepoint":[0,0.9,-0.3],"lengthM":8.3,"noseM":2.8}]})") ==
+              R"({"id":8,"ok":true,"fitsNow":false})" &&
+          changed);
+    CHECK(send(R"({"v":1,"id":9,"op":"fit","profiles":[)"
+               R"({"model":"A20N","eyepoint":[-0.53,1.33,13.33],"lengthM":38,"noseM":13.6}]})") ==
+          R"({"id":9,"ok":true,"fitsNow":true})");
+    sv = parse(c.statusJson(ctx));
+    CHECK(sv.get("aircraft")->get("fit")->asString() == "measured");
+    CHECK_NEAR(sv.get("aircraft")->get("lengthM")->asNumber(), 38, 1e-9);
+    JsonValue listed = parse(send(R"({"v":1,"id":10,"op":"profiles"})"));
+    CHECK(listed.get("ok")->asBool() && listed.get("profiles")->items().size() == 2);
+    CHECK(listed.get("profiles")->items()[0].get("title")->asString() == "Cessna Skyhawk");
+    CHECK(listed.get("profiles")->items()[1].get("model")->asString() == "A20N");
+    // One bad entry keeps none of them.
+    CHECK(send(R"({"v":1,"id":11,"op":"fit","profiles":[)"
+               R"({"model":"B738","eyepoint":[0,2,15],"lengthM":39.5,"noseM":17},{"model":"X","lengthM":3}]})")
+              .find("Invalid measurement") != std::string::npos);
+    CHECK(send(R"({"v":1,"id":12,"op":"fit","profiles":[]})").find("No aircraft") != std::string::npos);
+    CHECK(c.profiles().all().size() == 2);
+    CHECK(send(R"({"v":1,"id":13,"op":"fit","forget":true,"model":"C172","eyepoint":[0,0.9,-0.3]})") ==
+              R"({"id":13,"ok":true})" &&
+          changed);
+    CHECK(send(R"({"v":1,"id":14,"op":"fit","forget":true,"model":"C172","eyepoint":[0,0.9,-0.3]})")
+              .find("No such measurement") != std::string::npos);
+    CHECK(c.profiles().all().size() == 1);
+
+    // Without a work folder it still applies, for this session, and says it wasn't saved.
+    Director d3;
+    Controller c3(d3);
+    bool ch = false;
+    CHECK(c3.handle(measure, std::strlen(measure), ctx, ch).find("Not saved") != std::string::npos && ch);
+    CHECK(c3.fittedShape(ctx.aircraft).measured);
+}
+
+void testAircraftShape() {
+    g_test = "aircraft: shape estimated from the simulator's readings";
+    AircraftReadings r;
+    CHECK(estimateShape(r).lengthM == 0);  // wingspan unknown
+    CHECK(!estimateShape(r).hasNose);
+
+    // Flight Design CT, as read live: one engine (a propeller) in the nose.
+    r.wingspanM = 8.5;
+    r.engineType = static_cast<int>(EngineType::Piston);
+    CHECK_NEAR(estimateShape(r).lengthM, 8.5 * 0.75, 1e-9);
+    CHECK(!estimateShape(r).hasNose);  // no eyepoint yet
+    r.hasEyepoint = true;
+    r.eyepoint = Vec3{-0.27, 0.15, -0.24};
+    r.engines = {Vec3{0, 0.09, 1.49}};
+    AircraftShape ct = estimateShape(r);
+    CHECK(ct.hasNose);
+    CHECK_NEAR(ct.noseM, 2.19, 1e-9);
+
+    // MSFS 2020's own aircraft, read live and then measured with Measure (2026-12-15). Without a
+    // propeller in the nose, the eyepoint doesn't place it: the 747's is 10.5 m behind the nose,
+    // the CJ4's is in the cabin, behind the reference point.
+    struct Measured {
+        const char* name;
+        AircraftReadings readings;
+        double noseM;
+    };
+    const int jet = static_cast<int>(EngineType::Jet);
+    const int turboprop = static_cast<int>(EngineType::Turboprop);
+    const Measured measured[] = {
+        {"A320neo", {35.8, jet, true, Vec3{-0.53, 1.33, 13.33}, {Vec3{-5.75, -1.5, 3}, Vec3{5.75, -1.5, 3}}}, 16.3},
+        {"747-8i", {68.45, jet, true, Vec3{-0.61, 3.35, 19.8},
+                    {Vec3{-21, -2, 2}, Vec3{-12, -3, 8}, Vec3{12, -3, 8}, Vec3{21, -2, 2}}}, 30.3},
+        {"CJ4", {15.48, jet, true, Vec3{-0.4, 1.02, -4.99}, {Vec3{-1.6, 0.8, -5.5}, Vec3{1.6, 0.8, -5.5}}}, 6.7},
+        {"TBM 930", {12.16, turboprop, true, Vec3{-0.37, 0.67, 1.13}, {Vec3{0, 0.2, 3.63}}}, 4.3},
+        // Not used to choose 0.42, and the worst: its nose is at 0.50 of its 55.0 m, and its
+        // length is estimated 63.1 m.
+        {"787-8", {60.14, jet, true, Vec3{-0.61, 3.35, -5.52}, {Vec3{-9.6, -1.5, 4}, Vec3{9.6, -1.5, 4}}}, 27.7},
+    };
+    for (const Measured& m : measured) {
+        const AircraftShape s = estimateShape(m.readings);
+        if (!(s.hasNose && std::fabs(s.noseM - m.noseM) < 1.5)) {
+            std::printf("  %s: nose estimated %.2f m, measured %.2f m\n", m.name, s.noseM, m.noseM);
+            CHECK(false);
+        }
+    }
+    const AircraftShape a320 = estimateShape(measured[0].readings);
+    CHECK_NEAR(a320.lengthM, 37.59, 1e-9);
+    CHECK_NEAR(a320.noseM, 0.42 * 37.59, 1e-9);
+    CHECK_NEAR(estimateShape(measured[3].readings).noseM, 4.33, 1e-9);  // its propeller
+
+    // On the A320, the presets (made on one) fit its size as made.
+    Fit fit;
+    AircraftSize size{measured[0].readings.wingspanM, a320.lengthM, a320.hasNose, a320.noseM, {}};
+    const FitTransform f = fitTo(fit, true, size);
+    CHECK_NEAR(f.x, 1, 1e-9);
+    CHECK_NEAR(f.z, 1, 1e-3);
+}
+
 }  // namespace
 
 int main() {
     testGolden();
     testJson();
+    testFormatVersions();
+    testAircraftBinding();
+    testAircraftShape();
     testDirectorFinishes();
     testDirectorStops();
     testDirectorViewPicked();
     testDirectorNotShown();
+    testDirectorOutOfRing();
     testDirectorViews();
+    testDirectorModeChange();
     testDirectorReplace();
     testController();
+    testFiles();
+    testFitProfiles();
+    testControllerFit();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

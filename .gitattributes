@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# Compiled simulator files: never touch their bytes
+*.spb binary
+*.wasm binary

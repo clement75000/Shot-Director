@@ -1,5 +1,6 @@
 #include "take.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 
@@ -7,9 +8,11 @@ namespace sd {
 
 namespace {
 
-// Limits of format version 1 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 4 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
 constexpr double kShotMinSec = 0.5;
+constexpr size_t kMaxAircraft = 16;
+constexpr size_t kMaxAircraftLength = 32;
 constexpr double kShotMaxSec = 600;
 constexpr size_t kMaxShots = 64;
 constexpr size_t kMaxKeys = 64;
@@ -85,6 +88,15 @@ struct Reader {
         return fail(w + ".kind", "unknown");
     }
 
+    static bool viewRole(const std::string& s) {
+        static const char* const kRoles[] = {"captain",    "first-officer", "window-left", "window-right",
+                                             "wing-left",  "wing-right",    "engine-left", "engine-right",
+                                             "tail",       "belly"};
+        for (const char* r : kRoles)
+            if (s == r) return true;
+        return false;
+    }
+
     bool viewType(const std::string& s, ViewType& out) {
         if (s == "pilot") out = ViewType::Pilot;
         else if (s == "instrument") out = ViewType::Instrument;
@@ -111,6 +123,11 @@ struct Reader {
             if (!number(*view, "index", 0, 99, index, where + ".view")) return false;
             if (index != std::floor(index)) return fail(where + ".view.index", "not a whole number");
             out.viewIndex = static_cast<int>(index);
+            // Version 4: what the view shows. The panel plays the flown aircraft's view of the
+            // role, so the module plays the type and index it is given; it only checks the name.
+            if (const JsonValue* role = view->get("role")) {
+                if (!viewRole(role->asString())) return fail(where + ".view.role", "unknown");
+            }
             return true;
         }
         if (!ease(v, out.ease, where) || !look(v, out.look, where)) return false;
@@ -132,6 +149,10 @@ struct Reader {
                 if (!vec3(&keys->items()[i], p, where + ".keys")) return false;
                 out.keys.push_back(p);
             }
+            if (const JsonValue* near = v.get("near")) {
+                out.near = near->isString() ? pointIndex(near->asString()) : -1;
+                if (out.near < 0) return fail(where + ".near", "unknown point");
+            }
             return boolean(v, "fromGround", out.fromGround, where);
         }
         if (k == "fixed") {
@@ -152,6 +173,19 @@ struct Reader {
     }
 };
 
+}  // namespace
+
+const char* const kPointNames[kPointCount] = {"engine1", "engine2", "engine3", "engine4"};
+
+int pointIndex(const std::string& name) {
+    for (int i = 0; i < kPointCount; ++i) {
+        if (name == kPointNames[i]) return i;
+    }
+    return -1;
+}
+
+namespace {
+
 bool validId(const std::string& id) {
     if (id.empty() || id.size() > kMaxIdLength) return false;
     for (size_t i = 0; i < id.size(); ++i) {
@@ -170,8 +204,10 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     if (!value.isObject()) return r.fail("take", "not an object");
     const JsonValue* format = value.get("format");
     if (!format || format->asString() != "shot-director/take") return r.fail("take.format", "not a take");
+    // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
-    if (!version || version->asNumber() != 1.0) return r.fail("take.version", "unsupported version");
+    const double v = version ? version->asNumber() : 0;
+    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0) return r.fail("take.version", "unsupported version");
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");
@@ -190,6 +226,16 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
         !r.number(*when, "maxGroundSpeedKt", 0, 1000, take.when.maxGroundSpeedKt, "take.when", false)) {
         return false;
     }
+    if (const JsonValue* aircraft = when->get("aircraft")) {
+        if (!aircraft->isArray() || aircraft->items().empty() || aircraft->items().size() > kMaxAircraft) {
+            return r.fail("take.when.aircraft", "needs 1 to 16 aircraft");
+        }
+        for (const JsonValue& a : aircraft->items()) {
+            const std::string model = aircraftModel(a.asString());
+            if (model.empty() || model.size() > kMaxAircraftLength) return r.fail("take.when.aircraft", "invalid");
+            take.when.aircraft.push_back(model);
+        }
+    }
 
     const JsonValue* fit = value.get("fit");
     if (!fit || !fit->isObject()) return r.fail("take.fit", "missing");
@@ -197,8 +243,22 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
         !r.number(*fit, "lengthM", 1, 120, take.fit.lengthM, "take.fit")) {
         return false;
     }
+    if (v == 1.0) {
+        take.fit.noseM = std::round(take.fit.lengthM * kV1NoseFraction * 100) / 100;
+    } else if (!r.number(*fit, "noseM", -120, 120, take.fit.noseM, "take.fit")) {
+        return false;
+    }
     const JsonValue* scaleBy = fit->get("scaleBy");
     const std::string sb = scaleBy ? scaleBy->asString() : "";
+    if (const JsonValue* points = fit->get("points")) {
+        if (!points->isObject()) return r.fail("take.fit.points", "not an object");
+        for (int i = 0; i < kPointCount; ++i) {
+            const JsonValue* p = points->get(kPointNames[i]);
+            if (!p) continue;
+            if (!r.vec3(p, take.fit.points.at[i], std::string("take.fit.points.") + kPointNames[i])) return false;
+            take.fit.points.has[i] = true;
+        }
+    }
     if (sb == "none") take.fit.scaleBy = ScaleBy::None;
     else if (sb == "wingspan") take.fit.scaleBy = ScaleBy::Wingspan;
     else if (sb == "length") take.fit.scaleBy = ScaleBy::Length;
@@ -221,8 +281,50 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     return true;
 }
 
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt) {
+const char* viewTypeName(ViewType type) {
+    switch (type) {
+        case ViewType::Pilot: return "pilot";
+        case ViewType::Instrument: return "instrument";
+        case ViewType::Quickview: return "quickview";
+        case ViewType::ExternalQuickview: return "externalQuickview";
+        case ViewType::Fixed: return "fixed";
+    }
+    return "pilot";
+}
+
+std::string aircraftModel(const std::string& raw) {
+    size_t begin = 0;
+    size_t end = raw.size();
+    while (begin < end && std::isspace(static_cast<unsigned char>(raw[begin]))) ++begin;
+    while (end > begin && std::isspace(static_cast<unsigned char>(raw[end - 1]))) --end;
+    std::string s = raw.substr(begin, end - begin);
+    std::string upper;
+    for (char c : s) upper += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    // `TT:ATCCOM.AC_MODEL_A20N.0.text`, or `ATCCOM.AC_MODEL A310` as some aircraft give it.
+    const std::string tt = "TT:";
+    const std::string prefix = "ATCCOM.AC_MODEL";
+    const std::string suffix = ".0.TEXT";
+    size_t from = upper.compare(0, tt.size(), tt) == 0 ? tt.size() : 0;
+    if (upper.compare(from, prefix.size(), prefix) != 0) return upper;
+    std::string code = upper.substr(from + prefix.size());
+    if (code.size() >= suffix.size() && code.compare(code.size() - suffix.size(), suffix.size(), suffix) == 0)
+        code.erase(code.size() - suffix.size());
+    if (!code.empty() && (code[0] == '_' || code[0] == ' ')) code.erase(0, 1);
+    return aircraftModel(code);
+}
+
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model) {
     const When& w = take.when;
+    if (!w.aircraft.empty()) {
+        const std::string flown = aircraftModel(model);
+        bool bound = false;
+        std::string list;
+        for (const std::string& m : w.aircraft) {
+            bound = bound || m == flown;
+            list += (list.empty() ? "" : ", ") + m;
+        }
+        if (!bound) return "Only for the " + list + ".";
+    }
     if (w.onGround == 1 && !onGround) return "Only on the ground.";
     if (w.onGround == 0 && onGround) return "Only in flight.";
     char buf[48];

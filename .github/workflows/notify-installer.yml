@@ -7,8 +7,8 @@
 #   - secret INSTALLER_DISPATCH_TOKEN = fine-grained token on App-Installer,
 #     Contents: Read and write
 #   - optional variable INSTALLER_AUTOBUILD_BRANCHES = comma-separated list (default: main,dev)
-# App-Installer also needs a token that can read this private repository's releases: see
-# App-Installer/docs/adding-an-app.md (prebuilt-release).
+# This repository is public, so App-Installer downloads the release with its own workflow token:
+# nothing to set up on its side (App-Installer/docs/adding-an-app.md, prebuilt-release).
 name: Notify installer
 
 on:

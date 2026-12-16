@@ -1,6 +1,8 @@
+import { PRESET_BY_ID, fitFile, serializeDocument } from '@shot-director/take-format';
 import { render } from 'preact';
 import { App } from '../components/App.tsx';
 import { FAKE_AIRCRAFT, createFakeBridge } from '../fake-bridge.ts';
+import { browserStore } from '../storage.ts';
 
 /**
  * Browser preview of the panel (`pnpm --filter @shot-director/panel dev`), against a fake module.
@@ -30,9 +32,21 @@ function Controls() {
       },
     ],
     [
+      'A32NX',
+      () => {
+        bridge.setAircraft(FAKE_AIRCRAFT.a32nx);
+      },
+    ],
+    [
       'Cessna',
       () => {
         bridge.setAircraft(FAKE_AIRCRAFT.cessna);
+      },
+    ],
+    [
+      'A310',
+      () => {
+        bridge.setAircraft(FAKE_AIRCRAFT.a310);
       },
     ],
     [
@@ -59,6 +73,39 @@ function Controls() {
         bridge.pickView();
       },
     ],
+    // The work folder (Settings, Import Inbox files): what a player would drop in Inbox.
+    [
+      'Inbox: add a take',
+      () => {
+        const preset = PRESET_BY_ID.get('gate-orbit');
+        if (!preset) return;
+        const n = [...bridge.files.keys()].filter((k) => k.startsWith('Inbox/')).length + 1;
+        const take = { ...preset, id: `from-inbox-${String(n)}`, title: `From Inbox ${String(n)}` };
+        bridge.files.set(`Inbox/from-inbox-${String(n)}.sdtake`, serializeDocument(take));
+      },
+    ],
+    [
+      'Inbox: add a measurement',
+      () => {
+        const fit = fitFile([
+          { model: 'A20N', eyepoint: [0, 1.33, 15.83], lengthM: 38, noseM: 13.6 },
+        ]);
+        bridge.files.set('Inbox/a20n-measurement.sdfit', serializeDocument(fit));
+      },
+    ],
+    [
+      'Inbox: add a broken file',
+      () => {
+        bridge.files.set('Inbox/broken.sdtake', '{ "format": "shot-director/take"');
+      },
+    ],
+    [
+      'Inbox: empty it',
+      () => {
+        for (const k of [...bridge.files.keys()])
+          if (k.startsWith('Inbox/')) bridge.files.delete(k);
+      },
+    ],
   ];
   return (
     <div class="preview-controls">
@@ -74,4 +121,4 @@ function Controls() {
 const controls = document.getElementById('preview-controls');
 const mount = document.getElementById('sd-mount');
 if (controls) render(<Controls />, controls);
-if (mount) render(<App bridge={bridge} />, mount);
+if (mount) render(<App bridge={bridge} store={browserStore(window.localStorage)} />, mount);

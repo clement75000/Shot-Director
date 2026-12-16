@@ -1,9 +1,13 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
-import { parseDocumentValue, type ParseResult, type ShotDirectorDocument } from './document.ts';
-import type { Pack, Take } from './schema.ts';
+import {
+  parseDocumentValue,
+  type ParseResult,
+  type ShareableDocument,
+  type ShotDirectorDocument,
+} from './document.ts';
 
 /**
- * Share codes: a take or pack as one line of text that survives Discord, forums and comments.
+ * Share codes: a take, a pack or fit profiles as one line of text that survives Discord, forums and comments.
  * `SD1.` + base64url(deflate(minified JSON)). The prefix names the codec version, not the format
  * version (that one is inside the JSON).
  */
@@ -50,7 +54,7 @@ export function fromBase64Url(text: string): Uint8Array | null {
   return bytes.subarray(0, o);
 }
 
-export function encodeShareCode(doc: Take | Pack): string {
+export function encodeShareCode(doc: ShareableDocument): string {
   return SHARE_CODE_PREFIX + toBase64Url(deflateSync(strToU8(JSON.stringify(doc)), { level: 9 }));
 }
 

@@ -8,7 +8,7 @@ in live flight, scaled to the aircraft you fly.
 
 ## Features
 
-- **19 ready-made takes** for the gate, the taxi, the takeoff and the cruise. Takes that don't fit
+- **20 ready-made takes** for the gate, the taxi, the takeoff and the cruise. Takes that don't fit
   right now are greyed out, with the reason.
 - **Any aircraft**: moves scale from a Cessna to a 747.
 - **Share codes**: paste a `SD1.` code from a friend and play their move.

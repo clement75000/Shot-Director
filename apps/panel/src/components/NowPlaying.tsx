@@ -3,18 +3,20 @@ import type { Status } from '../protocol.ts';
 
 interface Props {
   readonly playing: NonNullable<Status['playing']>;
+  /** The module or the simulator stopped answering: what shows may be stale. */
+  readonly lost: boolean;
   readonly onStop: () => void;
 }
 
 /** The take playing now: its progress and the big STOP. */
-export function NowPlaying({ playing, onStop }: Props) {
+export function NowPlaying({ playing, lost, onStop }: Props) {
   const { title, elapsedSec, durationSec } = playing;
   const percent = durationSec > 0 ? Math.min(100, (elapsedSec / durationSec) * 100) : 0;
   const remaining = formatSeconds(durationSec - elapsedSec);
   return (
-    <section class="sd-now" aria-label="Now playing">
+    <section class={`sd-now${lost ? ' sd-now--lost' : ''}`} aria-label="Now playing">
       <div class="sd-now-text">
-        <span class="sd-kicker">Playing</span>
+        <span class="sd-kicker">{lost ? 'Status lost' : 'Playing'}</span>
         <strong class="sd-now-title">{title}</strong>
         <div
           class="sd-progress"
@@ -26,7 +28,14 @@ export function NowPlaying({ playing, onStop }: Props) {
         >
           <div class="sd-progress-fill" style={{ width: `${String(percent)}%` }} />
         </div>
-        <span class="sd-muted">{remaining} left · pick any view to take the camera back</span>
+        {lost ? (
+          <span class="sd-take-reason" role="alert">
+            No news from the simulator: Stop may not reach it.
+          </span>
+        ) : (
+          // MSFS 2020 ignores view keys while a take plays (spike S7): Stop is the way back.
+          <span class="sd-muted">{remaining} left · Stop gives your view back</span>
+        )}
       </div>
       <button
         type="button"

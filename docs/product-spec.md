@@ -22,17 +22,20 @@ nothing should need a manual.
   - _world_, at a lat/lon/alt, for airport spots such as a tower cam or a threshold cam, shared
     per ICAO.
 - **Look**: at a point of the aircraft (optionally leading it along the track), or in a fixed
-  direction. Later: follow the path tangent, roll and FOV keys (if spike S5 allows).
+  direction. Later: follow the path tangent and roll. No FOV keys: MSFS 2020 can't
+  set the zoom (spike S5, ADR-0006).
 - **Sequence** (Phase 4): takes and views in order, joined by cuts or blends, each with a hold
   time.
 - **Director** (Phase 4): a sequence armed on flight events such as rotation, gear up, passing an
   AGL height, touchdown, vacating the runway or parking brake set. Off by default, and one kill
   key always gives the view back. Unlike Remote Cockpit, which is used while flying, here the
   player is filming, so armed triggers are an opt-in feature.
-- **Aircraft fit**: each take records the size of the aircraft it was made on. On another
-  aircraft it scales by wingspan or length (0.25–4×). Named points of interest (nose, tail,
-  wingtips, engines, gear) come from SimVars where possible, otherwise from a 20-second
-  calibration wizard. Fit profiles can be shared.
+- **Aircraft fit**: each take records the size of the aircraft it was made on and where its nose
+  is. On another aircraft it fits axis by axis: across by wingspan, along by length with the
+  noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. The player can measure the nose and tail
+  with Shot Director's camera instead (Measure), kept per aircraft type. Named points of interest come
+  from SimVars: the engines (format v3), so a shot near an engine finds it on any aircraft. The
+  gear waits for MSFS 2024, as 2020 returns zeros for its contact points. Fit profiles can be shared.
 - **Guards**, shown live in the editor:
   - the LOD ring (55 m by default; set per aircraft);
   - the ground floor (1.5 m);
@@ -64,7 +67,7 @@ nothing should need a manual.
 - **Safe**:
   - Stop always gives back the view from before.
   - Choosing a view yourself ends the take and keeps your view.
-- **English first, then French**.
+- **English only**: the panel is not translated.
 - **Accessible**: keyboard navigation, readable contrast, and no meaning carried by colour alone.
 
 ## Out of scope for v1.0

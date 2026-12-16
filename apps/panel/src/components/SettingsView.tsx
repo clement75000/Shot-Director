@@ -1,0 +1,355 @@
+import type { FitProfile, ShareableDocument } from '@shot-director/take-format';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { copyField } from '../clipboard.ts';
+import { WORK_FOLDER_PATHS } from '../model/files.ts';
+import { alongLabel } from '../model/measure.ts';
+import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
+import type { KeptProfile, Status } from '../protocol.ts';
+import { setSimInputFocus } from '../sim-input.ts';
+import { KeptMeasurements } from './KeptMeasurements.tsx';
+import { Notice } from './Notice.tsx';
+import { RingSetting } from './RingSetting.tsx';
+import { ScreenHeader } from './ScreenHeader.tsx';
+import { Section, SettingRow } from './Section.tsx';
+import { Segmented } from './Segmented.tsx';
+import type { SaveResult } from './ShareCode.tsx';
+
+/** What the work folder holds, by name; `null` while it is being read or could not be. */
+export interface FolderList {
+  readonly inbox: readonly string[];
+  readonly exports: readonly string[];
+}
+
+interface Props {
+  /** Lists the take files in Inbox and Exports (`error` when the folder can't be used). Keep it
+   *  stable (useCallback): the folder is read again whenever it changes. */
+  readonly onList: () => Promise<FolderList | { readonly error: string }>;
+  /** Imports the Inbox files, and says how it went. */
+  readonly onInbox: () => Promise<{ readonly ok: boolean; readonly text: string }>;
+  readonly rings: Rings;
+  /** The aircraft flown now, by its ring key; `null` while none is known. */
+  readonly ringKey: string | null;
+  readonly onRing: (key: string, m: number) => void;
+  /** The aircraft flown now, for its length and nose; `null` while none is known. */
+  readonly aircraft: Status['aircraft'];
+  /** Opens Measure, for this aircraft's length and nose. */
+  readonly onMeasure: () => void;
+  /** Opens Views, to name what this aircraft's own views show. */
+  readonly onViews: () => void;
+  /** What Views says of this aircraft, e.g. "17 views · built in". */
+  readonly viewsText: string;
+  /** The measurements the module keeps (stable: read on opening). */
+  readonly onProfiles: () => Promise<readonly KeptProfile[] | { readonly error: string }>;
+  readonly onForgetProfile: (
+    profile: KeptProfile,
+  ) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  readonly onKeepProfiles: (
+    profiles: readonly FitProfile[],
+  ) => Promise<{ readonly ok: boolean; readonly text: string }>;
+  /** Saves a shared measurement as a file in Exports. */
+  readonly onSave: (doc: ShareableDocument) => Promise<SaveResult>;
+  /** The module's version, when it answers. */
+  readonly module: string | undefined;
+  readonly onClose: () => void;
+}
+
+const plural = (n: number, one: string): string => `${String(n)} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * Settings (docs/ux-flows.md, "Settings"): where the work folder is, what waits in its Inbox, the
+ * LOD ring of each aircraft, and the length and nose of this one (Measure). This aircraft comes
+ * first; the rest is folded until opened. Opening the folder or picking a file needs Windows,
+ * which the panel can't reach: App-Installer does that.
+ */
+export function SettingsView({
+  onList,
+  onInbox,
+  rings,
+  ringKey,
+  onRing,
+  aircraft,
+  onMeasure,
+  onViews,
+  viewsText,
+  onProfiles,
+  onForgetProfile,
+  onKeepProfiles,
+  onSave,
+  module,
+  onClose,
+}: Props) {
+  const [folder, setFolder] = useState<FolderList | { readonly error: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [imports, setImports] = useState(0);
+  /** Which store's path shows: the module can't tell where MSFS 2020 came from. */
+  const [store, setStore] = useState(WORK_FOLDER_PATHS[0]?.store ?? '');
+  /** How many measurements are kept, for the folded card's header. */
+  const [kept, setKept] = useState<number | null>(null);
+  const keptVersion = `${aircraft?.fit ?? ''}:${String(aircraft?.lengthM ?? 0)}:${String(aircraft?.noseM ?? 0)}:${String(imports)}`;
+  useEffect(() => {
+    let live = true;
+    void onProfiles().then((result) => {
+      if (live) setKept('error' in result ? null : result.length);
+    });
+    return () => {
+      live = false;
+    };
+  }, [onProfiles, keptVersion]);
+
+  const list = (): Promise<void> =>
+    onList().then((result) => {
+      setFolder(result);
+    });
+  // Read on opening (`onList` is stable); Import and Refresh read again.
+  useEffect(() => {
+    void onList().then(setFolder);
+  }, [onList]);
+
+  const importInbox = (): void => {
+    setBusy(true);
+    setMessage(null);
+    void onInbox()
+      .then((result) => {
+        setMessage(result);
+        setImports((n) => n + 1);
+        return list();
+      })
+      .then(() => {
+        setBusy(false);
+      });
+  };
+
+  const others = Object.keys(rings)
+    .filter((k) => k !== ringKey)
+    .sort();
+
+  const inboxText =
+    folder === null || 'error' in folder
+      ? null
+      : folder.inbox.length === 0
+        ? 'empty'
+        : plural(folder.inbox.length, 'file');
+  const path = WORK_FOLDER_PATHS.find((p) => p.store === store) ?? WORK_FOLDER_PATHS[0];
+  const fitText =
+    aircraft === null
+      ? 'Waiting for the aircraft'
+      : aircraft.lengthM && aircraft.noseM !== undefined
+        ? `${aircraft.lengthM.toFixed(1)} m long, nose ${alongLabel(aircraft.noseM)} · ${aircraft.fit === 'measured' ? 'measured' : 'estimated'}`
+        : 'Size unknown: measure it';
+  const folderText =
+    folder === null
+      ? 'Reading the folder…'
+      : 'error' in folder
+        ? folder.error
+        : `Inbox: ${folder.inbox.length === 0 ? 'empty' : plural(folder.inbox.length, 'file')} · Exports: ${plural(folder.exports.length, 'file')}`;
+
+  return (
+    <section class="sd-shape sd-settings" aria-label="Settings">
+      <ScreenHeader title="Settings" onBack={onClose} />
+      <div class="sd-shape-body">
+        <Section
+          title="This aircraft"
+          summary={ringKey === null ? 'Waiting for the aircraft' : ringLabel(ringKey)}
+        >
+          <RingSetting
+            ringM={ringKey === null ? DEFAULT_RING_M : (rings[ringKey] ?? DEFAULT_RING_M)}
+            aircraft={ringKey === null ? null : ringLabel(ringKey)}
+            hint={`Full detail up to here; fixed cameras let go past it. ${String(DEFAULT_RING_M)} m until set.`}
+            onChange={(m) => {
+              if (ringKey !== null) onRing(ringKey, m);
+            }}
+          />
+          <div class="sd-ring" role="group" aria-label="Length and nose of this aircraft">
+            <div class="sd-ring-text">
+              <span class="sd-label">Fit</span>
+              <span class="sd-muted sd-ring-for">{fitText}</span>
+            </div>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              disabled={ringKey === null}
+              onClick={onMeasure}
+            >
+              {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
+            </button>
+          </div>
+          <div class="sd-ring" role="group" aria-label="Views of this aircraft">
+            <div class="sd-ring-text">
+              <span class="sd-label">Views</span>
+              <span class="sd-muted sd-ring-for">{viewsText}</span>
+            </div>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              disabled={ringKey === null}
+              aria-label="Name this aircraft’s views"
+              onClick={onViews}
+            >
+              Name views
+            </button>
+          </div>
+        </Section>
+
+        <Section
+          title="Measured aircraft"
+          collapsible
+          defaultOpen={false}
+          summary={kept === null ? undefined : kept === 0 ? 'None yet' : `${String(kept)} aircraft`}
+        >
+          <KeptMeasurements
+            onList={onProfiles}
+            onForget={onForgetProfile}
+            onKeep={onKeepProfiles}
+            onSave={onSave}
+            version={keptVersion}
+          />
+        </Section>
+
+        {others.length > 0 && (
+          <Section
+            title="Other aircraft"
+            collapsible
+            defaultOpen={false}
+            summary={`${plural(others.length, 'ring')} set`}
+          >
+            <ul class="sd-rows" aria-label="Rings set for other aircraft">
+              {others.map((k) => (
+                <li key={k} class="sd-row">
+                  <div class="sd-row-text">
+                    <span class="sd-row-label">{ringLabel(k)}</span>
+                    <span class="sd-row-hint">LOD ring {rings[k]} m</span>
+                  </div>
+                  <div class="sd-row-control">
+                    <button
+                      type="button"
+                      class="sd-btn sd-btn--secondary"
+                      aria-label={`Reset the ring for the ${ringLabel(k)}`}
+                      onClick={() => {
+                        onRing(k, DEFAULT_RING_M);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        <Section
+          title="Work folder"
+          collapsible
+          defaultOpen={false}
+          summary={inboxText === null ? undefined : `Inbox: ${inboxText}`}
+        >
+          <SettingRow
+            label="Inbox"
+            hint={
+              <span class="sd-settings-files" role="status">
+                {folderText}
+              </span>
+            }
+          >
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              onClick={importInbox}
+              disabled={busy}
+              aria-label="Import the files in the Inbox folder"
+            >
+              {busy ? 'Importing…' : 'Import'}
+            </button>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              onClick={() => {
+                setMessage(null);
+                void list();
+              }}
+              aria-label="Read the work folder again"
+            >
+              Refresh
+            </button>
+          </SettingRow>
+          {message && <Notice text={message.text} tone={message.ok ? 'ok' : 'bad'} />}
+          <div class="sd-row sd-row--stacked">
+            <div class="sd-row-head">
+              <div class="sd-row-text">
+                <span class="sd-row-label">Where it is</span>
+                <span class="sd-row-hint">
+                  Paste the path in File Explorer’s address bar. Drop .sdtake, .sdpack, .sdfit and
+                  .sdviews files in Inbox; Save file writes to Exports.
+                </span>
+              </div>
+            </div>
+            {WORK_FOLDER_PATHS.length > 1 && (
+              <Segmented
+                label="Where MSFS 2020 came from"
+                value={store}
+                options={WORK_FOLDER_PATHS.map((p) => ({ value: p.store, label: p.store }))}
+                onChange={setStore}
+              />
+            )}
+            {path && <CopyPath key={path.store} store={path.store} path={path.path} />}
+          </div>
+        </Section>
+
+        <p class="sd-settings-about">
+          {module === undefined ? 'The module is not answering' : `Shot Director module ${module}`}{' '}
+          · takes are kept in the simulator’s storage; files are for sharing.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** A path, selectable, with Copy. */
+function CopyPath({ store, path }: { readonly store: string; readonly path: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const id = `sd-path-${store.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+  useEffect(
+    () => () => {
+      setSimInputFocus(id, false);
+    },
+    [id],
+  );
+  return (
+    <div class="sd-settings-path">
+      <label class="sd-muted" htmlFor={id}>
+        {store}
+        {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
+      </label>
+      <div class="sd-import-row">
+        <input
+          ref={field}
+          id={id}
+          class="sd-input"
+          type="text"
+          readOnly
+          spellcheck={false}
+          value={path}
+          onFocus={(e) => {
+            e.currentTarget.select();
+            setSimInputFocus(id, true);
+          }}
+          onBlur={() => {
+            setSimInputFocus(id, false);
+          }}
+        />
+        <button
+          type="button"
+          class="sd-btn sd-btn--secondary"
+          aria-label={`Copy the ${store} path`}
+          onClick={() => {
+            if (field.current) setCopied(copyField(field.current));
+          }}
+        >
+          Copy
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -32,6 +32,23 @@ export function assertEs2015(file: string): void {
   }
 }
 
+/**
+ * Globals Coherent GT does not have. ES2015 syntax doesn't catch these, and naming one throws while
+ * the script loads, which leaves the panel empty. The build maps `globalThis` to `window`, and
+ * src/polyfills.ts adds the newer library functions.
+ */
+const MISSING_GLOBALS = ['globalThis'];
+
+/** Fails when the bundle still names a global the sim's browser lacks. */
+export function assertNoMissingGlobals(file: string): void {
+  const source = readFileSync(file, 'utf8');
+  for (const name of MISSING_GLOBALS) {
+    if (new RegExp(`\\b${name}\\b`).test(source)) {
+      throw new Error(`${file} uses ${name}, which the sim's browser does not have.`);
+    }
+  }
+}
+
 mkdirSync(dist, { recursive: true });
 
 if (serve) {
@@ -53,6 +70,8 @@ if (serve) {
     entryPoints: { 'shot-director': here('./src/main.tsx') },
     outdir: dist,
     minify: true,
+    // Coherent GT predates globalThis (ES2020); zod reads it while loading.
+    define: { globalThis: 'window' },
   });
   await esbuild.build({
     ...common,
@@ -62,5 +81,6 @@ if (serve) {
   });
   copyFileSync(here('./src/ShotDirector.html'), `${dist}ShotDirector.html`);
   assertEs2015(`${dist}shot-director.js`);
+  assertNoMissingGlobals(`${dist}shot-director.js`);
   console.log('Panel built: dist/ShotDirector.html, shot-director.js (ES2015), shot-director.css');
 }

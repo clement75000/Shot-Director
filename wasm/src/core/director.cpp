@@ -10,6 +10,14 @@ constexpr double kShowGraceSec = 1.5;
 constexpr double kViewGraceSec = 1.5;
 constexpr double kStopTimeoutSec = 0.5;
 constexpr double kRewriteSec[] = {0.3, 0.9};
+// After a mode change, how many times the view is written again at once when the new mode reads
+// with another view: a cap, so a view the simulator settles on (fixed 18 for a fixed 19 the
+// aircraft lacks) is not fought.
+constexpr int kModeRewrites = 3;
+
+bool sameView(const CameraReading& a, const CameraReading& b) {
+    return a.state == b.state && a.viewType == b.viewType && a.viewIndex == b.viewIndex;
+}
 
 /** The view to give back when the one before the take is not one of the simulator's own. */
 constexpr CameraReading kCockpitPilot{2, 1, 0};
@@ -52,6 +60,7 @@ const char* endReasonName(EndReason reason) {
         case EndReason::NotShown: return "notShown";
         case EndReason::Replaced: return "replaced";
         case EndReason::Error: return "error";
+        case EndReason::OutOfRing: return "outOfRing";
     }
     return "error";
 }
@@ -69,6 +78,7 @@ void Director::play(const Take& take, const RunOptions& options, const CameraRea
         pending_.clear();
     }
     run_ = new Run(take, options);
+    lastCamera_ = camera;
     hasStart_ = false;
     playWall_ = wallSec;
     elapsed_ = 0;
@@ -94,6 +104,13 @@ void Director::writeView(const CameraReading& view, double wallSec, std::vector<
     c.view = view;
     out.push_back(c);
     for (double delay : kRewriteSec) pending_.push_back(PendingWrite{wallSec + delay, view});
+    // A mode change: watch the next frames (see onFrame).
+    settle_.active = lastCamera_.state != view.state;
+    settle_.view = view;
+    settle_.untilWall = wallSec + kViewGraceSec;
+    settle_.rewrites = kModeRewrites;
+    settle_.echoed = false;
+    settle_.hasFallback = false;
 }
 
 void Director::end(EndReason reason, bool restore, double wallSec, std::vector<SimCommand>* out) {
@@ -106,6 +123,7 @@ void Director::end(EndReason reason, bool restore, double wallSec, std::vector<S
     run_ = nullptr;
     stopRequested_ = false;
     pending_.clear();
+    settle_.active = false;  // a view the player picked is not fought
     if (restore && out) writeView(restore_, wallSec, *out);
 }
 
@@ -128,6 +146,49 @@ void Director::onTick(double wallSec, std::vector<SimCommand>& out) {
 
 void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, const CameraReading& camera,
                        std::vector<SimCommand>& out) {
+    lastCamera_ = camera;
+    bool picked = false;
+    if (settle_.active) {
+        // Found live (MSFS 2020, A32NX): after a mode change the simulator reads our view for one
+        // frame, then falls back to that mode's default or last view (fixed 0 above the tail for
+        // window 13, seat 4 for seat 1), which showed until the 300 ms rewrite. Written again on
+        // the frame that first reads the new mode (to land with the fallback), then on any frame
+        // that reads the fallback again, so it shows for a frame at most. The fallback is the
+        // first other view the mode reads: a second one is the player's pick, and is not fought.
+        if (wallSec > settle_.untilWall || settle_.rewrites <= 0) {
+            settle_.active = false;
+        } else if (camera.state == settle_.view.state) {
+            bool write = false;
+            if (!settle_.echoed) {
+                settle_.echoed = true;
+                write = true;
+            } else if (!sameView(camera, settle_.view)) {
+                if (!settle_.hasFallback || sameView(camera, settle_.fallback)) {
+                    --settle_.rewrites;
+                    write = true;
+                } else {
+                    picked = true;
+                }
+            }
+            if (!sameView(camera, settle_.view) && !settle_.hasFallback) {
+                settle_.hasFallback = true;
+                settle_.fallback = camera;
+            }
+            if (picked) {
+                settle_.active = false;
+                pending_.clear();  // the timed rewrites would fight the pick too
+            } else if (write) {
+                SimCommand c;
+                c.kind = SimCommand::Kind::WriteView;
+                c.view = settle_.view;
+                out.push_back(c);
+            }
+        }
+    }
+    if (picked && run_) {
+        end(EndReason::ViewPicked, false, wallSec, &out);
+        return;
+    }
     if (!run_) return;
     if (stopRequested_) {
         end(EndReason::Stopped, true, wallSec, &out);
@@ -140,7 +201,8 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
     elapsed_ = simTimeSec - simStart_;
     const Frame f = run_->frame(elapsed_, pose);
     if (f.kind == Frame::Kind::None) {
-        end(EndReason::Finished, true, wallSec, &out);
+        // Before its time is up, only a fixed camera past the LOD ring gives no frame.
+        end(elapsed_ < run_->durationSec() ? EndReason::OutOfRing : EndReason::Finished, true, wallSec, &out);
         return;
     }
     if (f.kind == Frame::Kind::View) {
@@ -151,6 +213,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
             viewGraceEndWall_ = wallSec + kViewGraceSec;
             viewAdopted_ = false;
             shown_ = false;
+            pending_.clear();  // the last shot's rewrites would bring its view back
             writeView(view, wallSec, out);
             return;
         }
@@ -162,10 +225,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
             if (isOwnCameraState(camera.state)) expected_ = camera;
             return;
         }
-        if (camera.state != expected_.state || camera.viewType != expected_.viewType ||
-            camera.viewIndex != expected_.viewIndex) {
-            end(EndReason::ViewPicked, false, wallSec, &out);
-        }
+        if (!sameView(camera, expected_)) end(EndReason::ViewPicked, false, wallSec, &out);
         return;
     }
     // A 6DOF shot.
@@ -175,6 +235,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
         shown_ = false;
         shownSinceWall_ = wallSec;
         pending_.clear();
+        settle_.active = false;
     }
     if (!isOwnCameraState(camera.state)) {
         shown_ = true;

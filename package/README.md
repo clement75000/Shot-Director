@@ -7,7 +7,7 @@ What goes into the Community package next to the built panel and module. `pnpm p
 shot-director/
 ├── InGamePanels/InGamePanel_ShotDirector.spb         toolbar button + window (from spb-project/)
 ├── html_ui/InGamePanels/ShotDirector/                the panel (apps/panel/dist)
-├── html_ui/Textures/Menu/toolbar/ICON_TOOLBAR_SHOT_DIRECTOR.svg
+├── html_ui/icons/toolbar/ICON_TOOLBAR_SHOT_DIRECTOR.svg     toolbar icon (named by `icon=` in the .spb)
 ├── modules/shot-director.wasm                        the module (wasm/build-wasm.sh)
 ├── layout.json, manifest.json                        written by the script
 └── LICENSE, THIRD-PARTY-NOTICES.md
@@ -27,7 +27,8 @@ Rebuild it only after changing `InGamePanel_ShotDirector.xml` (its name, icon, U
 2. From the repository root, in PowerShell:
 
    ```powershell
-   & "$env:MSFS_SDK\Tools\bin\fspackagetool.exe" "package\spb-project\ShotDirectorPanel.xml" -nomirroring
+   # The SDK's package tool takes only the project path (no -nomirroring in recent SDKs).
+   & "$env:MSFS_SDK\Tools\bin\fspackagetool.exe" "package\spb-project\ShotDirectorPanel.xml"
    Copy-Item package\spb-project\Packages\shot-director-panel\InGamePanels\InGamePanel_ShotDirector.spb package\InGamePanels\
    pnpm package --record-spb
    ```

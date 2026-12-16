@@ -68,3 +68,126 @@ export function manifestJson(version: string, totalSize: number): string {
 export function sourceHash(xml: string): string {
   return createHash('sha256').update(xml.replace(/\r\n/g, '\n')).digest('hex');
 }
+
+/**
+ * What the simulator's WASM loader needs the module to export. The sim copies data into the module
+ * with malloc/free and runs its static constructors through __wasm_call_ctors; without these the
+ * module is found but never starts, and nothing is logged.
+ */
+export const REQUIRED_WASM_EXPORTS = [
+  'module_init',
+  'module_deinit',
+  'malloc',
+  'free',
+  '__wasm_call_ctors',
+  '__indirect_function_table',
+  'memory',
+];
+
+/** Reads a WASM binary's sections in order: `visit` gets each section's id and a reader at its start. */
+function walkWasm(
+  bytes: Uint8Array,
+  visit: (id: number, read: WasmReader, end: number) => void,
+): void {
+  const read = wasmReader(bytes);
+  const MAGIC = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+  if (!MAGIC.every((b) => read.byte() === b)) throw new Error('not a WASM 1.0 module');
+  while (read.at() < bytes.length) {
+    const id = read.byte();
+    const end = read.u32() + read.at();
+    visit(id, read, end);
+    read.seek(end);
+  }
+}
+
+interface WasmReader {
+  at(): number;
+  seek(to: number): void;
+  byte(): number;
+  u32(): number;
+  name(): string;
+}
+
+function wasmReader(bytes: Uint8Array): WasmReader {
+  let at = 0;
+  const decoder = new TextDecoder();
+  const byte = (): number => {
+    const b = bytes[at++];
+    if (b === undefined) throw new Error('WASM file ends early');
+    return b;
+  };
+  const u32 = (): number => {
+    let result = 0;
+    for (let shift = 0; shift < 35; shift += 7) {
+      const b = byte();
+      result += (b & 0x7f) * 2 ** shift;
+      if ((b & 0x80) === 0) return result;
+    }
+    throw new Error('WASM LEB128 number too long');
+  };
+  return {
+    at: () => at,
+    seek: (to) => {
+      at = to;
+    },
+    byte,
+    u32,
+    name: () => {
+      const length = u32();
+      const text = decoder.decode(bytes.subarray(at, at + length));
+      at += length;
+      return text;
+    },
+  };
+}
+
+/** The names in a WASM binary's export section (section 7), in order. Throws on a malformed file. */
+export function wasmExportNames(bytes: Uint8Array): string[] {
+  const names: string[] = [];
+  walkWasm(bytes, (id, read) => {
+    if (id !== 7) return;
+    for (let count = read.u32(); count > 0; count--) {
+      names.push(read.name());
+      read.byte(); // kind: function, table, memory or global
+      read.u32(); // index
+    }
+  });
+  return names;
+}
+
+/**
+ * The features a WASM binary declares in its `target_features` custom section, as wasm-ld writes
+ * them: `+name` (used), `-name` (disallowed) or `=name` (required). Empty without the section.
+ */
+export function wasmTargetFeatures(bytes: Uint8Array): string[] {
+  const features: string[] = [];
+  walkWasm(bytes, (id, read) => {
+    if (id !== 0 || read.name() !== 'target_features') return;
+    for (let count = read.u32(); count > 0; count--) {
+      const prefix = String.fromCharCode(read.byte());
+      features.push(prefix + read.name());
+    }
+  });
+  return features;
+}
+
+/**
+ * The WASM features MSFS 2020 runs, past the MVP. The SDK's own clang (LLVM 15) uses only these. A
+ * module built by clang 16 or later uses sign-ext and mutable-globals unless told not to, and the
+ * simulator then skips it without a word: it is never compiled, never started, and logs nothing.
+ */
+export const SUPPORTED_WASM_FEATURES = ['bulk-memory'];
+
+/** The features in `features` (from wasmTargetFeatures) that the module uses but MSFS can't run. */
+export function unsupportedWasmFeatures(features: readonly string[]): string[] {
+  return features
+    .filter((f) => f.startsWith('+') || f.startsWith('='))
+    .map((f) => f.slice(1))
+    .filter((f) => !SUPPORTED_WASM_FEATURES.includes(f));
+}
+
+/** The required exports `exportNames` lacks, in REQUIRED_WASM_EXPORTS order. */
+export function missingWasmExports(exportNames: readonly string[]): string[] {
+  const have = new Set(exportNames);
+  return REQUIRED_WASM_EXPORTS.filter((name) => !have.has(name));
+}

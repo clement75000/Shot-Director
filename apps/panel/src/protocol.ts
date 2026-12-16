@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
-import type { Take } from '@shot-director/take-format';
+import { cameraViewTypeSchema, type FitProfile, type Take } from '@shot-director/take-format';
 
 /**
  * The CommBus protocol between this panel and the WASM module (docs/architecture.md). JSON text,
- * version 1. The module's side is wasm/src/module/comm_bridge.cpp: change both together.
+ * version 1. The module's side is wasm/src/core/controller.cpp (and module.cpp): change them together.
  *
  * - The panel sends commands on `SD_CMD`.
  * - The module answers each command on `SD_REPLY` and pushes its state on `SD_STATUS` (on every
@@ -25,15 +25,61 @@ export type Command =
       readonly holdSec?: number;
       /** Where a fixed camera lets the aircraft go (LOD distance), metres. */
       readonly maxDistanceM?: number;
+      /** Measuring the aircraft: while parked, the camera may go down to 0.2 m above the ground. */
+      readonly measure?: boolean;
     }
-  | { readonly op: 'stop' };
+  | { readonly op: 'stop' }
+  /** Writes `text` to the work folder's Exports as `file` (a take id + `.sdtake`/`.sdpack`). */
+  | { readonly op: 'export'; readonly file: string; readonly text: string }
+  /** Reads the take files in the work folder's Inbox (the panel parses them). */
+  | { readonly op: 'inbox' }
+  /** Lists the take files in Inbox and Exports, by name only. */
+  | { readonly op: 'folder' }
+  /** Keeps the aircraft's measured length and nose (its fit profile), used instead of the estimate. */
+  | { readonly op: 'fit'; readonly lengthM: number; readonly noseM: number }
+  /** Forgets the aircraft's measurement: takes fit to the estimate again. */
+  | { readonly op: 'fit'; readonly forget: true }
+  /** Keeps shared measurements (a `.sdfit` file or share code), for any aircraft. */
+  | { readonly op: 'fit'; readonly profiles: readonly FitProfile[] }
+  /** Forgets another aircraft's measurement, named as `profiles` lists it. */
+  | {
+      readonly op: 'fit';
+      readonly forget: true;
+      readonly model?: string;
+      readonly title?: string;
+      readonly eyepoint: readonly [number, number, number];
+    }
+  /** Lists the measurements kept (fit profiles). */
+  | { readonly op: 'profiles' };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
+
+/** A kept measurement, as the module lists it (the fit profiles format, read loosely). */
+export const keptProfileSchema = z.object({
+  model: z.optional(z.string()),
+  title: z.optional(z.string()),
+  eyepoint: z.tuple([z.number(), z.number(), z.number()]),
+  lengthM: z.number(),
+  noseM: z.number(),
+});
+export type KeptProfile = z.infer<typeof keptProfileSchema>;
 
 export const replySchema = z.object({
   id: z.number(),
   ok: z.boolean(),
   error: z.optional(z.string()),
+  /** `export`: where the file went, relative to the work folder (e.g. `Exports/x.sdtake`). */
+  file: z.optional(z.string()),
+  /** `inbox`: the take files found, and those left out (too large, unreadable). */
+  files: z.optional(z.array(z.object({ name: z.string(), text: z.string() }))),
+  skipped: z.optional(z.array(z.object({ name: z.string(), error: z.string() }))),
+  /** `folder`: the take files in each folder, by name. */
+  inbox: z.optional(z.array(z.string())),
+  exports: z.optional(z.array(z.string())),
+  /** `fit` with `profiles`: one of them is for the aircraft flown now, so takes fit it. */
+  fitsNow: z.optional(z.boolean()),
+  /** `profiles`: the measurements kept. Checked as a file only when shared. */
+  profiles: z.optional(z.array(keptProfileSchema)),
 });
 export type Reply = z.infer<typeof replySchema>;
 
@@ -44,6 +90,7 @@ export const END_REASONS = [
   'notShown',
   'replaced',
   'error',
+  'outOfRing',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
 
@@ -54,10 +101,47 @@ export const statusSchema = z.object({
   aircraft: z.nullable(
     z.object({
       title: z.string(),
+      /** `ATC MODEL`, the aircraft type (e.g. `A20N`); empty when unknown. */
+      model: z.optional(z.string()),
       onGround: z.boolean(),
       groundSpeedKt: z.number(),
       /** 0 when the aircraft does not say. */
       wingspanM: z.number(),
+      /**
+       * The player's measurement (`fit`), or the module's estimate from the aircraft's size, engines
+       * and eyepoint; 0 when unknown.
+       */
+      lengthM: z.optional(z.number()),
+      /** How far the nose is ahead of the reference point (estimated, like the length). */
+      noseM: z.optional(z.number()),
+      /** Where the length and nose come from: the player's measurement, or the estimate. */
+      fit: z.optional(z.enum(['measured', 'estimated'])),
+      /** The eyepoint's height above the reference point, once the module has read it. */
+      eyeHeightM: z.optional(z.number()),
+      /** Its engines (`[x, y, z]`, metres from the reference point), engine 1 first: up to four. */
+      engines: z.optional(z.array(z.tuple([z.number(), z.number(), z.number()]))),
+      /**
+       * How many views of each type it has (`CAMERA VIEW TYPE AND INDEX MAX`), once the module
+       * has read them. An upper bound: pilot views count from 1, and an index past the last one
+       * shows the last one.
+       */
+      views: z.optional(
+        z.object({
+          pilot: z.number(),
+          instrument: z.number(),
+          quickview: z.number(),
+          externalQuickview: z.number(),
+          fixed: z.number(),
+        }),
+      ),
+    }),
+  ),
+  /** The camera now: `CAMERA STATE`, and the aircraft view it shows (null for none). */
+  camera: z.optional(
+    z.object({
+      state: z.number(),
+      view: z.nullable(cameraViewTypeSchema),
+      index: z.optional(z.number()),
     }),
   ),
   playing: z.nullable(

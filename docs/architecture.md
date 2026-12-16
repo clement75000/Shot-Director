@@ -3,8 +3,9 @@
 ```
 MSFS process
  ├─ Toolbar panel   apps/panel → html_ui/InGamePanels/ShotDirector
- │    Preact + TypeScript, bundled to ES2015 for Coherent GT. Library, import, status.
- │    Uses @shot-director/take-format (schema, share codes, fit checks).
+ │    Preact + TypeScript, bundled to ES2015 for Coherent GT. Library, Shape, import, status.
+ │    Uses @shot-director/take-format (schema, share codes, fit checks, templates, previews).
+ │    Keeps the player's takes in the sim's DataStorage.
  │        ⇅ CommBus: SD_CMD →, ← SD_REPLY, ← SD_STATUS (JSON, protocol v1)
  └─ WASM module     wasm/ → modules/shot-director.wasm (standalone, always loaded)
       module.cpp    SimConnect, CommBus, client data, log         (needs the SDK)
@@ -19,6 +20,22 @@ frame-accurate. The module, by contrast, is loaded with the simulator, runs on e
 frame, and costs nothing while idle: once a second it reads a few variables. A take therefore
 plays entirely in the module, timed by `SIMULATION TIME`. The panel only sends commands and
 shows the status it receives. (ADR-0003)
+
+## Shape and the player's takes
+
+Shape templates (`packages/take-format/src/templates.ts`) turn a few slider values into an
+ordinary take, sized to the aircraft flown now: nothing about templates is in the file format, so
+the module plays a shaped take like any other. The previews and guards
+(`packages/take-format/src/preview.ts`) run the reference evaluator against an aircraft moving in
+a straight line, so the drawing shows what the module will do, fixed cameras included.
+
+The panel keeps the player's own takes and the imported ones in the simulator's DataStorage
+(`SetStoredData`/`GetStoredData` from `/JS/dataStorage.js`), one key per take
+(`SHOT_DIRECTOR_TAKE:<source>:<id>`) and an index (`SHOT_DIRECTOR_LIBRARY`). Takes are read back
+through the format's parser, so older ones are migrated. A shaped take also keeps its template and
+slider values, so it can be opened in Shape again. Files in the work folder (`Inbox`, `Exports`)
+are for sharing; DataStorage stays the library. The module only moves file text (`files.cpp`,
+behind a `Folder` interface the native tests fake); the panel checks it with the format's parser.
 
 ## The two evaluators
 
@@ -41,11 +58,40 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
 - **Reading the simulator.** A frame data definition holds position, altitude, AGL, true heading,
   ground speed, simulation time, on-ground, camera state, view type and index, and wingspan. It
   is requested once a second while idle and on every simulation frame while a take plays.
-  `TITLE` is read separately, when it changes.
+  `TITLE` is read separately, when it changes, and so is the aircraft's shape (below).
+- **Fitting any aircraft.** The module reads `EYEPOINT POSITION`, `ENGINE TYPE`,
+  `NUMBER OF ENGINES` and `STRUCT ENGINE POSITION:1…4` (feet, from the reference point; engine
+  indexes start at 1). `core/aircraft` estimates the shape from them: the length is the wingspan
+  times what is usual for the engine type (jet 1.05, turboprop 0.82, piston 0.75, glider 0.4,
+  measured on the simulator's aircraft), and the nose is just ahead of a propeller on the
+  centreline ahead of the cockpit, otherwise 0.42 of the length ahead of the reference point
+  (measured: A320neo 0.41, 747-8i and CJ4 0.42, TBM 930 0.43, 787-8 0.50). Each take then fits axis by axis
+  (`docs/take-format.md`, `fit`). MSFS 2020 returns zeros for `CONTACT POINT POSITION`, and has no
+  SimVar for the length.
+
+  The nose isn't placed from the eyepoint, because an aircraft's `eyepoint` need not be where its
+  pilot sits: the 747-8i's is 10.5 m behind the nose, the CJ4's and the 787-8's are in the cabin, and the A32NX puts
+  its own 0.3 m behind the nose tip and moves its pilot camera 2.3 m aft with `InitialXyz`. The
+  estimate can still be a metre or two off (the A32NX's nose is at 0.36 of its length).
+  So the player can **measure** the aircraft (Settings → Measure): Shot Director's camera looks
+  along the fuselage, and the player moves it until it just touches the nose, then the tail. The
+  module keeps the result per aircraft type in `fit-profiles.json` (`core/fit_profiles`), tied to
+  the eyepoint it was measured with, since two aircraft of one type can differ there. A
+  measurement is made in the frame takes play in, so it is right whatever the eyepoint is.
+
+  The engines are also points of interest (`engine1`…`engine4`): a path shot `near` one fits
+  around the flown aircraft's engine (`docs/take-format.md`, "Points of interest"). The status
+  reports them, so Shape draws and shapes the Engine template on them.
+
 - **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
-  eyepoint. `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+  eyepoint, the one `EYEPOINT POSITION` gives (until it is read, the A32NX's). `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+- **View counts.** `CAMERA VIEW TYPE AND INDEX MAX:1…5`, read every second in a definition of
+  their own (a simulator without them leaves the shape whole), say how many views of each type the
+  aircraft has; the status gives them, and the camera now, for Views' Scan and "Name the view on
+  screen". The panel resolves a view's role (`packages/take-format/src/views.ts`) before `play`:
+  the module plays the type and index it is given.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -56,8 +102,19 @@ live (its ADR-0024):
 
 - Our 6DOF camera reads as a camera state outside 2–6 and 9.
 - When it doesn't show within 1.5 s (a menu, the replay), the take is dropped (`notShown`).
-- When the player picks a view, the take ends and that view is kept (`viewPicked`).
-- After a camera mode change, the view is written again 300 ms and 900 ms later.
+- When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
+  the view keys do nothing while a take plays (spike S7), so this guards against anything else
+  that changes the camera; Stop is the player's way back.
+- When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
+  ends and the view comes back (`outOfRing`).
+- After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
+  watched for 1.5 s: written again on the first frame of the new mode, then at once on any frame
+  that reads another view of that mode (at most 3 times). Measured on screen (A32NX, MSFS 2020):
+  entering a mode always renders that mode's last view for 1–2 frames (fixed 0 above the tail
+  after a restart); with the watch that is all that shows, instead of about 270 ms. The view
+  given back at the end of a take is watched too, and a view the player picks is never fought. A
+  new view shot drops the last shot's pending rewrites. The module logs each view written and
+  each change of the view read (`CAMERA` lines in `shot-director.log`).
 - Stop takes effect on the next frame, or after 0.5 s when paused, and gives back the view from
   before the take. If that wasn't one of the simulator's views, the cockpit view comes back.
 
@@ -72,13 +129,42 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 7, "op": "status" }
 { "v": 1, "id": 8, "op": "play", "take": { /* a take */ }, "holdSec": 6, "maxDistanceM": 55 }
 { "v": 1, "id": 9, "op": "stop" }
+{ "v": 1, "id": 10, "op": "export", "file": "my-orbit.sdtake", "text": "{…}\n" }
+{ "v": 1, "id": 11, "op": "inbox" }
+{ "v": 1, "id": 12, "op": "folder" }
+{ "v": 1, "id": 13, "op": "fit", "lengthM": 38, "noseM": 13.6 }
+{ "v": 1, "id": 14, "op": "fit", "forget": true }
+{ "v": 1, "id": 15, "op": "fit", "profiles": [{ "model": "A20N", "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
+{ "v": 1, "id": 16, "op": "fit", "forget": true, "model": "C172", "eyepoint": [0, 0.9, -0.3] }
+{ "v": 1, "id": 17, "op": "profiles" }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
 
 ```jsonc
 { "id": 8, "ok": false, "error": "Only in flight." }
+{ "id": 10, "ok": true, "file": "Exports/my-orbit.sdtake" }
+{ "id": 11, "ok": true, "files": [{ "name": "a.sdtake", "text": "{…}" }],
+  "skipped": [{ "name": "big.sdpack", "error": "Too large or unreadable." }] }
+{ "id": 12, "ok": true, "inbox": ["a.sdtake"], "exports": ["my-orbit.sdtake"] }
+{ "id": 15, "ok": true, "fitsNow": true }
+{ "id": 17, "ok": true, "profiles": [{ "model": "A20N", "title": "FlyByWire A320neo",
+                                       "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
 ```
+
+`export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake`,
+`.sdpack`, `.sdfit` or `.sdviews`) and replaces a file of that name. `inbox` returns each `.sdtake` / `.sdpack` / `.sdfit` / `.sdviews` up to
+2 MB, by name, up to 4 MB in all. `folder` lists the take files in both folders, by name, without
+reading them (for Settings).
+
+`fit` keeps the flown aircraft's measured length and nose (Measure in Settings) in the work
+folder's `fit-profiles.json`, and `forget` drops it; takes then fit to the measurement instead of
+the estimate. `fit` with `profiles` keeps shared measurements (the entries of a fit profiles file,
+`docs/take-format.md`), for any aircraft, flown now or not; one invalid entry keeps none.
+`fitsNow` says whether one of them is for the aircraft flown now with its eyepoint, so takes fit
+it. `forget` with a `model` or `title` and an `eyepoint` drops another aircraft's measurement.
+`profiles` lists what is kept, in the same shape, oldest first. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
+parked (instead of 1.5 m), so the measuring camera reaches a propeller's spinner.
 
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 
@@ -86,9 +172,15 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
 {
   "v": 1, "module": "0.1.0",
   "sim": { "connected": true },
-  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8 } | null,
+  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
+                "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
+                "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]],
+                "views": { "pilot": 6, "instrument": 42, "quickview": 8, "externalQuickview": 8,
+                           "fixed": 13 } } | null,   // views: once the simulator gives them
+  "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
+              "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
 }
 ```
 

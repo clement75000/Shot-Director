@@ -3,7 +3,9 @@ import {
   DEFAULT_MAX_DISTANCE_M,
   MIN_ABOVE_GROUND_M,
   createRun,
-  fitScale,
+  IDENTITY_FIT,
+  aircraftModel,
+  fitTo,
   takeDurationSec,
   takeMismatch,
   type Frame,
@@ -27,7 +29,7 @@ const take = (shots: Take['shots'], extra: Partial<Take> = {}): Take => ({
   id: 'test',
   title: 'Test',
   when: {},
-  fit: { wingspanM: 36, lengthM: 38, scaleBy: 'wingspan' },
+  fit: { wingspanM: 36, lengthM: 38, noseM: 18, scaleBy: 'wingspan' },
   shots,
   ...extra,
 });
@@ -77,28 +79,62 @@ describe('geometry', () => {
   });
 });
 
-describe('fitScale', () => {
-  const fit = { wingspanM: 36, lengthM: 38, scaleBy: 'wingspan' } as const;
+describe('fitTo', () => {
+  const fit = { wingspanM: 36, lengthM: 38, noseM: 18, scaleBy: 'wingspan' } as const;
 
-  it('is 1 when the aircraft is unknown or scaling is off', () => {
-    expect(fitScale(fit, null)).toBe(1);
-    expect(fitScale(fit, { wingspanM: 0 })).toBe(1);
-    expect(fitScale({ ...fit, scaleBy: 'none' }, { wingspanM: 11 })).toBe(1);
+  it('is the identity when the aircraft is unknown or fitting is off', () => {
+    expect(fitTo(fit, null)).toEqual(IDENTITY_FIT);
+    expect(fitTo(fit, { wingspanM: 0 })).toEqual(IDENTITY_FIT);
+    expect(fitTo({ ...fit, scaleBy: 'none' }, { wingspanM: 11 })).toEqual(IDENTITY_FIT);
   });
 
-  it('scales by wingspan, or by length when asked and known', () => {
-    expect(fitScale(fit, { wingspanM: 18 })).toBeCloseTo(0.5);
-    expect(fitScale({ ...fit, scaleBy: 'length' }, { wingspanM: 18, lengthM: 76 })).toBeCloseTo(2);
-    expect(fitScale({ ...fit, scaleBy: 'length' }, { wingspanM: 18 })).toBeCloseTo(0.5);
+  it('is the identity on the aircraft the take was made on', () => {
+    expect(fitTo(fit, { wingspanM: 36, lengthM: 38, noseM: 18 })).toEqual(IDENTITY_FIT);
   });
 
-  it('is clamped to 0.25…4', () => {
-    expect(fitScale(fit, { wingspanM: 1 })).toBe(0.25);
-    expect(fitScale(fit, { wingspanM: 500 })).toBe(4);
+  it('fits across by wingspan and along by length, noses lined up', () => {
+    const f = fitTo(fit, { wingspanM: 9, lengthM: 7.6, noseM: 2 });
+    expect(f.x).toBeCloseTo(0.25);
+    expect(f.z).toBeCloseTo(0.2);
+    expect(f.y).toBeCloseTo(0.25);
+    // The take's nose (z = 18) lands on the flown aircraft's nose (z = 2).
+    expect(18 * f.z + f.shiftZ).toBeCloseTo(2);
+    expect(fitTo({ ...fit, scaleBy: 'length' }, { wingspanM: 9, lengthM: 7.6 }).y).toBeCloseTo(0.2);
+  });
+
+  it('follows the wingspans along when the length is unknown, without moving the reference', () => {
+    const f = fitTo(fit, { wingspanM: 18 });
+    expect(f).toEqual({ x: 0.5, y: 0.5, z: 0.5, shiftZ: 0 });
+  });
+
+  it('is clamped to 0.1…4 on each axis', () => {
+    expect(fitTo(fit, { wingspanM: 1, lengthM: 500 })).toMatchObject({ x: 0.1, z: 4 });
+  });
+});
+
+describe('aircraftModel', () => {
+  it('reads the type code, translated or not', () => {
+    expect(aircraftModel('A20N')).toBe('A20N');
+    expect(aircraftModel(' fdct ')).toBe('FDCT');
+    expect(aircraftModel('TT:ATCCOM.AC_MODEL_A20N.0.text')).toBe('A20N');
+    expect(aircraftModel('TT:ATCCOM.AC_MODEL C172.0.text')).toBe('C172');
+    expect(aircraftModel('ATCCOM.AC_MODEL A310')).toBe('A310');
+    expect(aircraftModel('')).toBe('');
   });
 });
 
 describe('takeMismatch', () => {
+  it('keeps a bound take to its aircraft types', () => {
+    const bound: Take = { ...preset('seats-and-windows'), when: { aircraft: ['A20N'] } };
+    const parkedOn = (model?: string) => ({ onGround: true, groundSpeedKt: 0, model });
+    expect(takeMismatch(bound, parkedOn('A20N'))).toBeNull();
+    expect(takeMismatch(bound, parkedOn('TT:ATCCOM.AC_MODEL_A20N.0.text'))).toBeNull();
+    expect(takeMismatch(bound, parkedOn('FDCT'))).toBe('Only for the A20N.');
+    expect(takeMismatch(bound, parkedOn())).toBe('Only for the A20N.');
+    // Unbound takes fit any aircraft.
+    expect(takeMismatch(preset('gate-orbit'), parkedOn('FDCT'))).toBeNull();
+  });
+
   it('explains why a take does not fit now', () => {
     expect(takeMismatch(preset('gate-orbit'), { onGround: false, groundSpeedKt: 250 })).toBe(
       'Only on the ground.',
@@ -299,6 +335,32 @@ describe('createRun', () => {
       view: { type: 'pilot', index: 4 },
     });
   });
+
+  it('cuts through the aircraft’s own outside cameras, by what they show', () => {
+    const cams = preset('exterior-cams');
+    expect(takeDurationSec(cams)).toBe(6 * 6);
+    expect(cams.when).toEqual({});
+    expect(cams.shots.map((s) => (s.kind === 'view' ? s.view.role : s.kind))).toEqual([
+      'tail',
+      'wing-left',
+      'engine-left',
+      'belly',
+      'engine-right',
+      'wing-right',
+    ]);
+    const run = createRun(cams, { holdSec: 2 });
+    expect(run.frame(0, parked)).toEqual({
+      kind: 'view',
+      shot: 0,
+      view: { type: 'fixed', index: 0 },
+    });
+    expect(run.frame(10.5, parked)).toEqual({
+      kind: 'view',
+      shot: 5,
+      view: { type: 'fixed', index: 2 },
+    });
+    expect(run.frame(12.1, parked)).toBeNull();
+  });
 });
 
 describe('presets', () => {
@@ -329,4 +391,73 @@ describe('presets', () => {
       }
     },
   );
+});
+
+describe('points of interest', () => {
+  // Made on an A320: a camera 4 m out and 6 m ahead of its left engine, looking at it.
+  const engine1: [number, number, number] = [-5.75, -1.5, 3];
+  const nearEngine = take(
+    [
+      {
+        kind: 'path',
+        durationSec: 4,
+        ease: 'linear',
+        near: 'engine1',
+        keys: [
+          [-9.75, -1.5, 9],
+          [-9.75, -1.5, 9],
+        ],
+        look: { kind: 'target', point: engine1 },
+      },
+    ],
+    {
+      fit: {
+        wingspanM: 36,
+        lengthM: 38,
+        noseM: 18,
+        scaleBy: 'wingspan',
+        points: { engine1, engine2: [5.75, -1.5, 3] },
+      },
+    },
+  );
+  const high: Pose = { ...parked, altitudeAboveGround: 30 };
+
+  it('keeps a shot near the engine on another aircraft, offset scaled', () => {
+    // A single with its engine in the nose, half the size.
+    const aircraft = {
+      wingspanM: 18,
+      lengthM: 19,
+      noseM: 9,
+      points: { engine1: [0, 0.5, 8] as [number, number, number] },
+    };
+    const f = camera(createRun(nearEngine, { aircraft }).frame(1, high));
+    expect(f.position[0]).toBeCloseTo(0 - 4 * 0.5);
+    expect(f.position[1]).toBeCloseTo(0.5);
+    expect(f.position[2]).toBeCloseTo(8 + 6 * 0.5);
+    // Still looking at the engine.
+    const at = lookAt(f.position, [0, 0.5, 8]);
+    expect(f.heading).toBeCloseTo(at.heading);
+    expect(f.pitch).toBeCloseTo(at.pitch);
+  });
+
+  it('falls back to the fit when either aircraft lacks the point, or the take plays as made', () => {
+    const aircraft = { wingspanM: 18, lengthM: 19, noseM: 9 };
+    const plain = camera(createRun(nearEngine, { aircraft }).frame(1, high));
+    // Across by the wingspans: -9.75 × 0.5.
+    expect(plain.position[0]).toBeCloseTo(-4.875);
+    const asMade = take(nearEngine.shots, { fit: { ...nearEngine.fit, scaleBy: 'none' } });
+    const withEngine = {
+      ...aircraft,
+      points: { engine1: [0, 0.5, 8] as [number, number, number] },
+    };
+    expect(
+      camera(createRun(asMade, { aircraft: withEngine }).frame(1, high)).position[0],
+    ).toBeCloseTo(-9.75);
+    const unmarked = take(nearEngine.shots, {
+      fit: { wingspanM: 36, lengthM: 38, noseM: 18, scaleBy: 'wingspan' },
+    });
+    expect(
+      camera(createRun(unmarked, { aircraft: withEngine }).frame(1, high)).position[0],
+    ).toBeCloseTo(-4.875);
+  });
 });

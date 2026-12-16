@@ -15,6 +15,18 @@ pnpm test:coverage && pnpm golden:check && pnpm build
 cmake -S wasm -B wasm/build/native -DSD_SANITIZE=ON && cmake --build wasm/build/native && ctest --test-dir wasm/build/native
 ```
 
+## Trying it locally
+
+```sh
+pwsh scripts/test-local.ps1                  # the panel in your browser, with a fake module
+pwsh scripts/test-local.ps1 -Check           # the same, clicked through in headless Edge
+pwsh scripts/test-local.ps1 -Mode Sim -Build # build, install, start MSFS 2020, check the panel
+```
+
+The browser preview has buttons to change what the "simulator" does and to drop files in the
+fake Inbox. Checks write screenshots to `out/test-local`. In the simulator they need Dev Mode
+(its Coherent GT debugger), a flight and the panel opened once; they import nothing.
+
 ## Rules
 
 - **The take format is a public contract** ([docs/take-format.md](docs/take-format.md)).
@@ -52,3 +64,26 @@ cmake -S wasm -B wasm/build/native -DSD_SANITIZE=ON && cmake --build wasm/build/
    `vX.Y.Z-beta.N` on `dev` and add a `## [X.Y.Z-beta.N]` section.
 3. The Release workflow publishes the package zip and the flightsim.to bundle. Upload the bundle
    to flightsim.to by hand, using `page.md` and `changelog.md` from it.
+
+### The npm package `@shot-director/take-format`
+
+Not published yet: it will be when a tool outside this repository needs it. It is versioned on
+its own (`packages/take-format/package.json`), because the file format and the add-on move at
+different speeds. `pnpm --filter @shot-director/take-format pack:check` (in CI)
+shows what npm would get.
+
+1. Set `version` in `packages/take-format/package.json`.
+2. Tag `take-format-vX.Y.Z` on `main` and push it. A `take-format-vX.Y.Z-beta.N` tag may be on
+   `dev` and goes to the `next` dist-tag.
+3. The Publish take-format workflow publishes it with provenance through npm's trusted
+   publishing: no npm token is stored in the repository.
+
+The first version is published by hand, because npm sets up trusted publishing only for a
+package that exists:
+
+1. Create the `shot-director` organization on npmjs.com, if it does not exist.
+2. `cd packages/take-format && pnpm pack`, check the tarball, then
+   `npm publish shot-director-take-format-0.1.0.tgz --access public` (publish the tarball:
+   `pnpm pack` points `exports` at `dist`, and `npm publish` on the folder would not).
+3. On the package's settings on npmjs.com, add a trusted publisher: GitHub Actions, this
+   repository, workflow `publish-take-format.yml`. Then disallow token publishing.

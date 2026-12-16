@@ -40,6 +40,33 @@ CI (`native` and `Build package` jobs).
 - `package/`: the toolbar `.spb`, built by hand and committed with its source hash, and the icon.
   `scripts/assemble-package.ts` writes `layout.json` and `manifest.json` and the zip.
 
+## Skills
+
+Claude Code skills come from the shared `claude-skills` marketplace
+([clement75000/Claude-Skills](https://github.com/clement75000/Claude-Skills)), enabled in
+`.claude/settings.json`: `issues:issue` and `issues:issue-reviewer`, `media:studio` (videos,
+thumbnails, publish copy) and `ui:design` and `ui:verify`. What they need to know about this repo is
+in `.claude/skill-notes/`. Change a skill in that repo, not here.
+
+## Testing
+
+**Run the tests yourself whenever you can**, in the simulator too. Don't hand the user a checklist
+for something a tool can check. Ask them only for what you can't do yourself: keys and controller
+buttons (synthesized input doesn't reach MSFS), toolbar clicks, loading a flight, and restarting
+the simulator. In that case, record what happens while they act, so the result doesn't rest on
+their description alone.
+
+- The panel without the simulator: `pwsh scripts/test-local.ps1 -Check` (headless Edge,
+  screenshots in `out/test-local`).
+- The panel in the simulator: `pwsh scripts/test-local.ps1 -Mode Sim` drives it through the
+  Coherent GT debugger (Dev Mode, `http://127.0.0.1:19999`): read state, click, watch the console.
+- The module: write commands to the `ShotDirector.Command` client data area from a SimConnect
+  client (Python + ctypes on the SDK's `SimConnect.dll`), read SimVars, and check the module's
+  `shot-director.log` in its work folder.
+- What the camera shows: take desktop screenshots and look at them.
+- Install with `pwsh scripts/build-local.ps1 -Install`. A new module loads only after a simulator
+  restart, so ask the user to restart. Never close the simulator yourself.
+
 ## Rules
 
 - **Changing the evaluator** means changing both TS and C++, then running `pnpm golden`.

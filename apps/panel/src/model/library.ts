@@ -1,17 +1,32 @@
-import { fitScale, takeDurationSec, takeMismatch, type Take } from '@shot-director/take-format';
+import {
+  fitTo,
+  takeDurationSec,
+  takeForAircraft,
+  takeMismatch,
+  type ShapeValues,
+  type Take,
+  type TemplateId,
+} from '@shot-director/take-format';
 import type { EndReason, Status } from '../protocol.ts';
 
 /**
  * The panel's pure logic, kept out of the components: what can play now and why not, grouping,
  * formatting, and how an ended take is reported.
  */
-export type TakeSource = 'preset' | 'imported';
+export type TakeSource = 'preset' | 'imported' | 'mine';
+
+/** How a take was shaped, so the player can open it in Shape again. */
+export interface ShapeRecipe {
+  readonly template: TemplateId;
+  readonly values: ShapeValues;
+}
 
 export interface LibraryEntry {
   /** Unique in the library: source and take id. */
   readonly key: string;
   readonly source: TakeSource;
   readonly take: Take;
+  readonly shape?: ShapeRecipe;
 }
 
 export type Availability =
@@ -25,10 +40,11 @@ export const GROUP_LABELS: Readonly<Record<Group, string>> = {
   anywhere: 'Anywhere',
 };
 
-export const entry = (source: TakeSource, take: Take): LibraryEntry => ({
+export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): LibraryEntry => ({
   key: `${source}:${take.id}`,
   source,
   take,
+  ...(shape ? { shape } : {}),
 });
 
 export function groupOf(take: Take): Group {
@@ -46,18 +62,48 @@ export function availability(take: Take, status: Status | null): Availability {
   return reason === null ? { playable: true } : { playable: false, reason };
 }
 
-/** Entries grouped in display order, optionally only those that can play now. */
+/**
+ * The entries for the aircraft flown now: takes bound to other aircraft types are not listed at
+ * all (nor before the aircraft is known).
+ */
+export function entriesForAircraft(
+  entries: readonly LibraryEntry[],
+  status: Status | null,
+): LibraryEntry[] {
+  const model = status?.aircraft?.model;
+  return entries.filter((e) => takeForAircraft(e.take, model));
+}
+
+/** Entries for this aircraft grouped in display order, optionally only those that can play now. */
 export function groupEntries(
   entries: readonly LibraryEntry[],
   status: Status | null,
   onlyPlayable: boolean,
 ): { readonly group: Group; readonly entries: readonly LibraryEntry[] }[] {
+  const listed = entriesForAircraft(entries, status);
   return GROUP_ORDER.map((group) => ({
     group,
-    entries: entries.filter(
+    entries: listed.filter(
       (e) => groupOf(e.take) === group && (!onlyPlayable || availability(e.take, status).playable),
     ),
   })).filter((g) => g.entries.length > 0);
+}
+
+/**
+ * What the panel says after an import. Takes for other aircraft are added but not listed, so it
+ * says where they went.
+ */
+export function importMessage(takes: readonly Take[], model: string | undefined): string {
+  const added =
+    takes.length === 1
+      ? `Added “${takes[0]?.title ?? ''}”.`
+      : `Added ${String(takes.length)} takes.`;
+  const hidden = takes.filter((t) => !takeForAircraft(t, model)).length;
+  if (hidden === 0) return added;
+  if (hidden === takes.length) {
+    return `${added} ${takes.length === 1 ? 'It is' : 'They are'} for other aircraft: shown when you fly one.`;
+  }
+  return `${added} ${String(hidden)} of them ${hidden === 1 ? 'is' : 'are'} for other aircraft: shown when you fly one.`;
 }
 
 /** Adds imported takes; a take imported again replaces the earlier copy. */
@@ -69,6 +115,19 @@ export function mergeImported(
   const keys = new Set(added.map((e) => e.key));
   return [...entries.filter((e) => !keys.has(e.key)), ...added];
 }
+
+/** Adds a take or, when one with the same key is there, replaces it where it stands. */
+export function upsertEntry(entries: readonly LibraryEntry[], added: LibraryEntry): LibraryEntry[] {
+  const at = entries.findIndex((e) => e.key === added.key);
+  if (at < 0) return [...entries, added];
+  return entries.map((e, i) => (i === at ? added : e));
+}
+
+/** Takes the player can remove: theirs and the imported ones, never the presets. */
+export const removable = (e: LibraryEntry): boolean => e.source !== 'preset';
+
+/** Takes the player can share: the same ones (every player already has the presets). */
+export const shareable = removable;
 
 /** 0:24, 1:05, 12:00. */
 export function formatSeconds(sec: number): string {
@@ -83,9 +142,14 @@ export const takeLength = (take: Take, holdSec: number): string =>
 
 /** "×0.31" when the take adapts to the aircraft flown now, `null` when it plays as made. */
 export function fitLabel(take: Take, status: Status | null): string | null {
-  const wingspanM = status?.aircraft?.wingspanM ?? 0;
-  if (wingspanM <= 0) return null;
-  const s = fitScale(take.fit, { wingspanM });
+  const aircraft = status?.aircraft;
+  if (!aircraft || aircraft.wingspanM <= 0) return null;
+  const { lengthM, noseM } = aircraft;
+  const s = fitTo(take.fit, {
+    wingspanM: aircraft.wingspanM,
+    ...(lengthM !== undefined && lengthM > 0 ? { lengthM } : {}),
+    ...(noseM !== undefined ? { noseM } : {}),
+  }).x;
   return Math.abs(s - 1) < 0.05 ? null : `×${s.toFixed(2)}`;
 }
 
@@ -102,5 +166,7 @@ export function endMessage(reason: EndReason, message?: string): string | null {
       return 'The simulator did not show the camera. Close any menu or the replay, then try again.';
     case 'error':
       return message ?? 'Something went wrong in the Shot Director module.';
+    case 'outOfRing':
+      return 'Ended early: the aircraft went past the LOD ring. You can set the ring in Shape.';
   }
 }

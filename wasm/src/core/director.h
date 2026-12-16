@@ -3,12 +3,15 @@
 // SimCommands it returns, so all of this is tested natively (wasm/tests).
 //
 // Behaviour carried over from Remote-Cockpit ADR-0024, found live in MSFS 2020:
-// - a take ends when its time is up, or on STOP: the view from before the take comes back;
+// - a take ends when its time is up, or on STOP: the view from before the take comes back (also
+//   when a fixed camera loses the aircraft at the LOD ring first: OutOfRing);
 // - when the player picks a view (the camera stops showing ours), the take ends WITHOUT giving the
 //   view back: the player chose that view;
 // - when the 6DOF camera does not show within 1.5 s (a menu, the replay), the take is dropped;
 // - after a camera mode change the view is written again 300 ms and 900 ms later (the mode
-//   change completes after the view written with it);
+//   change completes after the view written with it); and at once, on the frames within 1.5 s
+//   where the new mode reads with another view (it reads ours for a frame, then falls back to
+//   its default or last view: fixed 0, seat 4), at most 3 times, so that view only flashes;
 // - STOP takes effect on the next frame, or after 0.5 s if no frame comes.
 #pragma once
 
@@ -40,7 +43,8 @@ struct SimCommand {
     CameraReading view;
 };
 
-enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error };
+// OutOfRing: a fixed camera lost the aircraft at the LOD ring before the take's time was up.
+enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing };
 const char* endReasonName(EndReason reason);
 
 struct EndRecord {
@@ -66,6 +70,8 @@ public:
     void onTick(double wallSec, std::vector<SimCommand>& out);
 
     bool playing() const { return run_ != nullptr; }
+    /** Watching the frames after a mode change (also after a take, for the view given back). */
+    bool settling() const { return settle_.active; }
     const Run* run() const { return run_; }
     double elapsedSec() const { return elapsed_; }
     const EndRecord* lastEnd() const { return hasEnd_ ? &last_ : nullptr; }
@@ -84,7 +90,9 @@ private:
         CameraReading view;
     };
 
-    Vec3 eyepoint_{0, 2.5, 15};  // FlyByWire A32NX, measured live (Remote-Cockpit)
+    // Until EYEPOINT POSITION is read. Remote Cockpit's guess for the A32NX: the simulator says
+    // (-0.53, 1.33, 13.33) there.
+    Vec3 eyepoint_{0, 2.5, 15};
     Run* run_ = nullptr;
     CameraReading restore_;
     bool hasStart_ = false;
@@ -103,6 +111,20 @@ private:
     bool stopRequested_ = false;
     double stopWall_ = 0;
     std::vector<PendingWrite> pending_;
+    // After a view write that changes the camera mode: the view, until when it is watched, and
+    // how many more times it may be written again (see onFrame).
+    struct Settle {
+        bool active = false;
+        CameraReading view;
+        double untilWall = 0;
+        int rewrites = 0;
+        bool echoed = false;  // the first frame of the new mode got its write
+        // The first other view the new mode read: the simulator's fallback, written over.
+        bool hasFallback = false;
+        CameraReading fallback;
+    };
+    Settle settle_;
+    CameraReading lastCamera_;
     bool hasEnd_ = false;
     EndRecord last_;
     int seq_ = 0;

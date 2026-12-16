@@ -17,6 +17,9 @@ add_library(sd_core STATIC
   src/core/evaluator.cpp
   src/core/director.cpp
   src/core/controller.cpp
+  src/core/aircraft.cpp
+  src/core/files.cpp
+  src/core/fit_profiles.cpp
 )
 target_include_directories(sd_core PUBLIC src/core)
 

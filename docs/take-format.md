@@ -1,4 +1,4 @@
-# Take format, version 1
+# Take format, version 4
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -7,14 +7,31 @@ implementation is `packages/take-format/src/schema.ts`. The C++ runtime
 
 ## Files
 
-| Extension | `format`             | Holds                                              |
-| --------- | -------------------- | -------------------------------------------------- |
-| `.sdtake` | `shot-director/take` | one take                                           |
-| `.sdpack` | `shot-director/pack` | 1–200 takes, with a pack title, author and licence |
+| Extension  | `format`              | Holds                                                            |
+| ---------- | --------------------- | ---------------------------------------------------------------- |
+| `.sdtake`  | `shot-director/take`  | one take                                                         |
+| `.sdpack`  | `shot-director/pack`  | 1–200 takes, with a pack title, author and licence               |
+| `.sdfit`   | `shot-director/fit`   | 1–200 aircraft as players measured them ([below](#fit-profiles)) |
+| `.sdviews` | `shot-director/views` | what 1–200 aircraft's own views show ([below](#view-maps))       |
 
 Files are UTF-8 JSON, at most 2,000,000 characters. Every object is **strict**: an unknown key
 makes the file invalid. This keeps typos from being silently ignored, and keeps the room open
 for later versions.
+
+### The work folder
+
+The simulator gives the add-on a work folder of its own, with two folders in it:
+
+| Folder    | Use                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Inbox`   | Put `.sdtake` / `.sdpack` / `.sdfit` / `.sdviews` files here, then **Import Inbox files** in the panel.                                   |
+| `Exports` | **Save file** writes a take here as `<take id>.sdtake`, 2-space JSON with a final LF. Packs and measurements are named after their title. |
+
+The work folder is `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\work` (Steam) or
+`%LOCALAPPDATA%\Packages\Microsoft.FlightSimulator_8wekyb3d8bbwe\LocalState\packages\shot-director\work`
+(Microsoft Store). Importing a file again replaces the earlier copy; files are left in the Inbox.
+At most 4,000,000 bytes are read at a time: import again for the rest. A file that starts with a
+UTF-8 byte-order mark is read too.
 
 ### Share codes
 
@@ -29,7 +46,7 @@ description: `SD1.` followed by base64url (no padding) of the raw-deflate-compre
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
 **x** right, **y** up, **z** forward. The frame follows the aircraft's position and heading but
-stays level: the camera does not roll or pitch with the aircraft (version 1 has only this
+stays level: the camera does not roll or pitch with the aircraft (version 3 has only this
 anchor).
 
 Angles are in degrees:
@@ -43,7 +60,7 @@ Angles are in degrees:
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 1,
+  "version": 4,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -51,7 +68,7 @@ Angles are in degrees:
   "license": "CC-BY-4.0", // optional SPDX id, ≤ 40
   "tags": ["ground", "parked"], // optional, ≤ 12 tags of ≤ 24
   "when": { "onGround": true, "maxGroundSpeedKt": 2 },
-  "fit": { "wingspanM": 35.8, "lengthM": 37.6, "scaleBy": "wingspan" },
+  "fit": { "wingspanM": 35.8, "lengthM": 37.6, "noseM": 17.5, "scaleBy": "wingspan" },
   "holds": false, // optional: every shot lasts the player's hold time
   "shots": [/* 1–64 shots, played in order */],
 }
@@ -66,13 +83,33 @@ the reason, and the module refuses to play it.
 | --------------------------------------- | ---------------------------------------------------------------------- |
 | `onGround`                              | `true`: only on the ground. `false`: only in flight. Absent: anywhere. |
 | `minGroundSpeedKt` / `maxGroundSpeedKt` | Ground speed bounds, 0–1000 kt.                                        |
+| `aircraft`                              | Only on these aircraft types (1–16 codes of ≤ 32). Absent: any.        |
+
+`aircraft` binds a take to aircraft types, for shots of what only they have (engines under a low
+wing, an aircraft's own views). A code is the simulator's `ATC MODEL` (`A20N`, `C172`, `FDCT`),
+the same for every livery; an untranslated `TT:ATCCOM.AC_MODEL_A20N.0.text` reads as `A20N`.
+Codes compare case-insensitively. Shot Director's panel doesn't list takes bound to other
+aircraft (the module refuses to play them). Unbound takes fit any aircraft (`fit`, below).
 
 ### `fit`: playing on another aircraft
 
-`wingspanM` and `lengthM` (1–120 m) describe the aircraft the take was made on. On another
-aircraft, positions are multiplied by the ratio of wingspans (`scaleBy: "wingspan"`) or lengths
-(`"length"`), clamped to 0.25–4. With `"none"`, the take plays as written: use it for view
-sequences and for moves that must not change size.
+`wingspanM` and `lengthM` (1–120 m) describe the aircraft the take was made on, and `noseM`
+(−120…120 m) how far its nose is ahead of its reference point. On another aircraft, each axis
+fits on its own, so that the nose, the tail and the wingtips of one land on those of the other:
+
+- **x** (across) is multiplied by the ratio of wingspans;
+- **z** (along) is multiplied by the ratio of lengths, then shifted so the noses line up:
+  `z' = z · (L' / L) + (nose' − nose · L' / L)`;
+- **y** (up) is multiplied by the ratio `scaleBy` names: `"wingspan"` or `"length"`.
+
+Each ratio is clamped to 0.1–4. When the player doesn't know the flown aircraft's length, z
+follows the wingspans too; when it doesn't know its nose, the reference points stay lined up.
+With `"none"`, the take plays as written: use it for view sequences and for moves that must not
+change size.
+
+The player measures the flown aircraft as it can. Shot Director's module estimates its length
+from its wingspan and engine type, and its nose from a propeller on the centreline or, without
+one, as 0.42 of the length (see `docs/architecture.md`).
 
 These parts don't scale:
 
@@ -81,6 +118,25 @@ These parts don't scale:
 - **look directions**.
 
 Look targets do scale.
+
+### Points of interest
+
+A take can say where its aircraft's engines are, in `fit.points` (version 3):
+
+```json
+"fit": { "wingspanM": 35.8, "lengthM": 37.6, "noseM": 17.5, "scaleBy": "wingspan",
+         "points": { "engine1": [-5.75, -1.5, 3], "engine2": [5.75, -1.5, 3] } }
+```
+
+The names are `engine1` to `engine4`, numbered as the simulator numbers engines (on a twin, 1 is
+the left one). A `path` shot can then be `near` one of them: its keys and its look target keep
+their offset from that point, multiplied by the fit's ratios, so a camera before an A320's left
+engine is before the left engine of any twin, and before the propeller of a single. Without the
+point on either aircraft, or with `"scaleBy": "none"`, the shot fits like any other. The scaling
+above still lines up the nose, the tail and the wingtips; engines are what it can't place.
+
+Shot Director's module reads the flown aircraft's engines from the simulator
+(`STRUCT ENGINE POSITION`).
 
 ## Shots
 
@@ -118,7 +174,8 @@ so several turns are allowed.
 
 A smooth Catmull-Rom spline through 2–64 keys that move with the aircraft, timed evenly. With
 `fromGround`, the y of the keys and of the look target is measured from the ground under the
-aircraft, which is what a walk-around needs.
+aircraft, which is what a walk-around needs. With `"near": "engine1"` (version 3), the keys and
+the look target fit around that engine (see "Points of interest").
 
 ### `fixed`
 
@@ -143,12 +200,37 @@ default), because beyond it the simulator shows a coarser model.
 ### `view`
 
 ```json
-{ "kind": "view", "durationSec": 4, "view": { "type": "pilot", "index": 1 } }
+{
+  "kind": "view",
+  "durationSec": 4,
+  "view": { "type": "fixed", "index": 12, "role": "window-left" }
+}
 ```
 
 Holds one of the aircraft's own views. Types are `pilot`, `instrument`, `quickview`,
 `externalQuickview` and `fixed`; the index is 0–99. Which views exist depends on the aircraft.
 When a view doesn't exist, the simulator settles on a nearby one, and Shot Director accepts it.
+
+The simulator numbers them from the aircraft's `cameras.cfg`: `pilot` views from 1, in the order
+of the cameras of the `Pilot` sub-category; `fixed` views from 0, in the order of the
+`FixedOnPlane` cameras (found live on the A310 and the A32NX). So the same index shows different
+things on different aircraft.
+
+`role` (version 4, optional) says what the view shows, the same on every aircraft:
+
+| `role`                        | Shows                                  |
+| ----------------------------- | -------------------------------------- |
+| `captain`, `first-officer`    | a cockpit seat                         |
+| `window-left`, `window-right` | a passenger window                     |
+| `wing-left`, `wing-right`     | a wing                                 |
+| `engine-left`, `engine-right` | an engine                              |
+| `tail`, `belly`               | the camera on the fin, under the belly |
+
+Left and right are the pilot's. A player plays a view with a role as the flown aircraft's own view
+of that role, from the player's [view map](#view-maps) of the aircraft, or else from the one built
+in for its type. Without either, it plays the `type` and `index` as written when the take is
+bound to this type (`when.aircraft`), the first pilot view for a seat, and otherwise a still
+camera standing in, placed from the aircraft's size. A view without a role is played as written.
 
 ## Safety rules of the runtime
 
@@ -164,7 +246,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 1,
+  "version": 4,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -172,6 +254,73 @@ These are not part of the file, but every player applies them:
   "takes": [/* 1–200 takes; ids unique within the pack */],
 }
 ```
+
+## Fit profiles
+
+A fit profiles file shares how players measured aircraft (Measure in the panel), so others flying
+the same aircraft get takes that fit it without measuring. It has versions of its own, starting
+at 1, and reads the same in a file (`.sdfit`) or a share code.
+
+```jsonc
+{
+  "format": "shot-director/fit",
+  "version": 1,
+  "title": "A20N measurement",
+  "author": "…", // optional, as are description and license
+  "aircraft": [
+    {
+      "model": "A20N", // the simulator's ATC MODEL; or leave it out and give the title
+      "title": "FlyByWire A320neo", // the aircraft's title (optional with a model)
+      "eyepoint": [0, 1.33, 15.83], // EYEPOINT POSITION when it was measured, metres
+      "lengthM": 38, // 1–120
+      "noseM": 13.6, // −120…120, ahead of the reference point
+    },
+  ],
+}
+```
+
+- Each entry needs `model` or `title` (trimmed: `model` at most 32 characters, `title` at most 256).
+  With a `model`, the measurement is for every aircraft of that type; without one, for aircraft of
+  that title only.
+- The `eyepoint` ties the measurement to the aircraft it was made on, because camera positions
+  are relative to it: it applies only to an aircraft whose eyepoint is within 0.1 m on each axis.
+  Two aircraft of one type (FlyByWire's and Asobo's A320neo) can differ there.
+- 1–200 entries. Importing keeps each one, replacing an earlier measurement of the same aircraft
+  and eyepoint.
+
+## View maps
+
+A view maps file shares what each of an aircraft's own views shows, as players named them
+(**Views** in the panel), so takes made on another aircraft find the same view. It has versions of
+its own, starting at 1, and reads the same in a file (`.sdviews`) or a share code.
+
+```jsonc
+{
+  "format": "shot-director/views",
+  "version": 1,
+  "title": "A310 views",
+  "author": "…", // optional, as are description and license
+  "aircraft": [
+    {
+      "model": "A310", // the simulator's ATC MODEL; or leave it out and give the title
+      "views": [
+        { "name": "Porthole 01", "type": "fixed", "index": 11, "role": "window-right" },
+        { "name": "Close pilot", "type": "pilot", "index": 2 },
+      ],
+    },
+  ],
+}
+```
+
+- Each map needs `model` or `title` (as in fit profiles). With a `model`, it is for every aircraft
+  of that type; without one, for aircraft of that title only.
+- 1–100 views a map, each with a `name` (1–40 characters), a `type`, an `index` (0–99) and an
+  optional `role`. A role is the first view that has it.
+- Importing keeps each map, replacing the player's earlier map of the same aircraft.
+- Shot Director has maps built in for the aircraft that come with MSFS 2020
+  (`packages/take-format/scripts/view-maps.ts` writes them from their `cameras.cfg`). Two aircraft
+  of one type with different cameras (Asobo's and FlyByWire's A320neo) are told apart by their
+  number of fixed views.
 
 ## Versions
 
@@ -183,6 +332,16 @@ These are not part of the file, but every player applies them:
 
 A change that an older reader would misread needs a new version and a migration. Adding a
 **new optional field** counts as such a change, because objects are strict.
+
+| Version | Change                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------ |
+| 2       | `fit.noseM`, and each axis fits on its own. Version 1 takes get `noseM = 0.465 · lengthM`. |
+|         | `when.aircraft`, to bind a take to aircraft types.                                         |
+| 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
+| 4       | A view's `role`. Version 3 files read as they are.                                         |
+
+Fit profiles files (`shot-director/fit`) and view maps files (`shot-director/views`) are numbered
+on their own: version 1 is the first.
 
 ## Golden vectors
 

@@ -1,4 +1,4 @@
-// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 1): the
+// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 4): the
 // panel validates files with that schema first; parseTake re-checks the limits that matter for
 // safety and refuses anything else it cannot play.
 #pragma once
@@ -22,6 +22,8 @@ enum class LookKind { Target, Direction };
 
 /** `CAMERA VIEW TYPE AND INDEX:0` values (MSFS camera variables). */
 enum class ViewType { Pilot = 1, Instrument = 2, Quickview = 3, ExternalQuickview = 4, Fixed = 5 };
+/** The format's name of a view type (`pilot`, `instrument`, `quickview`, `externalQuickview`, `fixed`). */
+const char* viewTypeName(ViewType type);
 
 struct Look {
     LookKind kind = LookKind::Target;
@@ -40,6 +42,18 @@ struct Anchor {
     bool aboveGround = false;
 };
 
+/** Named points of interest (schema.ts, POINT_NAMES): engine1 to engine4, as indexes 0 to 3. */
+constexpr int kPointCount = 4;
+extern const char* const kPointNames[kPointCount];
+/** The index of a point's name, or -1. */
+int pointIndex(const std::string& name);
+
+/** Where an aircraft's points of interest are, metres in the aircraft frame. */
+struct Points {
+    bool has[kPointCount] = {false, false, false, false};
+    Vec3 at[kPointCount];
+};
+
 struct Shot {
     ShotKind kind = ShotKind::Orbit;
     double durationSec = 0;
@@ -50,6 +64,7 @@ struct Shot {
     // path
     std::vector<Vec3> keys;
     bool fromGround = false;
+    int near = -1;  // a point of interest (kPointNames), or -1
     // fixed
     Anchor anchor;
     // view
@@ -63,6 +78,7 @@ struct When {
     double minGroundSpeedKt = 0;
     bool hasMaxGroundSpeed = false;
     double maxGroundSpeedKt = 0;
+    std::vector<std::string> aircraft;  // ATC MODEL codes; empty: any aircraft
 };
 
 enum class ScaleBy { None, Wingspan, Length };
@@ -70,8 +86,13 @@ enum class ScaleBy { None, Wingspan, Length };
 struct Fit {
     double wingspanM = 35.8;
     double lengthM = 37.6;
+    double noseM = 17.5;  // ahead of the reference point
     ScaleBy scaleBy = ScaleBy::Wingspan;
+    Points points;  // version 3
 };
+
+/** Where version 1 takes put the nose, as a fraction of the length (document.ts, V1_NOSE_FRACTION). */
+constexpr double kV1NoseFraction = 0.465;
 
 struct Take {
     std::string id;
@@ -82,10 +103,14 @@ struct Take {
     std::vector<Shot> shots;
 };
 
-/** Reads a take (format `shot-director/take`, version 1). On failure, `error` says why. */
+/** Reads a take (format `shot-director/take`, versions 1 to 4). On failure, `error` says why. */
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
 /** Why the take does not fit what the aircraft is doing, or empty when it does. */
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt);
+/** An aircraft type code from ATC MODEL, translated (`A20N`) or not (`TT:ATCCOM.AC_MODEL_A20N.0.text`). */
+std::string aircraftModel(const std::string& raw);
+
+/** Why a take does not fit this aircraft or what it is doing now (empty when it does). */
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model);
 
 }  // namespace sd
