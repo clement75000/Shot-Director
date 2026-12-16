@@ -1,6 +1,14 @@
 # Thumbnails: 5 candidates, scored
 
-1280×720 PNG under 2 MB. Make each one from `templates/thumbnail.html` (or a copy reworked for
+1920×1080 (Shorts covers 1080×1920), uploaded as a quality-2 JPEG under 2 MB (1280×720 is
+YouTube's minimum, not the target). **Sharpness first**: take the frame straight from the raw
+capture at 1:1 (`crop=1880:1058:20:22,scale=1920:1080`, only the Dev Mode bar removed) and grade it
+in ffmpeg (`eq` contrast/saturation, `colorbalance`, `unsharp=5:5:0.55`), then let the HTML add only
+type, shading, insets and the logo. Don't zoom a 1080p frame past ~1.1×: the 2026-12 set zoomed
+1.2–1.35× on a 1280 canvas and went soft. For a vertical cover, place a 1080-wide cut of the frame
+at 1:1 in the middle band, fade it into the background, with the headline above it, rather than
+upscaling a 9:16 crop 1.8×. The worked example is
+`out/media/2026-12-14-showcase/package/thumbnails/hq/make_hq.py`. Make each one from `templates/thumbnail.html` (or a copy reworked for
 templates B–E) and render it with `node $K/scripts/graphic.mjs <page>.html <out>.png --size 1280x720`.
 Put the candidates in `package/thumbnails/` with their HTML and frames next to them, so any one
 can be redone.
@@ -22,6 +30,10 @@ busy or bright.
 | **C** | Feature-focused     | One panel element huge and crisp (a share code, the Shape preview with its path), glowing, with the aircraft small behind it                    | the feature as a benefit: "SHARE A MOVE / IN ONE LINE" | tutorials         |
 | **D** | Before / after      | A diagonal split: left = a blurry, badly framed manual drone shot (desaturated, red ✗); right = the take's frame (vivid, blue ✓)                | "MANUAL → CINEMATIC"                                   | value, comparison |
 | **E** | Launch announcement | The aircraft at a dynamic angle (head-on pass), the version badge huge in accent blue, the motion arc sweeping through                          | "V0.4 / IS HERE"                                       | releases          |
+
+**The first headline line is always the app name, "SHOT DIRECTOR"** (white, the largest type), with
+the template's phrase below it as a smaller accent-blue line (about 0.6× the name's size) (user,
+2026-12-16). The logo stays as well. Keep both lines clear of the aircraft and of any panel inset.
 
 For a series showing "any aircraft", use a 4-up grid of the same move on four aircraft with one
 word ("ANY AIRCRAFT"). This counts as template C or A.

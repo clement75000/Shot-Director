@@ -12,8 +12,10 @@ recording.
    `-vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x0E141B,fps=30,format=yuv420p,setsar=1" -af "aresample=48000,aformat=channel_layouts=stereo"`.
    A clip without sound gets one: `-f lavfi -i anullsrc=r=48000:cl=stereo -shortest`.
 2. Cut each **beat** to its own file (`beats/NN-name.mp4`) with its zooms and graphics baked in.
-3. **Join**: hard cuts with the concat demuxer (`-f concat -safe 0 -i list.txt -c copy`),
-   transitions with xfade between neighbours.
+3. **Join**: hard cuts with the concat demuxer (`-f concat -safe 0 -i list.txt -c copy`) for the
+   picture only; the sound decoded and joined with the `concat` filter (copied AAC leaves padding
+   gaps at every join), as `join_av()` in the template does. Transitions with xfade between
+   neighbours.
 4. **Logo**, then **narration** (`narrate.py mix`), then the **music** bed (only tracks the user
    supplies or names as licensed or royalty-free; never pick one off the web yourself).
 5. **Check** (end of this file).
@@ -172,6 +174,15 @@ Templates in `templates/`. Copy one per use, change the text, keep the brand (`b
   with `out.png --at <s>`.
 - **One animation per element** (in, hold and out as one keyframes rule with percentages). Two
   animations with `fill-mode: both` on one element fight, and the text blinks.
+- **Bad frames**: headless Edge sometimes hands back a frame before the compositor has painted it,
+  blank or drawn in tiles. One such frame blinks a title or glitches a card (2026-12 teaser: an
+  outro frame in tiles, a blank frame in a title). `graphic.mjs` keeps a capture only when the
+  next one is identical, then scans the sequence (`tblend` difference + `signalstats`) and
+  re-shoots any frame that jumps away from both neighbours while they agree, until it is clean. It
+  prints how many it re-took. The same scan checks any rendered graphic (not sim footage: the
+  game capture repeats frames, which the scan also flags):
+  `ffmpeg -i g.mov -vf "format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null -`
+  then look for two large values in a row (in and out of one frame) between small ones.
 - **Renderer speed**: each frame's capture gets slower as the frame count grows. A 2.6 s
   transparent title (78 frames) renders in seconds; a 6 s opaque full-frame card took over 5
   minutes. Render a card's animated part only (`--dur 2.1 --png`), then hold its last frame and
@@ -197,8 +208,17 @@ Templates in `templates/`. Copy one per use, change the text, keep the brand (`b
 - Loudness per second, to check the ducking:
   `ffmpeg -i x.mp4 -af "asetnsamples=48000,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level" -f null - 2>&1 | grep -o "RMS_level=-[0-9.]*"`.
   Expect the voice around −18 dB and the game ~10 dB under it.
-- YouTube master: about −14 LUFS integrated (`loudnorm=I=-14:TP=-1:LRA=11`, two-pass if it must
-  be exact).
+- YouTube master: about −14 LUFS integrated, with a fixed per-shot gain and then one fixed master
+  gain plus `alimiter` (`seg_gain()` and `master()` in `templates/teaser-build.py`). Avoid
+  `loudnorm` on game-sound cuts: with a wide range it switches to dynamic mode and rides the level.
+- Silence before a sound (a lead-in under a card): generate it as samples
+  (`anullsrc=r=48000:cl=stereo:d=<s>` + `concat`), not with `adelay`: adelay left a timestamp gap
+  that the decoded join collapsed, so the whole soundtrack after it played 3.6 s early. The
+  template's `join_av()` also runs each file through `aresample=async=1:first_pts=0` so a gap
+  becomes silence.
+- Measuring short windows: `astats` prints nothing for pure digital silence, so its list starts
+  late and misleads. Use `volumedetect` on explicit ranges (`-ss <t> -t <d> … -af volumedetect`)
+  to check a join: the level just before and just after the cut should match.
 - Silences: `ffmpeg -i cut.mp4 -af silencedetect=noise=-45dB:d=2 -f null -`. A near-silent
   exterior (high orbit, crane) gets a bed: a few seconds of steady engine or wind from the same
   recording, looped with crossfades, ~10 dB under the normal level. Or music.
@@ -209,7 +229,11 @@ Templates in `templates/`. Copy one per use, change the text, keep the brand (`b
 
 - Frames at 10 % and 90 % of every beat (heads, tails, occlusions such as an orbit passing behind a
   jet bridge), every graphic, every split and the logo in each layout: Read them.
-- A 5 fps strip across one title (`fps=5,crop=…,tile=4x5`): it shows a blink or a jump.
+- A 5 fps strip across one title (`fps=5,crop=…,tile=4x5`): it shows a blink or a jump. A strip
+  can step over a one-frame blink: also run the bad-frame scan on every rendered graphic, and look
+  at both cards frame by frame (`select='lt(n\,72)',tile=12x6`).
+- Every join into and out of a card: the picture (fades, no bare background) and the sound level
+  on both sides of the cut (`volumedetect`), plus one loud cut mid-film to confirm sync.
 - No static shot over 5 s: `-vf "select='gt(scene,0.3)',showinfo"` lists the cuts. Look at the
   gaps between them.
 - No shot under ~1 s that nobody can read (a camera switch just inside a clip edge).

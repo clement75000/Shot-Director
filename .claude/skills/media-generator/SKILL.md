@@ -143,7 +143,11 @@ structures, which transition when, looks, text, sound) and `references/edit-reci
 tested ffmpeg for each). Write `06-editing-timeline.md` first (t, source in/out, layer,
 transition, speed, audio, graphic, purpose), then build beats → joins → logo → narration → loudness.
 For a teaser or showcase, start from `templates/teaser-build.py`: the timeline as a list of
-beats, with take labels, titles and intro/outro cards. List every graphic in
+beats, with take labels, titles and intro/outro cards. **Every video has an intro and an outro**,
+Shorts included (user, 2026-12-16): the intro **opens the video at 0:00**, before the cold open
+(in a Short, the logo and name over the moving first shot, ≤ 1.6 s), and the outro card with the
+CTA closes it. The joins into and out of them follow "Intro and outro joins" in
+`references/editing.md`. List every graphic in
 `07-motion-graphics.md` and render each one with `graphic.mjs` from `templates/`. **Check it
 yourself**: frames at 10 % and 90 % of every beat and at every graphic, a 5 fps strip across a
 title, silences, the logo never over the aircraft or the panel control the beat is about, text
