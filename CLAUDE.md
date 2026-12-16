@@ -40,6 +40,14 @@ CI (`native` and `Build package` jobs).
 - `package/`: the toolbar `.spb`, built by hand and committed with its source hash, and the icon.
   `scripts/assemble-package.ts` writes `layout.json` and `manifest.json` and the zip.
 
+## Skills
+
+Claude Code skills come from the shared `claude-skills` marketplace
+([clement75000/Claude-Skills](https://github.com/clement75000/Claude-Skills)), enabled in
+`.claude/settings.json`: `issues:issue` and `issues:issue-reviewer`, `media:studio` (videos,
+thumbnails, publish copy) and `ui:design` and `ui:verify`. What they need to know about this repo is
+in `.claude/skill-notes/`. Change a skill in that repo, not here.
+
 ## Testing
 
 **Run the tests yourself whenever you can**, in the simulator too. Don't hand the user a checklist
