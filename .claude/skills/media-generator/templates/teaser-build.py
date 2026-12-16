@@ -5,12 +5,15 @@ the repo root:  python -I out/media/<project>/<cut>/build.py [gfx|beats|join|all
 
 gfx: titles (transparent .mov), intro and outro cards (animated part as PNGs, held and faded).
 beats: one file per beat (crop the Dev Mode bar or punch in on the panel, blur the airline name,
-the take label, 40 ms audio fades), plus the intro and outro with the neighbouring shot's sound.
-join: concat, overlay the titles, loudnorm, NVENC -> <project>/<cut>.mp4 and <cut>/timeline.json.
+the take label, a fixed per-shot gain, 40 ms audio fades), plus the intro (0:00) and the outro with
+the neighbouring shot's sound, unbroken across the cut and kept inside that shot's take.
+join: picture copied, sound decoded and joined, titles overlaid, one fixed master gain to -14 LUFS
+plus a limiter, NVENC -> <project>/<cut>.mp4 and <cut>/timeline.json.
 This is the build of the 2026-12-14 showcase teaser (A32NX), kept as the worked example.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -97,6 +100,44 @@ FRAME = {
 }
 
 
+def switches(src):
+    """The camera switches in a pass (each take's t0 and t1, logs/<pass>.shots.jsonl). The game sound
+    jumps there (cockpit <-> exterior), so sound lifted from around a shot must stay between two."""
+    log = os.path.join(P, "logs", os.path.basename(RAW[src]).replace(".mp4", ".shots.jsonl"))
+    if not os.path.exists(log):
+        return []
+    out = []
+    for line in open(log, encoding="utf-8"):
+        if line.strip():
+            j = json.loads(line)
+            out += [j["t0"], j["t1"]]
+    return sorted(out)
+
+
+_GAIN = {}
+
+
+def seg_gain(src, t_in, dur, target=-16.0):
+    """A fixed gain (dB) bringing this stretch of game sound to `target` LUFS, clamped to -8..+24 dB:
+    a quiet high-altitude shot then sits with a loud take-off, and nothing rides the level."""
+    key = (src, round(t_in, 2), round(dur, 2))
+    if key not in _GAIN:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-ss", f"{t_in}", "-t", f"{dur}", "-i", RAW[src], "-vn",
+                            "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+        i = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])
+        _GAIN[key] = max(-8.0, min(24.0, target - i))
+    return _GAIN[key]
+
+
+def master(f):
+    """One fixed gain to -14 LUFS, then a peak limiter at -1.5 dBFS. Not loudnorm: on a film this
+    dynamic it falls back to a dynamic gain that ramps the level, most audibly at the start."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", f, "-vn", "-af", "ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    i = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])
+    return f"volume={-14.0 - i:.2f}dB,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000"
+
+
 def run(args, log):
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run(args, stdout=f, stderr=subprocess.STDOUT)
@@ -172,33 +213,65 @@ def beats():
     os.makedirs(b, exist_ok=True)
     for i, (src, t_in, dur, kind) in enumerate(BEATS):
         pre = BLUR + "," if src == "P" else "[0:v]"
-        fade = f"afade=t=in:d=0.04,afade=t=out:st={dur - 0.04:.2f}:d=0.04"
+        last = i == len(BEATS) - 1
+        # 40 ms fades so hard cuts don't click; the last shot's sound runs on unbroken into the outro
+        # (and the first shot's sound continues the intro card's, so it has no fade-in either)
+        fade = ",".join(([] if i == 0 else ["afade=t=in:d=0.04"]) + ([] if last else [f"afade=t=out:st={dur - 0.04:.2f}:d=0.04"]))
+        fade = fade or "anull"
         lab = label(NAMES[i], dur) if NAMES[i] else ""
-        vf = f"{pre}{FRAME[kind]}{lab},fps=30,format=yuv420p,setsar=1[v];[0:a]aresample=48000,aformat=channel_layouts=stereo,{fade}[a]"
+        # the last shot fades to black and the outro fades up from it (a hard cut to the card's bare
+        # background, before its elements fade in, reads as a glitch)
+        out = f",fade=t=out:st={dur - 0.4:.2f}:d=0.4" if last else ""
+        out = (",fade=t=in:d=0.3" if i == 0 else "") + out      # up from the intro card's black
+        vf = (f"{pre}{FRAME[kind]}{lab}{out},fps=30,format=yuv420p,setsar=1[v];"
+              f"[0:a]volume={seg_gain(src, t_in, dur):.2f}dB,aresample=48000,aformat=channel_layouts=stereo,{fade}[a]")
         run(["ffmpeg", "-y", "-ss", f"{t_in}", "-t", f"{dur}", "-i", RAW[src], "-filter_complex", vf,
              "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
              "-c:a", "aac", "-b:a", "192k", os.path.join(b, f"{i:02}.mp4")], os.path.join(b, f"{i:02}.log"))
-    # the intro card: the engines of the first shot's lead-in fading up under it
-    src, t_in, _, _ = BEATS[0]
-    run(["ffmpeg", "-y", "-i", os.path.join(T, "gfx", "intro.mp4"), "-ss", f"{t_in - INTRO}", "-t", f"{INTRO}", "-i", RAW[src],
-         "-filter_complex", f"[0:v]fps=30,format=yuv420p,setsar=1[v];[1:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d={INTRO - 0.3}[a]",
+    # the intro card (0:00, up from black): the first shot's lead-in engines fade up under it and run on
+    # unbroken into the shot, at the shot's gain. The lead-in starts after the last camera switch before
+    # the shot (the sound jumps there); before it, silence as real samples (adelay leaves a timestamp
+    # gap, which the sound join collapses: everything after it then plays early).
+    src, t_in, dur0, _ = BEATS[0]
+    lead_from = max([t_in - INTRO] + [x + 0.1 for x in switches(src) if x < t_in])
+    lead = t_in - lead_from
+    run(["ffmpeg", "-y", "-i", os.path.join(T, "gfx", "intro.mp4"), "-ss", f"{lead_from}", "-t", f"{lead}", "-i", RAW[src],
+         "-filter_complex", f"[0:v]fade=t=in:d=0.4,fps=30,format=yuv420p,setsar=1[v];anullsrc=r=48000:cl=stereo:d={INTRO - lead:.3f}[sil];"
+                            f"[1:a]volume={seg_gain(src, t_in, dur0):.2f}dB,aresample=48000,aformat=channel_layouts=stereo,"
+                            f"afade=t=in:d={min(lead, 2.0):.2f}[ld];[sil][ld]concat=n=2:v=0:a=1[a]",
          "-map", "[v]", "-map", "[a]", "-t", f"{INTRO}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
          "-c:a", "aac", "-b:a", "192k", os.path.join(b, "00-intro.mp4")], os.path.join(b, "00-intro.log"))
-    # the sting: its own picture, the last shot's sound tail fading out under it
+    # the sting: up from the last shot's black; the shot's sound runs on at its gain and fades out
+    # before the take's own camera switch
     src, t_in, dur, _ = BEATS[-1]
+    tail = min([STING] + [x - (t_in + dur) - 0.05 for x in switches(src) if x > t_in + dur])
     run(["ffmpeg", "-y", "-i", os.path.join(T, "gfx", "sting.mp4"), "-ss", f"{t_in + dur}", "-t", f"{STING}", "-i", RAW[src],
-         "-filter_complex", f"[0:v]fps=30,format=yuv420p,setsar=1[v];[1:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=0.5:d={STING - 0.6}[a]",
+         "-filter_complex", f"[0:v]fade=t=in:d=0.5,fps=30,format=yuv420p,setsar=1[v];[1:a]volume={seg_gain(src, t_in, dur):.2f}dB,"
+                            f"aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st=0.6:d={tail - 0.6:.2f},apad=whole_dur={STING}[a]",
          "-map", "[v]", "-map", "[a]", "-t", f"{STING}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
          "-c:a", "aac", "-b:a", "192k", os.path.join(b, "99-sting.mp4")], os.path.join(b, "99.log"))
+
+
+def join_av(files, pic, log):
+    """Picture: concat demuxer, stream copy. Sound: decoded and joined with the concat filter, sample-exact
+    (copying AAC leaves encoder padding at every join: tiny gaps and clicks)."""
+    lst = pic + ".txt"
+    open(lst, "w").write("".join(f"file '{f.replace(os.sep, '/')}'\n" for f in files))
+    ins = []
+    for f in files:
+        ins += ["-i", f]
+    # each file's sound to its own clock first, so a timestamp gap becomes silence instead of vanishing
+    fc = "".join(f"[{k + 1}:a]aresample=48000:async=1:first_pts=0[a{k}];" for k in range(len(files)))
+    fc += "".join(f"[a{k}]" for k in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[a]"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, *ins, "-filter_complex", fc,
+         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "pcm_s16le", pic], log)
 
 
 def join():
     b = os.path.join(T, "beats")
     files = [os.path.join(b, "00-intro.mp4")] + [os.path.join(b, f"{i:02}.mp4") for i in range(len(BEATS))] + [os.path.join(b, "99-sting.mp4")]
-    lst = os.path.join(T, "list.txt")
-    open(lst, "w").write("".join(f"file '{f.replace(os.sep, '/')}'\n" for f in files))
-    pic = os.path.join(T, "picture.mp4")
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", pic], os.path.join(T, "join.log"))
+    pic = os.path.join(T, "picture.mov")
+    join_av(files, pic, os.path.join(T, "join.log"))
     starts, t = [], INTRO
     for (_, _, d, _) in BEATS:
         starts.append(t)
@@ -208,7 +281,7 @@ def join():
         inputs += ["-itsoffset", f"{starts[bi] + off:.3f}", "-i", os.path.join(T, "gfx", f"text{i}.mov")]
         chain.append(f"[{last}][{i + 1}:v]overlay=eof_action=pass[o{i}]")
         last = f"o{i}"
-    fc = ";".join(chain) + f";[{last}]format=yuv420p[v];[0:a]loudnorm=I=-14:TP=-1:LRA=11,aresample=48000[a]"
+    fc = ";".join(chain) + f";[{last}]format=yuv420p[v];[0:a]{master(pic)}[a]"
     run(["ffmpeg", "-y", *inputs, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-c:v", "h264_nvenc",
          "-preset", "p5", "-cq", "19", "-bf", "2", "-c:a", "aac", "-b:a", "192k", OUT],
         os.path.join(T, "final.log"))

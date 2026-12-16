@@ -53,7 +53,7 @@ take is shorter, take what it has and say so.
 
 ## Montage structures
 
-- **Cold open**: 4–5 of the most striking shots, no text, game sound only, then the intro card.
+- **Cold open**: 4–5 of the most striking shots right after the intro card, no text, game sound only.
   Order them so each shot is more surprising than the last; end on the widest or most beautiful.
 - **Feature beats**: kicker + line (PLAY · One click.), panel cause, sim effect, 2–4 supporting
   takes, each labelled with its take name.
@@ -61,9 +61,30 @@ take is shorter, take what it has and say so.
   long hero shot that lets it breathe.
 - **Hero run**: the best 4–5 flight shots at golden hour, longest cuts of the film, no text but the
   take labels, ending on a wide.
-- **Outro**: card fades in over the last shot's sound fading out.
+- **Intro and outro: always, in every video, Shorts included** (user, 2026-12-16). The intro
+  opens the video at 0:00, never after the cold open (the user: "not even at the beginning of the
+  video"). Long form: the intro card (5 s) at 0:00, the outro card at the end. Shorts: the intro is
+  the logo and name over the moving first shot for ≤ 1.6 s from 0:00 (a separate card would kill
+  the 2 s hook), and the outro is a vertical end card (logo, tagline, where to get it), 3–4 s.
+- **Intro and outro joins** (the 2026-12 teaser v2 and v3 dipped and glitched here):
+  - The shot before a card **does not fade its sound out**. The card's sound is the same recording
+    continuing from the shot's out-point, unbroken, and fades out under the card. A fade-out on
+    the shot plus a fade-in on the card reads as the sound stopping and restarting.
+  - **Never hard-cut from a shot to an empty card background**: the card's elements fade in after
+    it, so the first frames are a bare gradient, which reads as a glitch. Fade the shot to black
+    (0.3–0.5 s) and fade the card up from black, or flash both through white on a hit. The intro
+    card fades up from black at 0:00 and dips to black into the first shot.
+  - **A card's sound stays inside the neighbouring shot's take** (its t0..t1 in
+    `logs/<pass>.shots.jsonl`). The game sound jumps 10+ dB at every camera switch (cockpit ↔
+    exterior), so a lead-in that reaches back past the previous take's end steps up under the
+    card. The intro's lead-in starts after the last switch, with real silence before it; the outro's
+    tail fades out before the take's own end. `switches()` in the template does this.
+  - **Corrupt frames in the cards themselves**: the HTML renderer sometimes captured a half-drawn or
+    blank frame (a one-frame blink in a title, a blocky frame in a card: the "glitch at 2:16").
+    `graphic.mjs` now re-takes unsettled captures and re-shoots any frame that jumps away from both
+    neighbours; check its output anyway (`edit-recipes.md`, Motion graphics).
 
-A teaser follows cold open → intro card → 4–6 feature beats → hero run → outro card. At 4–10 s per
+A teaser follows intro card → cold open → 4–6 feature beats → hero run → outro card. At 4–10 s per
 shot this lands near 2:30–3:00; at 2–3 s per shot near 1:15.
 
 ## Transitions: which, when
@@ -124,12 +145,21 @@ two transitions back to back; a transition on every cut.
 
 - Game sound carries a teaser without music: engines, wind, the gear. Cut sound with the picture,
   with 40 ms fades, or J/L-cut it.
-- Under a card, use the neighbouring shot's sound: fade it in under the intro (from the seconds
-  before the first shot), out under the outro.
+- Under a card, use the neighbouring shot's sound, unbroken across the cut: the card takes the
+  same recording from the shot's out-point (outro) or up to the next shot's in-point (intro), and
+  only the far side fades. No fade on the shot's side of that cut.
+- Join the sound **decoded**, not by copying AAC with the concat demuxer: each AAC file carries
+  encoder padding, so copied joins leave tiny gaps and clicks ("Non-monotonic DTS" in the log).
+  `join_av()` in `templates/teaser-build.py` copies the picture and concatenates the sound with
+  the `concat` filter.
 - Music only from the user. When there is music, cut on its beats (find them with
   `ffmpeg -af "ebur128"` peaks or by ear from a waveform) and let the transitions land on hits.
-- Master at about −14 LUFS for YouTube. `loudnorm` single pass lands near −17 with game sound
-  only; run two-pass if it must be exact.
+- **Level each shot, then master with one fixed gain.** Game sound varies by 30 dB between shots
+  (a high-altitude exterior near −55 dB, a take-off near −20). Give each beat a fixed gain to
+  about −16 LUFS (`seg_gain()`, clamped to −8..+24 dB), carry the neighbouring shot's gain under a
+  card, then master with one fixed gain to −14 LUFS and a peak limiter (`master()`). Don't use
+  `loudnorm` on the cut: on a film this dynamic it falls back to dynamic mode and rides the level,
+  which ramped the intro's sound up and made it jump.
 
 ## Check before hand-over
 
