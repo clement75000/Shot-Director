@@ -16,7 +16,8 @@ toolbar, for any aircraft.** MSFS 2024 is the aim too, but it is not tested yet
   Walk-around, Engine, Fixed cuts) with a few sliders, see its path from above and the side,
   preview it live in the simulator, and save it. Guards flag a path that leaves the LOD ring,
   goes through the fuselage or loses the aircraft.
-- **Any aircraft**: takes record the aircraft they were made on, and scale to the one you fly.
+- **Any aircraft**: the built-in takes are built for the aircraft you fly, from its size and
+  engines; your own takes record the aircraft they were made on, and scale to the one you fly.
   **Measure** (Settings) finds an aircraft's nose and tail with the camera when the estimate is
   off, and measurements can be shared too.
 - **Views**: takes can use an aircraft's own views (seats, windows, wings, engines, tail, belly)

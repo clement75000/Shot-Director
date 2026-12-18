@@ -1,5 +1,5 @@
 import {
-  adaptPreset,
+  builtInTakes,
   serializeDocument,
   type FitProfile,
   type ShareableDocument,
@@ -158,18 +158,21 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setNotice(text === null ? null : { text, tone: 'bad' });
   }
 
-  // Presets drawn around an A320 are made for the aircraft flown now (take-format adaptive.ts).
+  // The built-in takes are recipes: built for the aircraft flown now (its size and engines).
   const size = sizeFromStatus(status);
   const sizeKey = JSON.stringify(size);
-  const model = status?.aircraft?.model;
+  const built = useMemo(
+    () => new Map(builtInTakes(size).map((t) => [t.id, t])),
+    // `size` is read through its key: a new object with the same values changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sizeKey],
+  );
   const listedEntries = useMemo(
     () =>
       entries.map((e) =>
-        e.source === 'preset' ? { ...e, take: adaptPreset(e.take, size, model) } : e,
+        e.source === 'preset' ? { ...e, take: built.get(e.take.id) ?? e.take } : e,
       ),
-    // `size` is read through its key: a new object with the same values changes nothing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries, sizeKey, model],
+    [entries, built],
   );
   const counts = useMemo(() => {
     const listed = entriesForAircraft(listedEntries, status);

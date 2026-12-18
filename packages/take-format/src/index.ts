@@ -9,5 +9,4 @@ export * from './templates.ts';
 export * from './preview.ts';
 export * from './views.ts';
 export * from './sequence.ts';
-export * from './adaptive.ts';
 export * from './shaped-presets.ts';

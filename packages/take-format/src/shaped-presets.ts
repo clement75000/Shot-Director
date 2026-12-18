@@ -1,9 +1,10 @@
-import { PRESETS } from './presets.ts';
+import { presetsFor } from './presets.ts';
 import type { Take, TakeWhen } from './schema.ts';
 import { buildSequence } from './sequence.ts';
 import {
   DEFAULT_SHAPE_SIZE,
   shapeTake,
+  snap,
   templateById,
   type ShapeSize,
   type Side,
@@ -12,10 +13,12 @@ import {
 
 /**
  * More built-in takes, made with the Shape templates and a sequence rather than drawn key by key:
- * for the departure, for light aircraft and air to air. Each is an ordinary take, so it scales to
- * the aircraft flown like the presets, and is what a player could have shaped themselves. CC0, like
- * the presets. They are kept apart from `PRESETS` only so the golden vectors stay the hand-drawn
- * takes; the panel lists `BUILT_IN_TAKES`.
+ * for the departure, for light aircraft and air to air. Each is what a player could have shaped
+ * themselves, on the aircraft it was made on (an A320 or a Cessna). Like the presets, each is a
+ * recipe: built for the aircraft flown now, its distances and heights grow or shrink with the
+ * aircraft's biggest dimension, and the template places them round that aircraft (its tail, its
+ * middle, its engines). CC0, like the presets. They are kept apart from the presets only so the
+ * golden vectors stay the hand-drawn takes; the panel lists `builtInTakes` for the aircraft flown.
  */
 const AUTHOR = 'Shot Director';
 const LICENSE = 'CC0-1.0';
@@ -46,20 +49,35 @@ interface Shaped {
   readonly tags: readonly string[];
 }
 
-function shaped(s: Shaped): Take {
-  const template = templateById(s.template);
-  const take = shapeTake(template, { side: s.side ?? 'left', sliders: s.sliders }, s.size, s);
-  return {
-    ...take,
-    description: s.description,
-    tags: [...s.tags],
-    when: { ...take.when, ...s.when },
-    author: AUTHOR,
-    license: LICENSE,
-  };
-}
+const big = (s: ShapeSize): number => Math.max(s.wingspanM, s.lengthM);
 
-const DEPARTURE: readonly Take[] = [
+/** A shaped take, its sliders in metres scaled from the aircraft it was made on to `flown`. */
+const shaped =
+  (s: Shaped) =>
+  (flown: ShapeSize): Take => {
+    const template = templateById(s.template);
+    const k = big(flown) / big(s.size);
+    const sliders = Object.fromEntries(
+      template.sliders.flatMap((slider) => {
+        const value = s.sliders[slider.id];
+        if (value === undefined) return [];
+        return [[slider.id, slider.unit === 'm' ? snap(slider, value * k) : value]];
+      }),
+    );
+    const take = shapeTake(template, { side: s.side ?? 'left', sliders }, flown, s);
+    return {
+      ...take,
+      description: s.description,
+      tags: [...s.tags],
+      when: { ...take.when, ...s.when },
+      author: AUTHOR,
+      license: LICENSE,
+    };
+  };
+
+type Recipe = (flown: ShapeSize) => Take;
+
+const DEPARTURE: readonly Recipe[] = [
   shaped({
     id: 'departure-gate-quarter',
     title: 'Gate quarter',
@@ -101,7 +119,7 @@ const DEPARTURE: readonly Take[] = [
   }),
 ];
 
-const GENERAL_AVIATION: readonly Take[] = [
+const GENERAL_AVIATION: readonly Recipe[] = [
   shaped({
     id: 'ga-propeller',
     title: 'Propeller',
@@ -117,8 +135,6 @@ const GENERAL_AVIATION: readonly Take[] = [
     // It was a roadside camera, the same shot as Runway edge once fitted to any aircraft.
     description: 'Low behind the tail, falling back as the aircraft rolls away down the strip.',
     template: 'chase',
-    // Made on the A320: a path behind a Cessna's tail lands inside a 747, 9 times longer (fits
-    // stop at 4 times).
     size: AIRLINER,
     sliders: { distance: 10, height: 0, pushIn: -80, duration: 10 },
     when: { onGround: true, minGroundSpeedKt: 3 },
@@ -203,12 +219,15 @@ const WIDE_PULL_BACK = shaped({
 });
 
 /** The three above as one film, with a glide between them. */
-function showcase(): Take {
+function showcase(flown: ShapeSize): Take {
   const result = buildSequence({
     id: 'air-showcase',
     title: 'Air showcase',
-    steps: [PUSH_IN, FULL_CIRCLE, UNDER_PASS].map((take) => ({ kind: 'take' as const, take })),
-    aircraft: AIRLINER,
+    steps: [PUSH_IN, FULL_CIRCLE, UNDER_PASS].map((made) => ({
+      kind: 'take' as const,
+      take: made(flown),
+    })),
+    aircraft: flown,
     holdSec: 6,
     blendSec: 2,
   });
@@ -222,16 +241,31 @@ function showcase(): Take {
   };
 }
 
-const AIR_TO_AIR: readonly Take[] = [
+const AIR_TO_AIR: readonly Recipe[] = [
   PUSH_IN,
   FULL_CIRCLE,
   UNDER_PASS,
-  showcase(),
+  showcase,
   PULL_AWAY,
   WIDE_PULL_BACK,
 ];
 
-export const SHAPED_PRESETS: readonly Take[] = [...DEPARTURE, ...GENERAL_AVIATION, ...AIR_TO_AIR];
+const SHAPED_RECIPES: readonly Recipe[] = [...DEPARTURE, ...GENERAL_AVIATION, ...AIR_TO_AIR];
 
-/** Every take that comes with the add-on: the presets, then the shaped ones. */
-export const BUILT_IN_TAKES: readonly Take[] = [...PRESETS, ...SHAPED_PRESETS];
+/** The shaped takes, built for this aircraft. */
+export const shapedPresetsFor = (size: ShapeSize): Take[] => SHAPED_RECIPES.map((r) => r(size));
+
+/**
+ * Every take that comes with the add-on, built for this aircraft: the presets, then the shaped
+ * ones. Ids and order are the same on every aircraft.
+ */
+export const builtInTakes = (size: ShapeSize): Take[] => [
+  ...presetsFor(size),
+  ...shapedPresetsFor(size),
+];
+
+/** The shaped takes built on the A320, before the aircraft flown is known. */
+export const SHAPED_PRESETS: readonly Take[] = shapedPresetsFor(DEFAULT_SHAPE_SIZE);
+
+/** Every built-in take, built on the A320, before the aircraft flown is known. */
+export const BUILT_IN_TAKES: readonly Take[] = builtInTakes(DEFAULT_SHAPE_SIZE);

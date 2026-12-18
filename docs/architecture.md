@@ -29,6 +29,12 @@ the module plays a shaped take like any other. The previews and guards
 (`packages/take-format/src/preview.ts`) run the reference evaluator against an aircraft moving in
 a straight line, so the drawing shows what the module will do, fixed cameras included.
 
+The built-in takes are recipes too (`presets.ts`, `shaped-presets.ts`): `builtInTakes(size)`
+builds each one for the aircraft flown now, and the panel rebuilds its built-in list whenever the
+size the module reports changes. A built take records that size as its fit, so the module plays
+it as built. `PRESETS` and `BUILT_IN_TAKES` are the builds on the A320 the presets were drawn on,
+which the golden vectors and tests use.
+
 The panel keeps the player's own takes and the imported ones in the simulator's DataStorage
 (`SetStoredData`/`GetStoredData` from `/JS/dataStorage.js`), one key per take
 (`SHOT_DIRECTOR_TAKE:<source>:<id>`) and an index (`SHOT_DIRECTOR_LIBRARY`). Takes are read back

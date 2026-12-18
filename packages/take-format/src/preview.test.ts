@@ -201,7 +201,7 @@ describe('takeGuards', () => {
 
   it('agrees with the preset walk-around: around the aircraft, never through it', () => {
     const trace = traceTake(preset('walk-around'), { aircraft: A320 });
-    expect(trace.shots.length).toBe(12);
+    expect(trace.shots.length).toBe(8);
     expect(takeGuards(trace, A320).map((g) => g.kind)).not.toContain('throughAircraft');
     expect(Math.max(...trace.shots.flatMap((s) => s.points.map(length3)))).toBeLessThan(55);
   });
