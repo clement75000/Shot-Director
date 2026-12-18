@@ -360,11 +360,14 @@ export function App({ bridge, store, now = Date.now }: Props) {
     />
   );
   const lost = silent || (status !== null && !status.sim.connected);
+  // At the bottom, near the hand: when a take starts, the list above it doesn't move.
+  const nowPlaying = status?.playing && (
+    <NowPlaying playing={status.playing} lost={lost} onStop={stop} />
+  );
 
   return (
     <div class="sd-root">
       <StatusHeader status={status} silent={silent} />
-      {status?.playing && <NowPlaying playing={status.playing} lost={lost} onStop={stop} />}
       {screen.kind === 'exchange' ? (
         <ExchangeView
           onImport={imported}
@@ -516,8 +519,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
           />
         </>
       )}
-      {/* Notices sit above the page's own buttons, so nothing above them moves. */}
+      {/* Notices and the take playing sit above the page's own buttons, so nothing above them moves. */}
       {screen.kind === 'library' && noticeSlot}
+      {screen.kind === 'library' && nowPlaying}
       {screen.kind === 'library' && (
         <div class="sd-library-actions">
           <button
@@ -552,6 +556,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
         </div>
       )}
       {screen.kind !== 'library' && noticeSlot}
+      {screen.kind !== 'library' && nowPlaying}
     </div>
   );
 }

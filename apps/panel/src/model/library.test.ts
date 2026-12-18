@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Status } from '../protocol.ts';
 import {
   availability,
+  emptyReason,
   endMessage,
   entry,
   fitLabel,
@@ -34,6 +35,17 @@ const ct = status({
   wingspanM: 8.5,
   onGround: true,
   groundSpeedKt: 0,
+});
+
+describe('emptyReason', () => {
+  it('says why "Fits now" is empty: no simulator, no flight, or nothing fits', () => {
+    expect(emptyReason(null, true)).toBe('no-sim');
+    expect(emptyReason(status(null, false), true)).toBe('no-sim');
+    expect(emptyReason(status(null), true)).toBe('no-flight');
+    expect(emptyReason(parked, true)).toBe('nothing-fits');
+    expect(emptyReason(parked, false)).toBe('no-takes');
+    expect(emptyReason(null, false)).toBe('no-takes');
+  });
 });
 
 describe('availability', () => {

@@ -3,9 +3,11 @@ import { Fragment } from 'preact';
 import {
   GROUP_LABELS,
   availability,
+  emptyReason,
   fitLabel,
   groupEntries,
   takeLength,
+  type EmptyReason,
   type LibraryEntry,
 } from '../model/library.ts';
 import type { Status } from '../protocol.ts';
@@ -30,6 +32,14 @@ interface Props {
   readonly onShowAll: () => void;
 }
 
+/** Why "Fits now" is empty, in the player's words. */
+const EMPTY_TEXT: Readonly<Record<Exclude<EmptyReason, 'no-takes'>, string>> = {
+  'no-sim': 'Waiting for the simulator. Takes fit what the aircraft is doing once a flight loads.',
+  'no-flight': 'Load a flight: Fits now lists the takes that suit what the aircraft is doing.',
+  'nothing-fits':
+    "Nothing fits what the aircraft is doing right now. All takes says why each one can't play.",
+};
+
 /** The library, grouped by where each take works. */
 export function TakeList({
   entries,
@@ -47,17 +57,19 @@ export function TakeList({
 }: Props) {
   const groups = groupEntries(entries, status, onlyPlayable);
   if (groups.length === 0) {
-    return onlyPlayable ? (
+    const reason = emptyReason(status, onlyPlayable);
+    if (reason === 'no-takes') {
+      return (
+        <p class="sd-empty">No takes for this aircraft yet. Shape one, or import a share code.</p>
+      );
+    }
+    return (
       <div class="sd-empty">
-        <p class="sd-empty-text">
-          Nothing fits what the aircraft is doing right now. All takes says why each one can't play.
-        </p>
+        <p class="sd-empty-text">{EMPTY_TEXT[reason]}</p>
         <button type="button" class="sd-btn sd-btn--secondary" onClick={onShowAll}>
           Show all takes
         </button>
       </div>
-    ) : (
-      <p class="sd-empty">No takes for this aircraft yet. Shape one, or import a share code.</p>
     );
   }
   const playingId = status?.playing?.takeId;

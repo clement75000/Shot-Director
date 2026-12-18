@@ -53,6 +53,16 @@ export function groupOf(take: Take): Group {
   return 'anywhere';
 }
 
+/** Why the library lists nothing: the "Fits now" filter needs a flight before anything fits. */
+export type EmptyReason = 'no-sim' | 'no-flight' | 'nothing-fits' | 'no-takes';
+
+export function emptyReason(status: Status | null, onlyPlayable: boolean): EmptyReason {
+  if (!onlyPlayable) return 'no-takes';
+  if (!status?.sim.connected) return 'no-sim';
+  if (!status.aircraft) return 'no-flight';
+  return 'nothing-fits';
+}
+
 /** Whether a take can play now, and if not, a short reason for the player. */
 export function availability(take: Take, status: Status | null): Availability {
   if (!status) return { playable: false, reason: 'Waiting for the Shot Director module.' };
