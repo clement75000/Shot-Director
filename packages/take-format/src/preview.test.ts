@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { length3 } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
 import { guardMessage, takeGuards, traceTake, type TakeTrace } from './preview.ts';
+import { BUILT_IN_TAKES } from './shaped-presets.ts';
 import type { Take } from './schema.ts';
 import { DEFAULT_SHAPE_SIZE, TEMPLATE_BY_ID, initialValues, shapeTake } from './templates.ts';
 
@@ -127,6 +128,20 @@ describe('takeGuards', () => {
     expect(guards(take)).toEqual([]);
   });
 
+  it('brings a fixed camera laid out past the ring closer, keeping its side', () => {
+    // Found live on the A32NX in MSFS 2020: with a 45 m ring, Strip side started past it.
+    const strip = BUILT_IN_TAKES.find((t) => t.id === 'ga-strip-side');
+    if (!strip) throw new Error('no ga-strip-side');
+    const trace = traceTake(strip, {
+      aircraft: A320,
+      groundSpeedKt: 10,
+      maxDistanceM: 45,
+    });
+    const first = trace.shots[0]?.points[0];
+    expect(first && length3(first)).toBeCloseTo(45 * 0.9, 0);
+    expect(trace.endsBecause).not.toBe('ring');
+  });
+
   it('says nothing when the aircraft rolls past a fixed camera out to the ring', () => {
     // Found live on the A32NX in MSFS 2020: Strip side at taxi speed said "Ended early", although
     // the aircraft had gone by, which is the whole shot.
@@ -146,7 +161,7 @@ describe('takeGuards', () => {
         {
           kind: 'fixed',
           durationSec: 10,
-          anchor: { ahead: 80, side: 10, up: 2, aboveGround: true },
+          anchor: { ahead: 10, side: 80, up: 2, aboveGround: true },
         },
       ],
     };

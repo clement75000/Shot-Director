@@ -172,7 +172,16 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             const Anchor& a = shot.anchor;
             const double distance = a.hasAhead ? a.ahead * f.z + f.shiftZ : pose.groundSpeedKt * kKt * a.aheadSec;
             const double height = a.aboveGround ? a.up - pose.altitudeAboveGround : a.up * f.y;
-            anchors_[index] = toWorld(pose, Vec3{a.side * f.x, height, distance});
+            // Within the ring: farther out, it comes closer along the axis (evaluator.ts, fixedAnchor).
+            const double x = a.side * f.x;
+            const double reach = options_.maxDistanceM * kFixedStartOfRing;
+            const double room = reach * reach - x * x - height * height;
+            double z = distance;
+            if (std::hypot(x, height, distance) > reach && room > 0) {
+                const double sign = distance > 0 ? 1.0 : (distance < 0 ? -1.0 : 0.0);
+                z = sign * std::min(std::abs(distance), std::sqrt(room));
+            }
+            anchors_[index] = toWorld(pose, Vec3{x, height, z});
             anchorValid_[index] = 1;
         }
     }

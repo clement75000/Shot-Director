@@ -11,6 +11,8 @@ namespace sd {
 
 constexpr double kMinAboveGroundM = 1.5;
 constexpr double kDefaultMaxDistanceM = 55.0;
+// A fixed camera starts within this share of the LOD ring (evaluator.ts, FIXED_START_OF_RING).
+constexpr double kFixedStartOfRing = 0.9;
 // The aircraft's outline, which a fixed camera may not enter (evaluator.ts, OUTLINE_MARGIN_M…).
 constexpr double kOutlineMarginM = 1.0;
 constexpr double kOutlineHeightOfLength = 0.2;

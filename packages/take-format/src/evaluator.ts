@@ -36,6 +36,12 @@ export const MIN_ABOVE_GROUND_M = 1.5;
  */
 export const DEFAULT_MAX_DISTANCE_M = 55;
 /**
+ * A fixed camera starts within this share of the LOD ring: one laid out farther is brought closer
+ * along the aircraft's axis, keeping its distance to the side. Found live on the A32NX in MSFS 2020:
+ * with a 45 m ring, Strip side and Taxi roadside started past it and ended at once.
+ */
+export const FIXED_START_OF_RING = 0.9;
+/**
  * How close a fixed camera may come to the aircraft's outline before the take ends. Found live on
  * the A32NX in MSFS 2020: the roadside camera ended up under the engine when the aircraft turned
  * towards it while taxiing.
@@ -266,15 +272,30 @@ function shotPosition(
   }
 }
 
-/** Lays out a fixed shot's world point from the aircraft as it is when the shot starts. */
-function fixedAnchor(shot: CameraShot, f: Fit, pose: Pose): WorldPoint | null {
+/**
+ * Lays out a fixed shot's world point from the aircraft as it is when the shot starts, within the
+ * ring: farther out, it comes closer along the aircraft's axis (its side and height stay).
+ */
+function fixedAnchor(
+  shot: CameraShot,
+  f: Fit,
+  pose: Pose,
+  maxDistanceM: number,
+): WorldPoint | null {
   if (shot.kind !== 'fixed') return null;
   const { ahead, aheadSec, side, up, aboveGround } = shot.anchor;
   const distance =
     ahead !== undefined ? ahead * f.z + f.shiftZ : pose.groundSpeedKt * KT * (aheadSec ?? 0);
   // A camera on a tripod keeps its height; one placed from the aircraft scales with it.
   const height = aboveGround ? up - pose.altitudeAboveGround : up * f.y;
-  return toWorld(pose, [side * f.x, height, distance]);
+  const x = side * f.x;
+  const reach = maxDistanceM * FIXED_START_OF_RING;
+  const room = reach * reach - x * x - height * height;
+  const z =
+    Math.hypot(x, height, distance) > reach && room > 0
+      ? Math.sign(distance) * Math.min(Math.abs(distance), Math.sqrt(room))
+      : distance;
+  return toWorld(pose, [x, height, z]);
 }
 
 /**
@@ -364,7 +385,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
           view: { type: shot.view.type, index: shot.view.index },
         };
       }
-      if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose));
+      if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose, maxDistance));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
       const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);

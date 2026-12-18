@@ -105,6 +105,9 @@ live (its ADR-0024):
 - When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
   the view keys do nothing while a take plays (spike S7), so this guards against anything else
   that changes the camera; Stop is the player's way back.
+- A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
+  aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
+  roadside started past it on the A32NX and ended at once).
 - When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
   take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
   way before its time.
