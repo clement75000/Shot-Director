@@ -135,9 +135,13 @@ its Camera API, S7 with its input events.
 - ✅ **More built-in takes** (40 in all, instead of launch packs: a pack only helps to share, and
   every player already has these): 12 takes made with the Shape templates and a sequence, for the
   departure, light aircraft and air to air (`SHAPED_PRESETS` in take-format). Tests keep every
-  take inside the LOD ring and clear of the fuselage on a Cessna and an A320. Gate quarter, Ramp
-  crane and Propeller played live on the A32NX in MSFS 2020, 2026-12-18; the taxi and flight
-  takes are not tried yet.
+  take inside the LOD ring and clear of the fuselage on a Cessna and an A320. All 40 have now
+  played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
+  departure from Athens to FL270, each started by the aircraft's state through the client data
+  API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
+  the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out. A fixed camera
+  also starts inside the player's LOD ring now, and a pass-by that reaches the ring ends as
+  finished, without a message. All checked live the same day.
 - 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
   views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
   screenshots, and the public release.

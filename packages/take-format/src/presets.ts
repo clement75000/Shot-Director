@@ -225,14 +225,15 @@ export const PRESETS: readonly Take[] = [
   preset({
     id: 'taxi-roadside',
     title: 'Taxiway roadside',
-    description: 'A low camera beside the taxiway: the aircraft rolls past it, 20 m away.',
+    description: 'A low camera beside the taxiway: the aircraft rolls past it, 24 m away.',
     tags: ['ground', 'taxi'],
     when: { onGround: true, minGroundSpeedKt: 6, maxGroundSpeedKt: 30 },
     shots: [
       {
         kind: 'fixed',
         durationSec: 14,
-        anchor: { ahead: 40, side: 20, up: 1.6, aboveGround: true },
+        // 6 m past an A320's wingtip: at 20 m a gentle turn towards it brought the wing over it.
+        anchor: { ahead: 40, side: 24, up: 1.6, aboveGround: true },
         look: target([0, 2, 0]),
       },
     ],

@@ -184,5 +184,7 @@ export function endMessage(reason: EndReason, message?: string): string | null {
       return message ?? 'Something went wrong in the Shot Director module.';
     case 'outOfRing':
       return 'Ended early: the aircraft went past the LOD ring. You can set the ring in Shape.';
+    case 'tooClose':
+      return 'Ended early: the aircraft came up to the camera, which would have gone inside it.';
   }
 }

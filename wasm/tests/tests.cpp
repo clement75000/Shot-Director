@@ -152,6 +152,14 @@ void testGolden() {
                 continue;
             }
             CHECK(f.shot == static_cast<int>(expected->get("shot")->asNumber()));
+            if (expected->get("kind")->asString() == "tooClose") {
+                CHECK(f.kind == Frame::Kind::TooClose);
+                continue;
+            }
+            if (expected->get("kind")->asString() == "passed") {
+                CHECK(f.kind == Frame::Kind::Passed);
+                continue;
+            }
             if (expected->get("kind")->asString() == "view") {
                 CHECK(f.kind == Frame::Kind::View);
                 const JsonValue* view = expected->get("view");
@@ -345,6 +353,54 @@ void testDirectorOutOfRing() {
         CHECK(std::string(endReasonName(EndReason::OutOfRing)) == "outOfRing");
         CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
     }
+    {
+        Director d;  // the aircraft rolls 60 m past the camera: the shot is over, not lost
+        d.play(takeOf(kFixedTake), RunOptions{}, kCockpit, 0);
+        out.clear();
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        Pose by = kParked;  // 20 m on: the camera is behind, 45 m out
+        const WorldPoint b = toWorld(kParked, Vec3{0, 0, 20});
+        by.latitude = b.latitude;
+        by.longitude = b.longitude;
+        d.onFrame(3, 3, by, kOurs, out);
+        CHECK(d.playing());
+        Pose past = kParked;
+        const WorldPoint p = toWorld(kParked, Vec3{0, 0, 60});
+        past.latitude = p.latitude;
+        past.longitude = p.longitude;
+        d.onFrame(4, 4, past, kOurs, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    }
+}
+
+void testDirectorTooClose() {
+    g_test = "director: a fixed camera the aircraft reaches ends the take";
+    std::vector<SimCommand> out;
+    // 6 m right of the reference and 2 m ahead: under an A320's right engine.
+    const char* kUnderEngine =
+        R"({"format":"shot-director/take","version":2,"id":"engine-cam","title":"Engine cam","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},)"
+        R"("shots":[{"kind":"fixed","durationSec":8,"anchor":{"ahead":2,"side":6,"up":1,"aboveGround":true}}]})";
+    Director d;
+    d.play(takeOf(kUnderEngine), RunOptions{}, kCockpit, 0);
+    d.onFrame(0, 0, kParked, kCockpit, out);
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::TooClose);
+    CHECK(std::string(endReasonName(EndReason::TooClose)) == "tooClose");
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
+
+    Outline o;  // the same rules as evaluator.ts
+    o.spanM = 35.8;
+    o.lengthM = 37.6;
+    o.noseM = 18;
+    o.halfHeightM = 7.52;
+    CHECK(insideOutline(Vec3{6, -2, 2}, o));
+    CHECK(insideOutline(Vec3{0, 0, 18.5}, o));
+    CHECK(insideOutline(Vec3{5, 1, -17}, o));
+    CHECK(!insideOutline(Vec3{16, -1.5, 14}, o));
+    CHECK(!insideOutline(Vec3{20, -1.5, -4}, o));
+    CHECK(!insideOutline(Vec3{6, 20, 2}, o));
 }
 
 void testDirectorViews() {
@@ -1021,6 +1077,7 @@ int main() {
     testDirectorViewPicked();
     testDirectorNotShown();
     testDirectorOutOfRing();
+    testDirectorTooClose();
     testDirectorViews();
     testDirectorModeChange();
     testDirectorReplace();

@@ -1,5 +1,12 @@
 import { EARTH_RADIUS_M, KT, RAD, length3, type Pose, type Vec3 } from './geometry.ts';
-import { DEFAULT_MAX_DISTANCE_M, createRun, fitTo, type AircraftSize } from './evaluator.ts';
+import {
+  DEFAULT_MAX_DISTANCE_M,
+  FUSELAGE_RADIUS_OF_SPAN,
+  MIN_FUSELAGE_RADIUS_M,
+  createRun,
+  fitTo,
+  type AircraftSize,
+} from './evaluator.ts';
 import type { Take } from './schema.ts';
 
 /**
@@ -35,6 +42,11 @@ export interface TakeTrace {
   readonly durationSec: number;
   /** When the take ends early (a fixed camera lost the aircraft); `null` when it plays out. */
   readonly endsAtSec: number | null;
+  /**
+   * Why it ends early: the aircraft left the LOD ring, it reached a fixed camera, or it went past
+   * one out to the ring (the shot is over: no guard).
+   */
+  readonly endsBecause: 'ring' | 'tooClose' | 'passed' | null;
 }
 
 /** At most this many samples, whatever the take's length. */
@@ -87,12 +99,14 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
   const step = Math.max(MIN_STEP_SEC, durationSec / MAX_SAMPLES);
   const byShot = new Map<number, Vec3[]>();
   let endsAtSec: number | null = null;
+  let endsBecause: TakeTrace['endsBecause'] = null;
   for (let i = 0; ; i++) {
     // The last sample sits just before the end: at the end itself the take is over.
     const t = Math.min(i * step, durationSec - 1e-6);
     const frame = run.frame(t, straightPose(t, speed, aboveGround));
-    if (!frame) {
+    if (!frame || frame.kind === 'tooClose' || frame.kind === 'passed') {
       endsAtSec = t;
+      endsBecause = frame ? frame.kind : 'ring';
       break;
     }
     if (frame.kind === 'camera') {
@@ -113,7 +127,7 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
         : null;
     return [{ shot: index, points, target }];
   });
-  return { shots, durationSec, endsAtSec };
+  return { shots, durationSec, endsAtSec, endsBecause };
 }
 
 /**
@@ -125,12 +139,10 @@ export type Guard =
   | { readonly kind: 'beyondRing'; readonly distanceM: number; readonly ringM: number }
   /** A fixed camera loses the aircraft at the ring, so the take ends before its time. */
   | { readonly kind: 'endsEarly'; readonly atSec: number; readonly ringM: number }
+  /** The aircraft reaches a fixed camera, so the take ends before its time. */
+  | { readonly kind: 'reachesCamera'; readonly atSec: number }
   /** The camera passes through the fuselage (6DOF cameras have no collision). */
   | { readonly kind: 'throughAircraft' };
-
-/** How close to the fuselage's centre line counts as inside it: a share of the wingspan. */
-const FUSELAGE_RADIUS_OF_SPAN = 0.06;
-const MIN_FUSELAGE_RADIUS_M = 0.6;
 
 /** Distance from `p` to the fuselage's centre line, from the tail to the nose. */
 function fromFuselage([x, y, z]: Vec3, noseM: number, lengthM: number): number {
@@ -145,8 +157,16 @@ export function takeGuards(
   maxDistanceM: number = DEFAULT_MAX_DISTANCE_M,
 ): Guard[] {
   const guards: Guard[] = [];
-  if (trace.endsAtSec !== null && trace.endsAtSec < trace.durationSec - 0.5) {
-    guards.push({ kind: 'endsEarly', atSec: trace.endsAtSec, ringM: maxDistanceM });
+  if (
+    trace.endsAtSec !== null &&
+    trace.endsAtSec < trace.durationSec - 0.5 &&
+    trace.endsBecause !== 'passed'
+  ) {
+    guards.push(
+      trace.endsBecause === 'tooClose'
+        ? { kind: 'reachesCamera', atSec: trace.endsAtSec }
+        : { kind: 'endsEarly', atSec: trace.endsAtSec, ringM: maxDistanceM },
+    );
   }
   const points = trace.shots.flatMap((s) => s.points);
   const farthest = points.reduce((max, p) => Math.max(max, length3(p)), 0);
@@ -169,6 +189,10 @@ export function guardMessage(guard: Guard): string {
       return guard.atSec < 0.5
         ? `Starts more than ${String(guard.ringM)} m from the aircraft, so it would end at once.`
         : `The aircraft leaves the ${String(guard.ringM)} m ring after ${String(Math.round(guard.atSec))} s, and the take ends there.`;
+    case 'reachesCamera':
+      return guard.atSec < 0.5
+        ? 'Starts inside the aircraft, so it would end at once.'
+        : `The aircraft reaches the camera after ${String(Math.round(guard.atSec))} s, and the take ends there.`;
     case 'throughAircraft':
       return 'Passes through the aircraft: the camera has no collision.';
   }

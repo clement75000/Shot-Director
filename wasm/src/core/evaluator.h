@@ -11,6 +11,18 @@ namespace sd {
 
 constexpr double kMinAboveGroundM = 1.5;
 constexpr double kDefaultMaxDistanceM = 55.0;
+// A fixed camera starts within this share of the LOD ring (evaluator.ts, FIXED_START_OF_RING).
+constexpr double kFixedStartOfRing = 0.9;
+// The aircraft's outline, which a fixed camera may not enter (evaluator.ts, OUTLINE_MARGIN_M…).
+constexpr double kOutlineMarginM = 1.0;
+constexpr double kOutlineHeightOfLength = 0.2;
+constexpr double kMinOutlineHeightM = 2.0;
+constexpr double kFuselageRadiusOfSpan = 0.06;
+constexpr double kMinFuselageRadiusM = 0.6;
+constexpr double kWingFromTailOfLength = 0.25;
+constexpr double kWingFromNoseOfLength = 0.3;
+constexpr double kTailplaneOfSpan = 0.2;
+constexpr double kTailplaneOfLength = 0.2;
 constexpr double kFitScaleMin = 0.1;
 constexpr double kFitScaleMax = 4.0;
 constexpr double kHoldMinSec = 2.0;
@@ -40,6 +52,14 @@ struct AircraftSize {
     Points points;     // its engines, as the module reads them
 };
 
+/** The aircraft flown now: fuselage, wing band and tailplane, as boxes (evaluator.ts, Outline). */
+struct Outline {
+    double spanM = 0;
+    double lengthM = 0;
+    double noseM = 0;
+    double halfHeightM = 0;
+};
+
 /** How a take's positions map onto the aircraft flown now: {x·x, y·y, z·z + shiftZ} (evaluator.ts, Fit). */
 struct FitTransform {
     double x = 1;
@@ -58,7 +78,9 @@ struct RunOptions {
 };
 
 struct Frame {
-    enum class Kind { None, Camera, View };
+    // TooClose: a fixed camera the aircraft reaches (6DOF has no collision); the take ends there.
+    // Passed: a fixed camera the aircraft has gone past, out at the LOD ring: the shot is over.
+    enum class Kind { None, Camera, View, TooClose, Passed };
     Kind kind = Kind::None;
     int shot = -1;
     Vec3 position;  // aircraft frame, from the reference point
@@ -76,6 +98,10 @@ void lookAt(const Vec3& from, const Vec3& to, double& pitch, double& heading);
 Vec3 spline(const std::vector<Vec3>& keys, double u);
 
 FitTransform fitTo(const Fit& fit, bool hasAircraft, const AircraftSize& aircraft);
+/** The flown aircraft's outline: what the module measured, else the take's own aircraft fitted. */
+Outline aircraftOutline(const Fit& fit, const FitTransform& f, bool hasAircraft, const AircraftSize& aircraft);
+/** Whether `p` (aircraft frame) is within the margin of the outline. */
+bool insideOutline(const Vec3& p, const Outline& o);
 double shotDurationSec(const Take& take, const Shot& shot, bool hasHold, double holdSec);
 
 class Run {
@@ -94,10 +120,12 @@ private:
     Take take_;
     RunOptions options_;
     FitTransform fit_;
+    Outline outline_;
     double duration_ = 0;
     std::vector<double> durations_;
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
+    std::vector<char> passed_;  // the fixed shots that had the camera behind the aircraft, in the ring
     std::vector<WorldPoint> anchors_;
 
     /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */

@@ -105,8 +105,17 @@ live (its ADR-0024):
 - When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
   the view keys do nothing while a take plays (spike S7), so this guards against anything else
   that changes the camera; Stop is the player's way back.
-- When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
-  ends and the view comes back (`outOfRing`).
+- A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
+  aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
+  roadside started past it on the A32NX and ended at once).
+- When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
+  take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
+  way before its time.
+- When a fixed camera loses the aircraft at the LOD ring otherwise (it starts out there, or the
+  aircraft turns away before reaching it), the take ends and the view comes back (`outOfRing`).
+- When the aircraft comes up to a fixed camera (within 1 m of its fuselage, wings or tailplane,
+  as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
+  2020: turning while taxiing brought the roadside camera under the engine.
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
   watched for 1.5 s: written again on the first frame of the new mode, then at once on any frame
   that reads another view of that mode (at most 3 times). Measured on screen (A32NX, MSFS 2020):
@@ -180,7 +189,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
               "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose" } | null
 }
 ```
 
