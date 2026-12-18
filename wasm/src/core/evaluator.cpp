@@ -142,6 +142,7 @@ Run::Run(const Take& take, const RunOptions& options) : take_(take), options_(op
     for (double d : durations_) duration_ += d;
     anchorSet_.assign(take_.shots.size(), 0);
     anchorValid_.assign(take_.shots.size(), 0);
+    shown_.assign(take_.shots.size(), 0);
     anchors_.assign(take_.shots.size(), WorldPoint{});
 }
 
@@ -194,11 +195,17 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             break;
     }
     if (shot.kind == ShotKind::Fixed) {
-        if (std::hypot(raw.x, raw.y, raw.z) > options_.maxDistanceM) return Frame{};
+        if (std::hypot(raw.x, raw.y, raw.z) > options_.maxDistanceM) {
+            // Behind the aircraft after showing it: it rolled or flew past, as the shot meant.
+            if (!shown_[index] || !(raw.z < 0)) return Frame{};
+            out.kind = Frame::Kind::Passed;
+            return out;
+        }
         if (insideOutline(raw, outline_)) {
             out.kind = Frame::Kind::TooClose;
             return out;
         }
+        shown_[index] = 1;
     }
     const double ground = (shot.kind == ShotKind::Path && shot.fromGround) ? -pose.altitudeAboveGround : 0;
     const double floor = -pose.altitudeAboveGround + options_.minAboveGroundM;

@@ -156,6 +156,10 @@ void testGolden() {
                 CHECK(f.kind == Frame::Kind::TooClose);
                 continue;
             }
+            if (expected->get("kind")->asString() == "passed") {
+                CHECK(f.kind == Frame::Kind::Passed);
+                continue;
+            }
             if (expected->get("kind")->asString() == "view") {
                 CHECK(f.kind == Frame::Kind::View);
                 const JsonValue* view = expected->get("view");
@@ -348,6 +352,20 @@ void testDirectorOutOfRing() {
         CHECK(!d.playing() && d.lastEnd()->reason == EndReason::OutOfRing);
         CHECK(std::string(endReasonName(EndReason::OutOfRing)) == "outOfRing");
         CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
+    }
+    {
+        Director d;  // the aircraft rolls 60 m past the camera: the shot is over, not lost
+        d.play(takeOf(kFixedTake), RunOptions{}, kCockpit, 0);
+        out.clear();
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        Pose past = kParked;
+        const WorldPoint p = toWorld(kParked, Vec3{0, 0, 60});
+        past.latitude = p.latitude;
+        past.longitude = p.longitude;
+        d.onFrame(4, 4, past, kOurs, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
     }
 }
 

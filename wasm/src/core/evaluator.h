@@ -77,7 +77,8 @@ struct RunOptions {
 
 struct Frame {
     // TooClose: a fixed camera the aircraft reaches (6DOF has no collision); the take ends there.
-    enum class Kind { None, Camera, View, TooClose };
+    // Passed: a fixed camera the aircraft has gone past, out at the LOD ring: the shot is over.
+    enum class Kind { None, Camera, View, TooClose, Passed };
     Kind kind = Kind::None;
     int shot = -1;
     Vec3 position;  // aircraft frame, from the reference point
@@ -122,6 +123,7 @@ private:
     std::vector<double> durations_;
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
+    std::vector<char> shown_;  // the fixed shots that have shown the aircraft
     std::vector<WorldPoint> anchors_;
 
     /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */

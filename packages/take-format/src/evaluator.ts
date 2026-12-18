@@ -109,7 +109,12 @@ export type Frame =
       readonly view: Pick<Extract<Shot, { kind: 'view' }>['view'], 'type' | 'index'>;
     }
   /** A fixed camera that the aircraft reaches (6DOF has no collision): the take ends here. */
-  | { readonly kind: 'tooClose'; readonly shot: number };
+  | { readonly kind: 'tooClose'; readonly shot: number }
+  /**
+   * A fixed camera the aircraft has gone past, now out at the LOD ring: the shot is over, so the
+   * take ends as if finished. (`null` before its time is up means it lost the aircraft otherwise.)
+   */
+  | { readonly kind: 'passed'; readonly shot: number };
 
 export interface Run {
   readonly take: Take;
@@ -333,6 +338,8 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const anchors = new Map<number, WorldPoint | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
+  /** The fixed shots that have shown the aircraft. */
+  const shown = new Set<number>();
   return {
     take,
     durationSec,
@@ -362,8 +369,12 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
       const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
       if (shot.kind === 'fixed') {
-        if (length3(raw) > maxDistance) return null;
+        if (length3(raw) > maxDistance) {
+          // Behind the aircraft after showing it: it rolled or flew past, as the shot meant.
+          return shown.has(index) && raw[2] < 0 ? { kind: 'passed', shot: index } : null;
+        }
         if (insideOutline(raw, outline)) return { kind: 'tooClose', shot: index };
+        shown.add(index);
       }
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;

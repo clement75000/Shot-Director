@@ -205,6 +205,10 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
         end(EndReason::TooClose, true, wallSec, &out);
         return;
     }
+    if (f.kind == Frame::Kind::Passed) {
+        end(EndReason::Finished, true, wallSec, &out);
+        return;
+    }
     if (f.kind == Frame::Kind::None) {
         // Before its time is up, only a fixed camera past the LOD ring gives no frame.
         end(elapsed_ < run_->durationSec() ? EndReason::OutOfRing : EndReason::Finished, true, wallSec, &out);

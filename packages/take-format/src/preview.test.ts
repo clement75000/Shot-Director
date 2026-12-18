@@ -127,12 +127,16 @@ describe('takeGuards', () => {
     expect(guards(take)).toEqual([]);
   });
 
-  it('warns when a fixed camera loses the aircraft before the end', () => {
+  it('says nothing when the aircraft rolls past a fixed camera out to the ring', () => {
+    // Found live on the A32NX in MSFS 2020: Strip side at taxi speed said "Ended early", although
+    // the aircraft had gone by, which is the whole shot.
     const roadside = TEMPLATE_BY_ID.get('roadside');
     if (!roadside) throw new Error('no roadside');
     const take = shapeTake(roadside, initialValues(roadside, A320), A320, { id: 'r', title: 'R' });
-    const [guard] = guards(take, 20);
-    expect(guard?.kind).toBe('endsEarly');
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 20 });
+    expect(trace.endsBecause).toBe('passed');
+    expect(trace.endsAtSec).toBeLessThan(trace.durationSec);
+    expect(takeGuards(trace, A320)).toEqual([]);
   });
 
   it('warns when a fixed camera starts outside the ring', () => {

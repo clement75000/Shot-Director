@@ -257,10 +257,22 @@ describe('createRun', () => {
       run.frame(5, { ...rolling, latitude: moved.latitude, longitude: moved.longitude }),
     );
     expect(later.position[2]).toBeCloseTo(10, 3);
-    // Far away: the shot ends.
+    // Far past it: the shot is over, as meant.
     const far = toWorld(rolling, [0, 0, 200]);
+    expect(run.frame(6, { ...rolling, latitude: far.latitude, longitude: far.longitude })).toEqual({
+      kind: 'passed',
+      shot: 0,
+    });
+  });
+
+  it('loses the aircraft, rather than seeing it pass, when it never came by', () => {
+    const run = createRun(preset('taxi-roadside'), {});
+    const rolling = { ...parked, groundSpeedKt: 15 };
+    expect(camera(run.frame(0, rolling)).position[2]).toBeCloseTo(40);
+    // Turned back and rolled away: the camera is still ahead of the aircraft, out past the ring.
+    const away = toWorld(rolling, [0, 0, -100]);
     expect(
-      run.frame(6, { ...rolling, latitude: far.latitude, longitude: far.longitude }),
+      run.frame(6, { ...rolling, latitude: away.latitude, longitude: away.longitude }),
     ).toBeNull();
   });
 

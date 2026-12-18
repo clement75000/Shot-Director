@@ -2,15 +2,16 @@
     <title>ICON_TOOLBAR_SHOT_DIRECTOR</title>
     <g id="HIGHLIGHT">
         <g fill="#000000" stroke="none">
+            <!-- The drawing stays inside 12..52 so the selected frame never touches it. -->
             <!-- camera body with two reels -->
-            <circle cx="20" cy="22" r="6"/>
-            <circle cx="35" cy="20" r="8"/>
-            <rect x="12" y="29" width="30" height="18" rx="3"/>
+            <circle cx="20" cy="20.4" r="4.8"/>
+            <circle cx="32" cy="18.8" r="6.4"/>
+            <rect x="13.6" y="26" width="24" height="14.4" rx="2.4"/>
             <!-- lens -->
-            <path d="M42 33 L54 27 L54 49 L42 43 Z"/>
+            <path d="M37.6 29.2 L47.2 24.4 L47.2 42 L37.6 37.2 Z"/>
             <!-- motion arc under the camera -->
-            <path d="M10 54 Q32 62 54 54 L54 57 Q32 65 10 57 Z"/>
-            <path d="M54 51 L60 55.5 L54 60 Z"/>
+            <path d="M12 46 Q29.6 52.4 47.2 46 L47.2 49 Q29.6 55.4 12 49 Z"/>
+            <path d="M47.2 43.6 L52 47.2 L47.2 50.8 Z"/>
         </g>
     </g>
 </svg>

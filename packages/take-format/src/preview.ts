@@ -42,8 +42,11 @@ export interface TakeTrace {
   readonly durationSec: number;
   /** When the take ends early (a fixed camera lost the aircraft); `null` when it plays out. */
   readonly endsAtSec: number | null;
-  /** Why it ends early: the aircraft left the LOD ring, or it reached a fixed camera. */
-  readonly endsBecause: 'ring' | 'tooClose' | null;
+  /**
+   * Why it ends early: the aircraft left the LOD ring, it reached a fixed camera, or it went past
+   * one out to the ring (the shot is over: no guard).
+   */
+  readonly endsBecause: 'ring' | 'tooClose' | 'passed' | null;
 }
 
 /** At most this many samples, whatever the take's length. */
@@ -101,9 +104,9 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
     // The last sample sits just before the end: at the end itself the take is over.
     const t = Math.min(i * step, durationSec - 1e-6);
     const frame = run.frame(t, straightPose(t, speed, aboveGround));
-    if (!frame || frame.kind === 'tooClose') {
+    if (!frame || frame.kind === 'tooClose' || frame.kind === 'passed') {
       endsAtSec = t;
-      endsBecause = frame ? 'tooClose' : 'ring';
+      endsBecause = frame ? frame.kind : 'ring';
       break;
     }
     if (frame.kind === 'camera') {
@@ -154,7 +157,11 @@ export function takeGuards(
   maxDistanceM: number = DEFAULT_MAX_DISTANCE_M,
 ): Guard[] {
   const guards: Guard[] = [];
-  if (trace.endsAtSec !== null && trace.endsAtSec < trace.durationSec - 0.5) {
+  if (
+    trace.endsAtSec !== null &&
+    trace.endsAtSec < trace.durationSec - 0.5 &&
+    trace.endsBecause !== 'passed'
+  ) {
     guards.push(
       trace.endsBecause === 'tooClose'
         ? { kind: 'reachesCamera', atSec: trace.endsAtSec }

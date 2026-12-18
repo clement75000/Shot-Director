@@ -105,8 +105,11 @@ live (its ADR-0024):
 - When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
   the view keys do nothing while a take plays (spike S7), so this guards against anything else
   that changes the camera; Stop is the player's way back.
-- When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
-  ends and the view comes back (`outOfRing`).
+- When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
+  take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
+  way before its time.
+- When a fixed camera loses the aircraft at the LOD ring otherwise (it starts out there, or the
+  aircraft turns away before reaching it), the take ends and the view comes back (`outOfRing`).
 - When the aircraft comes up to a fixed camera (within 1 m of its fuselage, wings or tailplane,
   as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
   2020: turning while taxiing brought the roadside camera under the engine.
