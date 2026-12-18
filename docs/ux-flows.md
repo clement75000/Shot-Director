@@ -27,9 +27,6 @@ already does.
    fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
    drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
    Engine templates on its size, and Wing view plays its left-window view.
-   The launch packs come with the add-on: their takes are listed with the presets, each with a
-   chip naming its pack ("Departure day", "Grass strip", "Air to air"). Like the presets they are
-   in every library, so they are neither shared, packed nor removed.
 2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
    progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
    card says "Status lost: Stop may not reach it".

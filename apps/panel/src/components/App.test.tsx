@@ -75,11 +75,11 @@ describe('App', () => {
     expect(screen.getAllByText('Only in flight.').length).toBeGreaterThan(0);
   });
 
-  it('lists the launch packs’ takes with their pack, built in like the presets', async () => {
+  it('lists the shaped presets like the others, with no chip', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     const row = screen.getByRole('button', { name: 'Play Gate quarter' }).closest('li')!;
-    expect(row.textContent).toContain('Departure day');
+    expect(row.querySelector('.sd-chip')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Share Gate quarter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove Gate quarter' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^All/ }));

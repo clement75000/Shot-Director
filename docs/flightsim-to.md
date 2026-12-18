@@ -10,8 +10,6 @@ in live flight, scaled to the aircraft you fly.
 
 - **40 ready-made takes** for the gate, the taxi, the takeoff and the cruise. Takes that don't fit
   right now are greyed out, with the reason.
-- **Three launch packs** among them: _Departure day_ (gate to climb), _Grass strip_ (for light
-  aircraft) and _Air to air_, with a sequence that glides from shot to shot.
 - **Any aircraft**: moves scale from a Cessna to a 747.
 - **Share codes**: paste a `SD1.` code from a friend and play their move.
 - **Safe camera**:

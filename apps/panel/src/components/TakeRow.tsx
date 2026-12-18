@@ -40,7 +40,7 @@ export function TakeRow({
   onShare,
 }: Props) {
   const { take } = entry;
-  const chip = entry.pack ?? CHIPS[entry.source];
+  const chip = CHIPS[entry.source];
   const reasonId = `sd-reason-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
   return (
     <li
