@@ -114,10 +114,14 @@ const GENERAL_AVIATION: readonly Take[] = [
   shaped({
     id: 'ga-strip-side',
     title: 'Strip side',
-    description: 'A camera in the grass beside the strip: the aircraft rolls past it.',
-    template: 'roadside',
-    size: SINGLE,
-    sliders: { distance: 7, height: 0.5, ahead: 9, duration: 10 },
+    // It was a roadside camera, the same shot as Runway edge once fitted to any aircraft.
+    description: 'Low behind the tail, falling back as the aircraft rolls away down the strip.',
+    template: 'chase',
+    // Made on the A320: a path behind a Cessna's tail lands inside a 747, 9 times longer (fits
+    // stop at 4 times).
+    size: AIRLINER,
+    sliders: { distance: 10, height: 0, pushIn: -80, duration: 10 },
+    when: { onGround: true, minGroundSpeedKt: 3 },
     tags: ['ground', 'taxi'],
   }),
   shaped({
@@ -174,6 +178,30 @@ const PUSH_IN = shaped({
   tags: ['air'],
 });
 
+/** Zoom-outs, made by distance: the simulator keeps the zoom of a 6DOF camera (ADR-0006). */
+const PULL_AWAY = shaped({
+  id: 'air-pull-away',
+  title: 'Pull away',
+  description: 'Close behind the tail, falling back as the aircraft draws away.',
+  template: 'chase',
+  size: AIRLINER,
+  sliders: { distance: 16, height: 2, pushIn: -70, duration: 16 },
+  when: IN_FLIGHT,
+  tags: ['air'],
+});
+const WIDE_PULL_BACK = shaped({
+  id: 'air-wide-pull-back',
+  title: 'Wide pull-back',
+  description:
+    'From just before the right engine, drawing back and out until the whole aircraft is in frame.',
+  template: 'engine',
+  size: AIRLINER,
+  side: 'right',
+  sliders: { distance: 3, pull: 30, height: 1, duration: 14 },
+  when: IN_FLIGHT,
+  tags: ['air', 'detail'],
+});
+
 /** The three above as one film, with a glide between them. */
 function showcase(): Take {
   const result = buildSequence({
@@ -194,7 +222,14 @@ function showcase(): Take {
   };
 }
 
-const AIR_TO_AIR: readonly Take[] = [PUSH_IN, FULL_CIRCLE, UNDER_PASS, showcase()];
+const AIR_TO_AIR: readonly Take[] = [
+  PUSH_IN,
+  FULL_CIRCLE,
+  UNDER_PASS,
+  showcase(),
+  PULL_AWAY,
+  WIDE_PULL_BACK,
+];
 
 export const SHAPED_PRESETS: readonly Take[] = [...DEPARTURE, ...GENERAL_AVIATION, ...AIR_TO_AIR];
 

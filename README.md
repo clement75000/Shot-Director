@@ -4,7 +4,7 @@
 toolbar, for any aircraft.** MSFS 2024 is the aim too, but it is not tested yet
 ([spikes](docs/spikes.md)).
 
-> Phase 1 (Play + Shape), before the private beta. The package plays the 40 built-in takes, shapes
+> Phase 1 (Play + Shape), before the private beta. The package plays the 42 built-in takes, shapes
 > your own and shares them. See [docs/roadmap.md](docs/roadmap.md) for what comes next, and
 > [docs/spikes.md](docs/spikes.md) for what is being checked in the simulators right now.
 

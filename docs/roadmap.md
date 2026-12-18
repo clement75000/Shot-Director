@@ -132,8 +132,8 @@ its Camera API, S7 with its input events.
 - ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
   `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
   (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
-- ✅ **More built-in takes** (40 in all, instead of launch packs: a pack only helps to share, and
-  every player already has these): 12 takes made with the Shape templates and a sequence, for the
+- ✅ **More built-in takes** (42 in all, instead of launch packs: a pack only helps to share, and
+  every player already has these): 14 takes made with the Shape templates and a sequence, for the
   departure, light aircraft and air to air (`SHAPED_PRESETS` in take-format). Tests keep every
   take inside the LOD ring and clear of the fuselage on a Cessna and an A320. All 40 have now
   played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
@@ -141,7 +141,10 @@ its Camera API, S7 with its input events.
   API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
   the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out. A fixed camera
   also starts inside the player's LOD ring now, and a pass-by that reaches the ring ends as
-  finished, without a message. All checked live the same day.
+  finished, without a message. All checked live the same day. Strip side was the same shot as
+  Runway edge once fitted, so it became a pull-back (Chase with a negative push-in, which the
+  template now allows), with two more in flight, Pull away and Wide pull-back: zoom-outs made by
+  distance (ADR-0006), also checked live.
 - 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
   views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
   screenshots, and the public release.
