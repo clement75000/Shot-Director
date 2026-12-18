@@ -155,7 +155,9 @@ its Camera API, S7 with its input events.
   nacelle. On the A320 the 26 drawn takes build exactly as drawn (golden vectors unchanged for
   them). Checked live on the DA62 in flight (2026-12-18): Wing view, Main gear, Fuselage dolly,
   Gear and belly, Head-on, Tail chase, Wide pull-back, Wingman and Fixed cuts all finished, framed
-  on the twin. Walk-around and Engine on the A32NX, parked, still to watch live.
+  on the twin. Walk-around and Engine, now from their templates on the A32NX too, played live
+  parked at the gate the same day: Engine from the fan back to the wing, Walk-around round the
+  tail and up the other side to the nose gear, both finished.
 - 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
   views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
   screenshots, and the public release.
