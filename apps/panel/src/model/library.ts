@@ -4,6 +4,7 @@ import {
   takeDurationSec,
   takeForAircraft,
   takeMismatch,
+  type SequenceStep,
   type ShapeValues,
   type Take,
   type TemplateId,
@@ -22,12 +23,26 @@ export interface ShapeRecipe {
   readonly values: ShapeValues;
 }
 
+/** One step of a sequence, with the name the editor lists it by. */
+export interface SequenceRecipeStep {
+  readonly label: string;
+  readonly step: SequenceStep;
+}
+
+/** How a sequence was made, so the player can open it in Sequence again, step by step. */
+export interface SequenceRecipe {
+  readonly steps: readonly SequenceRecipeStep[];
+  /** Seconds the camera glides between camera moves; 0 cuts. */
+  readonly blendSec: number;
+}
+
 export interface LibraryEntry {
   /** Unique in the library: source and take id. */
   readonly key: string;
   readonly source: TakeSource;
   readonly take: Take;
   readonly shape?: ShapeRecipe;
+  readonly sequence?: SequenceRecipe;
 }
 
 export type Availability =
@@ -41,11 +56,17 @@ export const GROUP_LABELS: Readonly<Record<Group, string>> = {
   anywhere: 'Anywhere',
 };
 
-export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): LibraryEntry => ({
+export const entry = (
+  source: TakeSource,
+  take: Take,
+  shape?: ShapeRecipe,
+  sequence?: SequenceRecipe,
+): LibraryEntry => ({
   key: `${source}:${take.id}`,
   source,
   take,
   ...(shape ? { shape } : {}),
+  ...(sequence ? { sequence } : {}),
 });
 
 /** The takes that come with the add-on: in every library, so neither saved, shared nor removed. */

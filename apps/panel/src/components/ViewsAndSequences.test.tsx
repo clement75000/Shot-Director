@@ -210,6 +210,46 @@ describe('Sequence', () => {
     expect(saved[0]?.take.when).toEqual({ onGround: true, maxGroundSpeedKt: 2 });
   });
 
+  it('opens a saved sequence again, step by step, and saves it in its place', async () => {
+    render(<App bridge={bridge} store={store} now={() => 1000} />);
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.a310);
+    });
+    await tick(300);
+    click('Shape a take');
+    click('Make a sequence of views and takes');
+    click('Add the Captain view (Pilot)');
+    click('Add a take');
+    click('Add Gate orbit');
+    click('Glide 2 s');
+    fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Boarding' } });
+    click('Save to my takes');
+    await tick(300);
+    const before = savedLibrary(store).load()[0];
+
+    click('Edit Boarding');
+    expect(screen.getByRole('region', { name: 'Edit Boarding' })).toBeTruthy();
+    expect(screen.getByText('1. Captain')).toBeTruthy();
+    expect(screen.getByText('2. Gate orbit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Glide 2 s' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    click('Move Gate orbit up');
+    click('Add the Right window view (Porthole 01)');
+    click('Save changes');
+    await tick(300);
+
+    const saved = savedLibrary(store).load();
+    expect(saved.map((e) => e.take.title)).toEqual(['Boarding']);
+    expect(saved[0]?.take.id).toBe(before?.take.id);
+    expect(saved[0]?.sequence?.steps.map((s) => s.label)).toEqual([
+      'Gate orbit',
+      'Captain',
+      'Right window',
+    ]);
+    expect(saved[0]?.sequence?.blendSec).toBe(2);
+  });
+
   it('removes steps, and needs one to play or save', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);

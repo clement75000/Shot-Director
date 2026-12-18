@@ -45,7 +45,9 @@ export function TakeRow({
   const reasonId = `sd-reason-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
   const canShare = shareable(entry);
   const canRemove = removable(entry);
-  const hasFoot = chip !== null || entry.shape !== undefined || canShare || canRemove;
+  // Shaped takes open in Shape again, sequences in Sequence.
+  const canEdit = entry.shape !== undefined || entry.sequence !== undefined;
+  const hasFoot = chip !== null || canEdit || canShare || canRemove;
   return (
     <li
       class={`sd-take${active ? ' sd-take--active' : ''}${availability.playable ? '' : ' sd-take--off'}`}
@@ -93,7 +95,7 @@ export function TakeRow({
           <div class="sd-take-foot">
             {chip && <span class="sd-chip">{chip}</span>}
             <span class="sd-take-actions">
-              {entry.shape && (
+              {canEdit && (
                 <button
                   type="button"
                   class="sd-btn sd-btn--row sd-btn--icon"

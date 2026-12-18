@@ -247,6 +247,11 @@ takes into one take:
   sequence adapts to other aircraft like any take.
 - **Glide** inserts a move from the end of one camera move to the start of the next; views and
   fixed cameras always cut.
+- A saved sequence keeps its steps in the panel's storage, so its **Edit** button opens it here
+  again: the steps in order, the title and the glide. Steps can be moved, removed and added, and
+  **Save changes** replaces it. A take added as a step is a copy, so changing the take later
+  doesn't change the sequence. An imported sequence (a file or a code) carries only its shots,
+  and has no Edit.
 - **Preview** plays it; **Save to my takes** adds it to the library. A sequence holds 64 shots at
   most, and its takes must be able to play together (ground or air, speeds, aircraft).
 
