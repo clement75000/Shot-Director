@@ -129,10 +129,11 @@ describe('takeGuards', () => {
   });
 
   it('brings a fixed camera laid out past the ring closer, keeping its side', () => {
-    // Found live on the A32NX in MSFS 2020: with a 45 m ring, Strip side started past it.
-    const strip = BUILT_IN_TAKES.find((t) => t.id === 'ga-strip-side');
-    if (!strip) throw new Error('no ga-strip-side');
-    const trace = traceTake(strip, {
+    // Found live on the A32NX in MSFS 2020: with a 45 m ring, Strip side (then a roadside camera
+    // made on a single) started past it. Runway edge starts at 46 m on this A320.
+    const edge = BUILT_IN_TAKES.find((t) => t.id === 'departure-runway-edge');
+    if (!edge) throw new Error('no departure-runway-edge');
+    const trace = traceTake(edge, {
       aircraft: A320,
       groundSpeedKt: 10,
       maxDistanceM: 45,

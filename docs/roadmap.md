@@ -132,15 +132,17 @@ its Camera API, S7 with its input events.
 - ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
   `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
   (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
-- ✅ **More built-in takes** (40 in all, instead of launch packs: a pack only helps to share, and
-  every player already has these): 12 takes made with the Shape templates and a sequence, for the
+- ✅ **More built-in takes** (42 in all, instead of launch packs: a pack only helps to share, and
+  every player already has these): 14 takes made with the Shape templates and a sequence, for the
   departure, light aircraft and air to air (`SHAPED_PRESETS` in take-format). Tests keep every
   take inside the LOD ring and clear of the fuselage on a Cessna and an A320. All 40 have now
   played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
   departure from Athens to FL270, each started by the aircraft's state through the client data
   API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
   the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out; both checked
-  live the same day.
+  live the same day. Strip side was the same shot as Runway edge once fitted, so it became a
+  pull-back (Chase with a negative push-in, which the template now allows), with two more in
+  flight, Pull away and Wide pull-back: zoom-outs made by distance (ADR-0006).
 - ⬜ Trailer and page (the flightsim.to copy is in [flightsim-to.md](flightsim-to.md)); public release.
 - ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.

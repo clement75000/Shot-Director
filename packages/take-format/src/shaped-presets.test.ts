@@ -62,8 +62,9 @@ describe('shaped presets', () => {
   });
 
   it('play the light-aircraft takes as made on a Cessna', () => {
-    const light = SHAPED_PRESETS.filter((t) => t.id.startsWith('ga-'));
-    expect(light).toHaveLength(4);
+    // Strip side is made on the A320: its path behind the tail would land inside a 747 otherwise.
+    const light = SHAPED_PRESETS.filter((t) => t.id.startsWith('ga-') && t.id !== 'ga-strip-side');
+    expect(light).toHaveLength(3);
     for (const take of light) {
       expect(fitTo(take.fit, CESSNA).x, take.id).toBeCloseTo(1, 1);
     }

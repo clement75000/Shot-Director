@@ -320,11 +320,13 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: 'chase',
     title: 'Chase',
-    description: 'Behind and above the tail, easing in towards it.',
+    description:
+      'Behind and above the tail, easing in towards it, or falling back from it with a negative push-in.',
     sliders: [
       { ...DISTANCE, min: 5, max: 200, initial: (s) => Math.round(big(s) * 0.8) },
       { ...HEIGHT, min: -20, max: 80, initial: (s) => Math.round(big(s) * 0.2) },
-      { id: 'pushIn', label: 'Push in', unit: '%', min: 0, max: 80, step: 5, initial: () => 40 },
+      // Below 0 the camera falls back: the aircraft pulls away from it (a zoom out, made by distance).
+      { id: 'pushIn', label: 'Push in', unit: '%', min: -80, max: 80, step: 5, initial: () => 40 },
       duration(14),
     ],
     when: {},
