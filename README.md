@@ -33,7 +33,9 @@ in-game toolbar, for any aircraft.**
 ## Install
 
 Unzip `shot-director-<version>.zip` into your Community folder, so you get
-`Community/shot-director/manifest.json`. App-Installer can do this for MSFS 2020 and 2024.
+`Community/shot-director/manifest.json`. Or install it with
+[App Installer](https://github.com/clement75000/App-Installer), which copies it into the Community
+folder of MSFS 2020 and 2024 and keeps it up to date.
 
 ## Repository
 

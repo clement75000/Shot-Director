@@ -23,15 +23,26 @@ in live flight, scaled to the aircraft you fly. Then make your own moves and sha
 - **Share**: every take, pack and aircraft measurement travels as a one-line `SD1.` code to paste
   in a chat, or as a file. Bundle your takes into a pack with a title and your name.
 - **Stop always gives your view back**, and the camera never goes under the ground.
-- Runs inside the simulator. No external app, and no cost while idle.
+- Plays inside the simulator, with no cost while idle. App Installer is only needed to install
+  and update it.
 
 ## Install
 
-Unzip into your Community folder, so you get `Community/shot-director/manifest.json`. Or install
-it with App-Installer. Open the toolbar and click the camera icon.
+The download is **App Installer**, which installs Shot Director and keeps it up to date.
+
+1. Unzip `app-installer-<version>-win-x64.zip` anywhere and run `App Installer.exe`. It adds
+   itself to the Start menu.
+2. Pick **Shot Director**, then **Install**. It copies the add-on into the Community folder of
+   each simulator it finds.
+3. Start the simulator, open the toolbar and click the camera icon.
+
+Updates show up in App Installer as **Update**, and you can go back to the previous version
+there. To install by hand instead, unzip `shot-director-<version>.zip` from the
+[GitHub releases](https://github.com/clement75000/Shot-Director/releases) into your Community
+folder, so you get `Community/shot-director/manifest.json`.
 
 To import take files (`.sdtake`, `.sdpack`), use **Import file…** on Shot Director's page in
-App-Installer, or copy them into the `Inbox` folder shown under Settings, then press **Import
+App Installer, or copy them into the `Inbox` folder shown under Settings, then press **Import
 Inbox files**.
 
 ## Tips
