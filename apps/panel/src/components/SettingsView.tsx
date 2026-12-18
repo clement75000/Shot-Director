@@ -167,7 +167,7 @@ export function SettingsView({
             </div>
             <button
               type="button"
-              class="sd-btn sd-btn--secondary"
+              class="sd-btn sd-btn--secondary sd-btn--ring-action"
               disabled={ringKey === null}
               onClick={onMeasure}
             >
@@ -181,7 +181,7 @@ export function SettingsView({
             </div>
             <button
               type="button"
-              class="sd-btn sd-btn--secondary"
+              class="sd-btn sd-btn--secondary sd-btn--ring-action"
               disabled={ringKey === null}
               aria-label="Name this aircraft’s views"
               onClick={onViews}

@@ -23,8 +23,9 @@ const CHIPS: Readonly<Record<LibraryEntry['source'], string | null>> = {
 };
 
 /**
- * One take: a big play button, its title and length, and why it can't play now. The player's own
- * takes can be opened in Shape again, theirs and imported ones shared and removed.
+ * One take: a big play button, its title and length, and why it can't play now. Under the text, a
+ * line says where the take came from and holds its actions: the player's own takes can be opened
+ * in Shape again, theirs and imported ones shared and removed.
  */
 export function TakeRow({
   entry,
@@ -42,6 +43,11 @@ export function TakeRow({
   const { take } = entry;
   const chip = CHIPS[entry.source];
   const reasonId = `sd-reason-${entry.key.replace(/[^a-z0-9-]/gi, '-')}`;
+  const canShare = shareable(entry);
+  const canRemove = removable(entry);
+  // Shaped takes open in Shape again, sequences in Sequence.
+  const canEdit = entry.shape !== undefined || entry.sequence !== undefined;
+  const hasFoot = chip !== null || canEdit || canShare || canRemove;
   return (
     <li
       class={`sd-take${active ? ' sd-take--active' : ''}${availability.playable ? '' : ' sd-take--off'}`}
@@ -66,11 +72,13 @@ export function TakeRow({
         )}
       </button>
       <div class="sd-take-text">
+        {/* Title, then badges and the length at the right edge: the same place on every row. */}
         <div class="sd-take-head">
           <span class="sd-take-title">{take.title}</span>
-          {chip && <span class="sd-chip">{chip}</span>}
+          {active && <span class="sd-chip sd-chip--on">Playing</span>}
           {fit && (
             <span class="sd-chip" title="Scaled to this aircraft">
+              <span class="sd-visually-hidden">Scaled to this aircraft: </span>
               {fit}
             </span>
           )}
@@ -83,44 +91,56 @@ export function TakeRow({
             {availability.reason}
           </span>
         )}
+        {hasFoot && (
+          <div class="sd-take-foot">
+            {chip && <span class="sd-chip">{chip}</span>}
+            <span class="sd-take-actions">
+              {canEdit && (
+                <button
+                  type="button"
+                  class="sd-btn sd-btn--row sd-btn--icon"
+                  aria-label={`Edit ${take.title}`}
+                  onClick={() => {
+                    onEdit(entry);
+                  }}
+                >
+                  <span class="sd-icon-edit" aria-hidden="true" />
+                </button>
+              )}
+              {canShare && (
+                <button
+                  type="button"
+                  class={`sd-btn sd-btn--row sd-btn--icon${sharing ? ' sd-btn--row-on' : ''}`}
+                  aria-label={`Share ${take.title}`}
+                  aria-expanded={sharing}
+                  onClick={() => {
+                    onShare(entry);
+                  }}
+                >
+                  <span class="sd-icon-share" aria-hidden="true">
+                    <span class="sd-icon-share-dot sd-icon-share-dot--from" />
+                    <span class="sd-icon-share-dot sd-icon-share-dot--up" />
+                    <span class="sd-icon-share-dot sd-icon-share-dot--down" />
+                  </span>
+                </button>
+              )}
+              {canRemove && (
+                // Kept apart from the routine actions: removing is the one that loses something.
+                <button
+                  type="button"
+                  class="sd-btn sd-btn--row sd-btn--icon sd-btn--remove"
+                  aria-label={`Remove ${take.title}`}
+                  onClick={() => {
+                    onRemove(entry);
+                  }}
+                >
+                  <span class="sd-icon-remove" aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          </div>
+        )}
       </div>
-      {entry.shape && (
-        <button
-          type="button"
-          class="sd-btn sd-btn--row"
-          aria-label={`Edit ${take.title}`}
-          onClick={() => {
-            onEdit(entry);
-          }}
-        >
-          Edit
-        </button>
-      )}
-      {shareable(entry) && (
-        <button
-          type="button"
-          class={`sd-btn sd-btn--row${sharing ? ' sd-btn--row-on' : ''}`}
-          aria-label={`Share ${take.title}`}
-          aria-expanded={sharing}
-          onClick={() => {
-            onShare(entry);
-          }}
-        >
-          Share
-        </button>
-      )}
-      {removable(entry) && (
-        <button
-          type="button"
-          class="sd-btn sd-btn--row"
-          aria-label={`Remove ${take.title}`}
-          onClick={() => {
-            onRemove(entry);
-          }}
-        >
-          <span class="sd-icon-remove" aria-hidden="true" />
-        </button>
-      )}
     </li>
   );
 }

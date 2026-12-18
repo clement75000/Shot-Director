@@ -3,19 +3,19 @@
 The market analysis puts making and sharing moves first. The first public release is therefore
 Play + Shape + Share, not Play alone.
 
-_Status as of 2026-12-13._ ✅ done · 🟡 in progress or partly done · ⬜ not started
+_Status as of 2026-12-18._ ✅ done · 🟡 in progress or partly done · ⬜ not started
 
 ## Overview
 
-| Phase                             | Status         | Content                                                                                                                                                                            | Exit criteria                                                                                                                                                                     |
-| --------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 Foundations**                 | 🟡 closing     | Spec, ADRs, repository, CI/CD, take format v1, presets, the module (6DOF + views), a minimal panel (Play + import), spikes                                                         | CI green, including the WASM build. Spikes S1–S12 run in both simulators and recorded in [spikes.md](spikes.md), with ADRs for the fallbacks taken                                |
-| **1 Play + Shape** (private beta) | 🟡 in progress | Fit by points of interest + calibration, guards, Shape templates with sliders and live preview, kill switch                                                                        | A new player makes a good orbit within a minute without help                                                                                                                      |
-| **2 Share → v1.0**                | 🟡 groundwork  | File import/export in the work folder, share-code export, packs, the format spec published, the npm package `@shot-director/take-format`, App-Installer folder tools, launch packs | Public release on flightsim.to and App-Installer's Stable channel; page, tutorial and showcase videos (YouTube + Shorts) by the `media:studio` skill (clement75000/Claude-Skills) |
-| **3 Compose**                     | ⬜             | Keyframe editor, timeline, scrub, live record, undo/redo, drafts                                                                                                                   | A creator can rebuild any preset in the editor                                                                                                                                    |
-| **4 Direct**                      | 🟡 started     | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                          | An armed sequence films a whole departure on its own                                                                                                                              |
-| **5 Remote Cockpit**              | 🟡 groundwork  | Remote Cockpit imports takes and plays them through the client data API (falls back to its own driver)                                                                             | A take made in Shot Director plays from the tablet                                                                                                                                |
-| Later                             | ⬜             | Community gallery; console through the Marketplace programme; the MSFS 2024 Camera API variant                                                                                     |                                                                                                                                                                                   |
+| Phase                             | Status         | Content                                                                                                                                                                                   | Exit criteria                                                                                                                                                                     |
+| --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 Foundations**                 | 🟡 closing     | Spec, ADRs, repository, CI/CD, take format v1, presets, the module (6DOF + views), a minimal panel (Play + import), spikes                                                                | CI green, including the WASM build. Spikes S1–S12 run in both simulators and recorded in [spikes.md](spikes.md), with ADRs for the fallbacks taken                                |
+| **1 Play + Shape** (private beta) | 🟡 in progress | Fit by points of interest + calibration, guards, Shape templates with sliders and live preview, kill switch                                                                               | A new player makes a good orbit within a minute without help                                                                                                                      |
+| **2 Share → v1.0**                | 🟡 groundwork  | File import/export in the work folder, share-code export, packs, the format spec published, the npm package `@shot-director/take-format`, App-Installer folder tools, more built-in takes | Public release on flightsim.to and App-Installer's Stable channel; page, tutorial and showcase videos (YouTube + Shorts) by the `media:studio` skill (clement75000/Claude-Skills) |
+| **3 Compose**                     | ⬜             | Keyframe editor, timeline, scrub, live record, undo/redo, drafts                                                                                                                          | A creator can rebuild any preset in the editor                                                                                                                                    |
+| **4 Direct**                      | 🟡 started     | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                                 | An armed sequence films a whole departure on its own                                                                                                                              |
+| **5 Remote Cockpit**              | 🟡 groundwork  | Remote Cockpit imports takes and plays them through the client data API (falls back to its own driver)                                                                                    | A take made in Shot Director plays from the tablet                                                                                                                                |
+| Later                             | ⬜             | Community gallery; console through the Marketplace programme; the MSFS 2024 Camera API variant                                                                                            |                                                                                                                                                                                   |
 
 ## Phase 0: Foundations — 🟡 closing
 
@@ -96,9 +96,9 @@ its Camera API, S7 with its input events.
   each aircraft's own views, Scan skips the seats the aircraft lacks (the simulator reports one for
   a frame before showing another, so a view must hold for a second), and stand-ins sit clear of
   nacelles and wing struts. Not yet tried in MSFS 2024.
-- ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view are drawn for the A320 family;
-  elsewhere they are rebuilt from the Shape templates on the flown aircraft's size (Wing view
-  plays its left-window view). Checked live on the A310 and the C208, 2026-12-15.
+- ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view were drawn for the A320 family
+  and rebuilt elsewhere (checked live on the A310 and the C208, 2026-12-15). Since 2026-12-18 every
+  built-in take is a recipe for any aircraft (Phase 2, "Built-in takes for the aircraft flown").
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.
@@ -132,7 +132,35 @@ its Camera API, S7 with its input events.
 - ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
   `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
   (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
-- ⬜ Launch packs, trailer and page; public release.
+- ✅ **More built-in takes** (42 in all, instead of launch packs: a pack only helps to share, and
+  every player already has these): 14 takes made with the Shape templates and a sequence, for the
+  departure, light aircraft and air to air (`SHAPED_PRESETS` in take-format). Tests keep every
+  take inside the LOD ring and clear of the fuselage on a Cessna and an A320. All 40 have now
+  played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
+  departure from Athens to FL270, each started by the aircraft's state through the client data
+  API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
+  the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out. A fixed camera
+  also starts inside the player's LOD ring now, and a pass-by that reaches the ring ends as
+  finished, without a message. All checked live the same day. Strip side was the same shot as
+  Runway edge once fitted, so it became a pull-back (Chase with a negative push-in, which the
+  template now allows), with two more in flight, Pull away and Wide pull-back: zoom-outs made by
+  distance (ADR-0006), also checked live.
+- ✅ **Built-in takes for the aircraft flown.** Every built-in take is a recipe, built in the panel
+  for the aircraft flown now from its size and engines, and recorded with that size as its fit, so
+  it plays as built: no fit clamp (4×) between a Cessna and a 747, and no take bound to the A320
+  family. A camera framing the whole aircraft keeps its angle round the middle, at a distance in
+  proportion to the aircraft's biggest dimension; a point on the airframe keeps its place across
+  the wingspan and along the length; Walk-around and Engine come from their templates everywhere,
+  finding the aircraft's engines; Wing view keeps clear of the fuselage side and above the near
+  nacelle. On the A320 the 26 drawn takes build exactly as drawn (golden vectors unchanged for
+  them). Checked live on the DA62 in flight (2026-12-18): Wing view, Main gear, Fuselage dolly,
+  Gear and belly, Head-on, Tail chase, Wide pull-back, Wingman and Fixed cuts all finished, framed
+  on the twin. Walk-around and Engine, now from their templates on the A32NX too, played live
+  parked at the gate the same day: Engine from the fan back to the wing, Walk-around round the
+  tail and up the other side to the nose gear, both finished.
+- 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
+  views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
+  screenshots, and the public release.
 - ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.
   - YouTube, 16:9: a **full tutorial** (5–15 min, chapters: playing takes, Shape, Measure,
@@ -149,10 +177,10 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
 
 ## Phase 4: Direct — 🟡 started
 
-- 🟡 **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
+- ✅ **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
   order, cut or glided, saved as one take that fits any aircraft. Previewed live on the A310
-  (views, a stand-in and a take, with a glide), 2026-12-15. Not yet: editing a saved sequence step
-  by step.
+  (views, a stand-in and a take, with a glide), 2026-12-15. A saved sequence opens again in
+  Sequence with **Edit**, step by step (2026-12-18); imported ones carry only their shots.
 - ⬜ Triggers, aircraft-rigid and world anchors, airport spots.
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork

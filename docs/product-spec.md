@@ -39,7 +39,11 @@ nothing should need a manual.
 - **Guards**, shown live in the editor:
   - the LOD ring (55 m by default; set per aircraft);
   - the ground floor (1.5 m);
-  - keys inside the aircraft's box, since the 6DOF camera has no collision.
+  - keys inside the aircraft's box, since the 6DOF camera has no collision;
+  - a fixed camera the aircraft reaches. While a take plays, the module ends it when the aircraft
+    comes within 1 m of a fixed camera: its outline is the fuselage, the wings and the tailplane,
+    as boxes. A turn while taxiing can bring the wing over a roadside camera, which the preview,
+    on a straight path, can't foresee.
 
 ## Sharing
 

@@ -10,7 +10,12 @@ import {
   type ViewRole,
 } from '@shot-director/take-format';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { availability, formatSeconds, type LibraryEntry } from '../model/library.ts';
+import {
+  availability,
+  formatSeconds,
+  type LibraryEntry,
+  type SequenceRecipe,
+} from '../model/library.ts';
 import { aircraftFromStatus } from '../model/shape.ts';
 import { ROLE_ORDER, currentViews, viewPlace } from '../model/views.ts';
 import type { Status } from '../protocol.ts';
@@ -24,8 +29,10 @@ interface Props {
   readonly entries: readonly LibraryEntry[];
   readonly maps: readonly ViewMap[];
   readonly holdSec: number;
+  /** A saved sequence to change, step by step; otherwise a new one. */
+  readonly editing?: LibraryEntry | null;
   readonly onPreview: (take: Take) => void;
-  readonly onSave: (take: Take) => void;
+  readonly onSave: (take: Take, sequence: SequenceRecipe) => void;
   readonly onClose: () => void;
   readonly now?: () => number;
 }
@@ -56,16 +63,22 @@ export function SequenceView({
   entries,
   maps,
   holdSec,
+  editing = null,
   onPreview,
   onSave,
   onClose,
   now = Date.now,
 }: Props) {
-  const [steps, setSteps] = useState<readonly Step[]>([]);
-  const [nextId, setNextId] = useState(1);
-  const [title, setTitle] = useState('My sequence');
+  const recipe = editing?.sequence;
+  const [steps, setSteps] = useState<readonly Step[]>(() =>
+    (recipe?.steps ?? []).map((s, i) => ({ id: i + 1, label: s.label, step: s.step })),
+  );
+  const [nextId, setNextId] = useState((recipe?.steps.length ?? 0) + 1);
+  const [title, setTitle] = useState(editing ? editing.take.title : 'My sequence');
   const [viewHold, setViewHold] = useState<ViewHold>('5');
-  const [blend, setBlend] = useState<Blend>('0');
+  const [blend, setBlend] = useState<Blend>(
+    BLENDS.find((b) => Number(b) === recipe?.blendSec) ?? '0',
+  );
   const [error, setError] = useState<string | null>(null);
   useEffect(
     () => () => {
@@ -103,7 +116,7 @@ export function SequenceView({
   };
   const build = () =>
     buildSequence({
-      id: takeIdFrom(title, now()),
+      id: editing ? editing.take.id : takeIdFrom(title, now()),
       title,
       steps: steps.map((s) => s.step),
       aircraft: aircraftFromStatus(status),
@@ -111,21 +124,27 @@ export function SequenceView({
       holdSec,
       blendSec: Number(blend),
     });
-  const run = (then: (take: Take) => void): void => {
+  const run = (then: (take: Take, sequence: SequenceRecipe) => void): void => {
     const result = build();
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setError(null);
-    then(result.take);
+    then(result.take, {
+      steps: steps.map((s) => ({ label: s.label, step: s.step })),
+      blendSec: Number(blend),
+    });
   };
   const totalSec = steps.reduce((t, s) => t + stepSec(s.step, holdSec), 0);
   const hold = Number(viewHold);
 
   return (
-    <section class="sd-shape sd-sequence" aria-label="Sequence">
-      <ScreenHeader title="Sequence" onBack={onClose} />
+    <section
+      class="sd-shape sd-sequence"
+      aria-label={editing ? `Edit ${editing.take.title}` : 'Sequence'}
+    >
+      <ScreenHeader title={editing ? editing.take.title : 'Sequence'} onBack={onClose} />
       <div class="sd-shape-body">
         <Section
           title="Steps"
@@ -338,7 +357,7 @@ export function SequenceView({
                 run(onSave);
               }}
             >
-              Save to my takes
+              {editing ? 'Save changes' : 'Save to my takes'}
             </button>
           </div>
         </Section>

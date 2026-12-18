@@ -8,7 +8,7 @@ interface Props {
   readonly onStop: () => void;
 }
 
-/** The take playing now: its progress and the big STOP. */
+/** The take playing now, at the bottom of the page: its progress and the big STOP. */
 export function NowPlaying({ playing, lost, onStop }: Props) {
   const { title, elapsedSec, durationSec } = playing;
   const percent = durationSec > 0 ? Math.min(100, (elapsedSec / durationSec) * 100) : 0;
@@ -16,8 +16,10 @@ export function NowPlaying({ playing, lost, onStop }: Props) {
   return (
     <section class={`sd-now${lost ? ' sd-now--lost' : ''}`} aria-label="Now playing">
       <div class="sd-now-text">
-        <span class="sd-kicker">{lost ? 'Status lost' : 'Playing'}</span>
-        <strong class="sd-now-title">{title}</strong>
+        <div class="sd-now-line">
+          <span class="sd-kicker">{lost ? 'Status lost' : 'Playing'}</span>
+          <strong class="sd-now-title">{title}</strong>
+        </div>
         <div
           class="sd-progress"
           role="progressbar"

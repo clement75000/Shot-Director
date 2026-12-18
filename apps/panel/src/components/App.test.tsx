@@ -75,6 +75,17 @@ describe('App', () => {
     expect(screen.getAllByText('Only in flight.').length).toBeGreaterThan(0);
   });
 
+  it('lists the shaped presets like the others, with no chip', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const row = screen.getByRole('button', { name: 'Play Gate quarter' }).closest('li')!;
+    expect(row.querySelector('.sd-chip')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share Gate quarter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Gate quarter' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    expect(screen.getByRole('button', { name: 'Play Air showcase' })).toBeTruthy();
+  });
+
   it('plays a take, shows its progress, and stops it', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);
@@ -292,7 +303,10 @@ describe('App', () => {
     await act(() => {
       deliver?.(playing);
     });
-    expect(screen.getByText('Playing')).toBeTruthy();
+    const now = screen.getByRole('region', { name: 'Now playing' });
+    expect(now.querySelector('.sd-kicker')?.textContent).toBe('Playing');
+    // The row playing says so in words, not only by its border.
+    expect(document.querySelector('.sd-take--active .sd-chip--on')?.textContent).toBe('Playing');
     await tick(4100);
     expect(screen.getByText('Status lost')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe(
@@ -736,12 +750,14 @@ describe('Shape', () => {
     await tick(300);
     expect(save.className).toContain('sd-btn--primary');
 
-    // The camera starts 1 m outside the nose the module knows, and says how far it is from it.
-    expect(screen.getByText('1.0 m outside the nose as known now')).toBeTruthy();
+    // The camera starts 1 m ahead of the nose the module knows, and says how far it is from it:
+    // ahead or behind only, since the game view, not that estimate, shows the skin.
+    expect(screen.getByText('1.0 m ahead of the estimated nose')).toBeTruthy();
+    expect(screen.getByText('estimated')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 1 m' }));
-    expect(screen.getByText('At the nose as known now')).toBeTruthy();
+    expect(screen.getByText('Level with the estimated nose')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 10 cm' }));
-    expect(screen.getByText('0.1 m inside the nose as known now')).toBeTruthy();
+    expect(screen.getByText('0.1 m behind the estimated nose')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Nose.*\(moved\)$/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tail' })).toBeTruthy();
   });

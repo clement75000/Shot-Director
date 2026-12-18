@@ -193,7 +193,7 @@ and the zip contains `modules/shot-director.wasm`.
 | S2 CommBus               | ✓ 2026-12-14 (A32NX)     |                | Status under a second after opening; Play, Stop and notices within 0.15 s |
 | S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     |                | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
 | S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both       |
-| S5 FOV                   | ✗ 2026-12-14 (A32NX)     |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
+| S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
 | S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007            |
 | S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop           |
 | S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take            |
@@ -241,6 +241,21 @@ and nothing changes it:
 
 The fallback is taken: no FOV in takes for now ([ADR-0006](adr/0006-no-fov-in-msfs-2020.md)).
 Still to try: MSFS 2024, whose Camera API may offer a field of view.
+
+**S5 re-run in MSFS 2020, 2026-12-18 (A32NX, parked).** The routes the first run left out, during
+a still 6DOF take (`CAMERA STATE` 7), each compared with the frame before it (SSIM over the 3D
+view, screenshots looked at too). Nothing changed the frame:
+
+- From a SimConnect client: 20 `ZOOM_PLUS`, 40 `ZOOM_MINUS`, 40 `ZOOM_IN_FINE`, 40
+  `ZOOM_OUT_FINE`, `VIEW1_ZOOM_SET` at 512 and at 16, `VIEW2_ZOOM_SET` at 512, 20 `ZOOM_IN`.
+- From inside the simulator, through `SimVar.SetSimVarValue` in an A32NX instrument page (the route a
+  gauge or `trigger_key_event` takes): 40 each of `K:ZOOM_IN`, `K:ZOOM_PLUS` and
+  `K:ZOOM_IN_FINE`, then `K:VIEW1_ZOOM_SET` and `K:VIEW2_ZOOM_SET` at 1024.
+- `COCKPIT CAMERA ZOOM` and `CHASE CAMERA ZOOM` at 95 and `DRONE CAMERA FOV` at 5, written from the
+  same page: they read back as written (an L var written there read back too), the frame stayed the
+  same.
+
+ADR-0006 stands for MSFS 2020. MSFS 2024's Camera API is still the only open route.
 
 **S6 in MSFS 2020, 2026-12-14 (A32NX, parked).** The free camera's pose can't be read:
 

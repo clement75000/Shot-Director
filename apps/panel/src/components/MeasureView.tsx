@@ -231,6 +231,7 @@ export function MeasureView({
                 start={startAt ?? measurement}
                 noseM={plane.noseM}
                 lengthM={plane.lengthM}
+                saved={plane.fit === 'measured'}
                 caption={
                   <figcaption class="sd-measure-result">
                     <span role="status">{result}</span>
@@ -248,7 +249,7 @@ export function MeasureView({
               </span>
               {plane?.noseM !== undefined && plane.lengthM ? (
                 <span class="sd-muted sd-measure-offset">
-                  {offsetLabel(end, spot, plane.noseM, plane.lengthM)}
+                  {offsetLabel(end, spot, plane.noseM, plane.lengthM, plane.fit === 'measured')}
                 </span>
               ) : null}
             </div>

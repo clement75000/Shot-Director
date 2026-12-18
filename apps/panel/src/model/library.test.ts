@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Status } from '../protocol.ts';
 import {
   availability,
+  emptyReason,
   endMessage,
   entry,
   fitLabel,
@@ -27,6 +28,13 @@ const a320 = { title: 'A320', model: 'A20N', wingspanM: 35.8 };
 const parked = status({ ...a320, onGround: true, groundSpeedKt: 0 });
 const flying = status({ ...a320, onGround: false, groundSpeedKt: 250 });
 const preset = (id: string): Take => PRESET_BY_ID.get(id)!;
+/** A take someone made for the A320 family only (no built-in take is bound to aircraft types). */
+const bound: Take = {
+  ...preset('gate-orbit'),
+  id: 'a320-engine',
+  title: 'Engine',
+  when: { onGround: true, aircraft: ['A19N', 'A20N', 'A21N', 'A319', 'A320', 'A321'] },
+};
 
 const ct = status({
   title: 'FlightDesignCT Asobo',
@@ -34,6 +42,17 @@ const ct = status({
   wingspanM: 8.5,
   onGround: true,
   groundSpeedKt: 0,
+});
+
+describe('emptyReason', () => {
+  it('says why "Fits now" is empty: no simulator, no flight, or nothing fits', () => {
+    expect(emptyReason(null, true)).toBe('no-sim');
+    expect(emptyReason(status(null, false), true)).toBe('no-sim');
+    expect(emptyReason(status(null), true)).toBe('no-flight');
+    expect(emptyReason(parked, true)).toBe('nothing-fits');
+    expect(emptyReason(parked, false)).toBe('no-takes');
+    expect(emptyReason(null, false)).toBe('no-takes');
+  });
 });
 
 describe('availability', () => {
@@ -61,8 +80,8 @@ describe('availability', () => {
   });
 
   it('greys out a take bound to other aircraft, should one be played', () => {
-    expect(availability(preset('engine'), parked)).toEqual({ playable: true });
-    expect(availability(preset('engine'), ct)).toEqual({
+    expect(availability(bound, parked)).toEqual({ playable: true });
+    expect(availability(bound, ct)).toEqual({
       playable: false,
       reason: 'Only for the A19N, A20N, A21N, A319, A320, A321.',
     });
@@ -71,12 +90,14 @@ describe('availability', () => {
 });
 
 describe('takes for other aircraft', () => {
-  const entries = PRESETS.map((t) => entry('preset', t));
+  const entries = [...PRESETS, bound].map((t) => entry('preset', t));
   const ids = (s: Status | null) => entriesForAircraft(entries, s).map((e) => e.take.id);
 
   it('are not listed at all', () => {
-    expect(ids(parked)).toHaveLength(PRESETS.length);
-    expect(ids(ct)).not.toContain('engine');
+    expect(ids(parked)).toHaveLength(PRESETS.length + 1);
+    expect(ids(ct)).not.toContain('a320-engine');
+    // The built-in takes are built for any aircraft.
+    expect(ids(ct)).toContain('engine');
     // Views by role play on any aircraft: its own views, or stand-ins.
     expect(ids(ct)).toContain('seats-and-windows');
     expect(ids(ct)).toContain('gate-orbit');
@@ -87,7 +108,7 @@ describe('takes for other aircraft', () => {
   });
 
   it('are said to be imported but kept for their aircraft', () => {
-    const engine = preset('engine');
+    const engine = bound;
     expect(importMessage([preset('gate-orbit')], 'FDCT')).toBe('Added “Gate orbit”.');
     expect(importMessage([engine], 'A20N')).toBe('Added “Engine”.');
     expect(importMessage([engine], 'FDCT')).toBe(
@@ -158,5 +179,6 @@ describe('formatting', () => {
     expect(endMessage('error', 'Boom')).toBe('Boom');
     expect(endMessage('error')).toContain('went wrong');
     expect(endMessage('outOfRing')).toContain('LOD ring');
+    expect(endMessage('tooClose')).toContain('came up to the camera');
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { length3 } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
 import { guardMessage, takeGuards, traceTake, type TakeTrace } from './preview.ts';
+import { BUILT_IN_TAKES } from './shaped-presets.ts';
 import type { Take } from './schema.ts';
 import { DEFAULT_SHAPE_SIZE, TEMPLATE_BY_ID, initialValues, shapeTake } from './templates.ts';
 
@@ -127,12 +128,31 @@ describe('takeGuards', () => {
     expect(guards(take)).toEqual([]);
   });
 
-  it('warns when a fixed camera loses the aircraft before the end', () => {
+  it('brings a fixed camera laid out past the ring closer, keeping its side', () => {
+    // Found live on the A32NX in MSFS 2020: with a 45 m ring, Strip side (then a roadside camera
+    // made on a single) started past it. Runway edge starts at 46 m on this A320.
+    const edge = BUILT_IN_TAKES.find((t) => t.id === 'departure-runway-edge');
+    if (!edge) throw new Error('no departure-runway-edge');
+    const trace = traceTake(edge, {
+      aircraft: A320,
+      groundSpeedKt: 10,
+      maxDistanceM: 45,
+    });
+    const first = trace.shots[0]?.points[0];
+    expect(first && length3(first)).toBeCloseTo(45 * 0.9, 0);
+    expect(trace.endsBecause).not.toBe('ring');
+  });
+
+  it('says nothing when the aircraft rolls past a fixed camera out to the ring', () => {
+    // Found live on the A32NX in MSFS 2020: Strip side at taxi speed said "Ended early", although
+    // the aircraft had gone by, which is the whole shot.
     const roadside = TEMPLATE_BY_ID.get('roadside');
     if (!roadside) throw new Error('no roadside');
     const take = shapeTake(roadside, initialValues(roadside, A320), A320, { id: 'r', title: 'R' });
-    const [guard] = guards(take, 20);
-    expect(guard?.kind).toBe('endsEarly');
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 20 });
+    expect(trace.endsBecause).toBe('passed');
+    expect(trace.endsAtSec).toBeLessThan(trace.durationSec);
+    expect(takeGuards(trace, A320)).toEqual([]);
   });
 
   it('warns when a fixed camera starts outside the ring', () => {
@@ -142,7 +162,7 @@ describe('takeGuards', () => {
         {
           kind: 'fixed',
           durationSec: 10,
-          anchor: { ahead: 80, side: 10, up: 2, aboveGround: true },
+          anchor: { ahead: 10, side: 80, up: 2, aboveGround: true },
         },
       ],
     };
@@ -151,6 +171,24 @@ describe('takeGuards', () => {
     const [guard] = takeGuards(trace, A320);
     expect(guard).toEqual({ kind: 'endsEarly', atSec: 0, ringM: 55 });
     expect(guard && guardMessage(guard)).toMatch(/end at once/);
+  });
+
+  it('warns when the aircraft would reach a fixed camera', () => {
+    const take: Take = {
+      ...preset('taxi-roadside'),
+      shots: [
+        {
+          kind: 'fixed',
+          durationSec: 14,
+          anchor: { ahead: 40, side: 8, up: 1.6, aboveGround: true },
+        },
+      ],
+    };
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 15 });
+    expect(trace.endsBecause).toBe('tooClose');
+    const [guard] = takeGuards(trace, A320);
+    expect(guard?.kind).toBe('reachesCamera');
+    expect(guard && guardMessage(guard)).toMatch(/reaches the camera after \d+ s/);
   });
 
   it('puts every guard in words', () => {
@@ -163,7 +201,7 @@ describe('takeGuards', () => {
 
   it('agrees with the preset walk-around: around the aircraft, never through it', () => {
     const trace = traceTake(preset('walk-around'), { aircraft: A320 });
-    expect(trace.shots.length).toBe(12);
+    expect(trace.shots.length).toBe(8);
     expect(takeGuards(trace, A320).map((g) => g.kind)).not.toContain('throughAircraft');
     expect(Math.max(...trace.shots.flatMap((s) => s.points.map(length3)))).toBeLessThan(55);
   });

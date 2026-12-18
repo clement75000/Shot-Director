@@ -98,7 +98,7 @@ input:focus-visible {
 
 .sd-label {
   color: var(--sd-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -117,6 +117,10 @@ input:focus-visible {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* A problem (no module, no simulator, no flight) is said in full, on two lines if need be. */
+.sd-header--wrap .sd-header-text {
+  white-space: normal;
 }
 .sd-dot {
   flex: 0 0 auto;
@@ -140,8 +144,8 @@ input:focus-visible {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  margin-bottom: 8px;
-  padding: 12px;
+  margin-top: var(--sd-space-2);
+  padding: var(--sd-space-2) var(--sd-space-3);
   border: 1px solid var(--sd-accent);
   border-radius: 8px;
   background: var(--sd-surface-2);
@@ -155,14 +159,30 @@ input:focus-visible {
 }
 .sd-kicker {
   color: var(--sd-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* "PLAYING  High orbit" on one line: the card stays short at the bottom of the page. */
+.sd-now-line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  margin-bottom: 6px;
+}
+.sd-now-line .sd-kicker {
+  flex: 0 0 auto;
+  margin-right: var(--sd-space-2);
+}
 .sd-now-title {
-  margin: 2px 0 8px;
-  font-size: 18px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .sd-progress {
   height: 6px;
@@ -225,7 +245,7 @@ input:focus-visible {
 }
 .sd-seg {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
   /* The picked one is underlined in the accent, like a tab: not told by its fill alone. */
   border-bottom: 3px solid transparent;
@@ -274,6 +294,18 @@ input:focus-visible {
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* The ring's stepper and the buttons under it share one width, so their edges line up: three
+   44 px cells (−, the value, +), and the buttons as wide as that. */
+.sd-ring .sd-hold-value {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+}
+.sd-btn--ring-action {
+  flex: 0 0 auto;
+  width: 132px;
+  padding: 0 8px;
 }
 
 /* ---- buttons */
@@ -332,8 +364,8 @@ input:focus-visible {
   border: 1px solid var(--sd-line);
 }
 .sd-btn--step {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   background: var(--sd-surface-2);
   border: 1px solid var(--sd-line);
   font-size: 18px;
@@ -353,6 +385,29 @@ input:focus-visible {
   background: currentColor;
 }
 
+/* ---- scrolling: the list, and the body of every other screen. Coherent GT keeps room for a
+   scrollbar but draws nothing in it unless styled: without these rules a long list scrolls with
+   no sign of how long it is or where it is at. */
+.sd-list,
+.sd-shape-body {
+  /* Keeps the thumb off the rows' right edge. */
+  padding-right: var(--sd-space-1);
+}
+.sd-list::-webkit-scrollbar,
+.sd-shape-body::-webkit-scrollbar {
+  width: 6px;
+}
+.sd-list::-webkit-scrollbar-track,
+.sd-shape-body::-webkit-scrollbar-track {
+  background: none;
+}
+/* The same 3:1 grey as a field's edge (WCAG 1.4.11). */
+.sd-list::-webkit-scrollbar-thumb,
+.sd-shape-body::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--sd-line-strong);
+}
+
 /* ---- list */
 .sd-list {
   flex: 1 1 auto;
@@ -365,7 +420,7 @@ input:focus-visible {
 .sd-group-title {
   margin: 0 0 6px;
   color: var(--sd-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -377,7 +432,8 @@ input:focus-visible {
 }
 .sd-take {
   display: flex;
-  align-items: center;
+  /* The play button lines up with the title, however tall the row's text is. */
+  align-items: flex-start;
   margin-bottom: 6px;
   padding: 8px;
   border: 1px solid transparent;
@@ -396,6 +452,7 @@ input:focus-visible {
 .sd-take-head {
   display: flex;
   align-items: center;
+  min-height: 24px;
 }
 .sd-take-title {
   flex: 1 1 auto;
@@ -407,9 +464,12 @@ input:focus-visible {
 }
 .sd-take-length {
   flex: 0 0 auto;
+  /* Wide enough for "10:00": the lengths line up on their right edge, row after row. */
+  min-width: 40px;
   margin-left: 8px;
   color: var(--sd-muted);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .sd-take-desc {
   margin-top: 2px;
@@ -423,13 +483,123 @@ input:focus-visible {
   color: var(--sd-muted);
 }
 .sd-chip {
+  /* Holds its visually hidden words, which would otherwise be placed against the page. */
+  position: relative;
   flex: 0 0 auto;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border: 1px solid var(--sd-line);
-  border-radius: 10px;
+  height: 22px;
+  margin-left: var(--sd-space-2);
+  padding: 0 var(--sd-space-2);
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--sd-surface-2);
   color: var(--sd-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* The take playing now: said in words, not only by the row's accent border. */
+.sd-chip--on {
+  border-color: var(--sd-accent);
+  background: transparent;
+  color: var(--sd-accent);
+  font-weight: 600;
+}
+/* Where the take came from at the left, its actions at the right: on their own line, so the
+   lengths above stay in one column whether a row has actions or not. */
+.sd-take-foot {
+  display: flex;
+  align-items: center;
+  margin-top: var(--sd-space-2);
+}
+.sd-take-foot .sd-chip {
+  margin-left: 0;
+}
+.sd-take-actions {
+  display: flex;
+  margin-left: auto;
+}
+.sd-take-actions .sd-btn--row {
+  margin-left: var(--sd-space-2);
+}
+/* Icon keys are square; their names (Edit, Share, Remove + the take) are in aria-label. */
+.sd-btn--icon {
+  width: 44px;
+  padding: 0;
+}
+/* Remove is further from the routine actions than they are from each other. */
+.sd-take-actions .sd-btn--remove {
+  margin-left: var(--sd-space-4);
+}
+/* A pencil, drawn: a body and a point, leaning up to the right. */
+.sd-icon-edit {
+  position: relative;
+  width: 22px;
+  height: 7px;
+  transform: rotate(-45deg);
+}
+.sd-icon-edit::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 7px;
+  width: 15px;
+  height: 7px;
+  border-radius: 0 1px 1px 0;
+  background: currentColor;
+}
+.sd-icon-edit::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  border-right: 6px solid currentColor;
+}
+/* Share: three dots, one on the left joined to two on the right. Each line is placed by its
+   middle and turned about it (atan(6/12) = 26.57°), so no transform-origin is needed. */
+.sd-icon-share {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+.sd-icon-share::before,
+.sd-icon-share::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  width: 14px;
+  height: 2px;
+  background: currentColor;
+}
+.sd-icon-share::before {
+  top: 5px;
+  transform: rotate(-26.57deg);
+}
+.sd-icon-share::after {
+  top: 11px;
+  transform: rotate(26.57deg);
+}
+.sd-icon-share-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sd-icon-share-dot--from {
+  top: 5.5px;
+  left: -0.5px;
+}
+.sd-icon-share-dot--up {
+  top: -0.5px;
+  left: 11.5px;
+}
+.sd-icon-share-dot--down {
+  top: 11.5px;
+  left: 11.5px;
 }
 .sd-empty {
   flex: 1 1 auto;
@@ -759,10 +929,6 @@ input:focus-visible {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.sd-slider-row .sd-btn--step {
-  width: 44px;
-  height: 44px;
-}
 .sd-slider {
   position: relative;
   flex: 1 1 auto;
@@ -887,10 +1053,18 @@ input:focus-visible {
   stroke: var(--sd-line-strong);
   stroke-width: 1;
 }
+/* The end measured, where the module puts it now: a dashed outline, since measuring corrects it. */
+.sd-gauge-body--known {
+  fill: none;
+}
 /* Where the module puts the end now. */
 .sd-gauge-tip {
   stroke: var(--sd-wait);
   stroke-width: 1.5;
+}
+.sd-gauge-tip-label {
+  fill: var(--sd-wait);
+  font-size: 11px;
 }
 .sd-gauge-sight {
   stroke: var(--sd-accent);

@@ -1,6 +1,5 @@
 import {
-  PRESETS,
-  adaptPreset,
+  builtInTakes,
   serializeDocument,
   type FitProfile,
   type ShareableDocument,
@@ -11,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
 import {
+  BUILT_IN_ENTRIES,
   availability,
   endMessage,
   entriesForAircraft,
@@ -19,6 +19,7 @@ import {
   mergeImported,
   upsertEntry,
   type LibraryEntry,
+  type SequenceRecipe,
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
@@ -64,7 +65,6 @@ interface Props {
   readonly now?: () => number;
 }
 
-const PRESET_ENTRIES = PRESETS.map((t) => entry('preset', t));
 const DEFAULT_HOLD_SEC = 6;
 /** How long a notice that only says something went well stays (one with Undo stays until replaced). */
 export const NOTICE_OK_MS = 6000;
@@ -81,7 +81,7 @@ type Screen =
   | { readonly kind: 'settings' }
   | { readonly kind: 'measure' }
   | { readonly kind: 'views' }
-  | { readonly kind: 'sequence' }
+  | { readonly kind: 'sequence'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'exchange' }
   | { readonly kind: 'pack' };
 
@@ -92,7 +92,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const savedViews = useMemo(() => savedViewMaps(store), [store]);
   const [rings, setRings] = useState<Rings>({});
   const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
-  const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
+  const [entries, setEntries] = useState<readonly LibraryEntry[]>(BUILT_IN_ENTRIES);
   const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ kind: 'library' });
   const [onlyPlayable, setOnlyPlayable] = useState(true);
@@ -159,18 +159,21 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setNotice(text === null ? null : { text, tone: 'bad' });
   }
 
-  // Presets drawn around an A320 are made for the aircraft flown now (take-format adaptive.ts).
+  // The built-in takes are recipes: built for the aircraft flown now (its size and engines).
   const size = sizeFromStatus(status);
   const sizeKey = JSON.stringify(size);
-  const model = status?.aircraft?.model;
+  const built = useMemo(
+    () => new Map(builtInTakes(size).map((t) => [t.id, t])),
+    // `size` is read through its key: a new object with the same values changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sizeKey],
+  );
   const listedEntries = useMemo(
     () =>
       entries.map((e) =>
-        e.source === 'preset' ? { ...e, take: adaptPreset(e.take, size, model) } : e,
+        e.source === 'preset' ? { ...e, take: built.get(e.take.id) ?? e.take } : e,
       ),
-    // `size` is read through its key: a new object with the same values changes nothing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries, sizeKey, model],
+    [entries, built],
   );
   const counts = useMemo(() => {
     const listed = entriesForAircraft(listedEntries, status);
@@ -330,8 +333,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
       },
     });
   };
-  const saveShaped = (take: Take, shape?: ShapeRecipe): void => {
-    setEntries((current) => upsertEntry(current, entry('mine', take, shape)));
+  const saveShaped = (take: Take, shape?: ShapeRecipe, sequence?: SequenceRecipe): void => {
+    setEntries((current) => upsertEntry(current, entry('mine', take, shape, sequence)));
     setScreen({ kind: 'library' });
     const fitsNow = availability(take, status);
     // Show every take, so the new one is in the list even when it cannot play right now.
@@ -360,11 +363,14 @@ export function App({ bridge, store, now = Date.now }: Props) {
     />
   );
   const lost = silent || (status !== null && !status.sim.connected);
+  // At the bottom, near the hand: when a take starts, the list above it doesn't move.
+  const nowPlaying = status?.playing && (
+    <NowPlaying playing={status.playing} lost={lost} onStop={stop} />
+  );
 
   return (
     <div class="sd-root">
       <StatusHeader status={status} silent={silent} />
-      {status?.playing && <NowPlaying playing={status.playing} lost={lost} onStop={stop} />}
       {screen.kind === 'exchange' ? (
         <ExchangeView
           onImport={imported}
@@ -415,9 +421,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
           entries={listedEntries}
           maps={viewMaps}
           holdSec={holdSec}
+          editing={screen.editing}
           onPreview={playTake}
-          onSave={(take) => {
-            saveShaped(take);
+          onSave={(take, sequence) => {
+            saveShaped(take, undefined, sequence);
           }}
           onClose={() => {
             setScreen({ kind: 'library' });
@@ -478,7 +485,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setScreen({ kind: 'library' });
           }}
           onSequence={() => {
-            goTo({ kind: 'sequence' });
+            goTo({ kind: 'sequence', editing: null });
           }}
           now={now}
         />
@@ -506,7 +513,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               playTake(e.take);
             }}
             onEdit={(e) => {
-              goTo({ kind: 'shape', editing: e });
+              goTo(e.sequence ? { kind: 'sequence', editing: e } : { kind: 'shape', editing: e });
             }}
             onRemove={remove}
             onSave={saveFile}
@@ -516,8 +523,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
           />
         </>
       )}
-      {/* Notices sit above the page's own buttons, so nothing above them moves. */}
+      {/* Notices and the take playing sit above the page's own buttons, so nothing above them moves. */}
       {screen.kind === 'library' && noticeSlot}
+      {screen.kind === 'library' && nowPlaying}
       {screen.kind === 'library' && (
         <div class="sd-library-actions">
           <button
@@ -552,6 +560,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
         </div>
       )}
       {screen.kind !== 'library' && noticeSlot}
+      {screen.kind !== 'library' && nowPlaying}
     </div>
   );
 }

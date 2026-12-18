@@ -14,7 +14,8 @@ type Tone = 'ok' | 'wait' | 'bad';
 export function StatusHeader({ status, silent }: Props) {
   const { tone, text, state } = describe(status, silent);
   return (
-    <header class="sd-header">
+    // A problem is said in full: only the in-flight line, which changes with the speed, is cut.
+    <header class={`sd-header${tone === 'ok' ? '' : ' sd-header--wrap'}`}>
       <span class={`sd-dot sd-dot--${tone}`} aria-hidden="true" />
       <span class="sd-header-text">{text}</span>
       <span class="sd-visually-hidden" aria-live="polite">

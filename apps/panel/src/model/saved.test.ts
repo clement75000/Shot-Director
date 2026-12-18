@@ -48,6 +48,50 @@ describe('savedLibrary', () => {
     expect(loaded).toEqual([mine('a'), imported]);
   });
 
+  it('keeps how a sequence was made, step by step', () => {
+    const store = memoryStore();
+    const sequence = entry(
+      'mine',
+      { ...preset('gate-orbit'), id: 'seq', title: 'Boarding' },
+      undefined,
+      {
+        blendSec: 2,
+        steps: [
+          {
+            label: 'Captain',
+            step: {
+              kind: 'view',
+              name: 'Captain',
+              view: { type: 'pilot', index: 1, role: 'captain' },
+              durationSec: 5,
+            },
+          },
+          { label: 'Gate orbit', step: { kind: 'take', take: preset('gate-orbit') } },
+        ],
+      },
+    );
+    savedLibrary(store).save([sequence]);
+    expect(savedLibrary(store).load()).toEqual([sequence]);
+  });
+
+  it('keeps a sequence whose steps no longer read, without its steps', () => {
+    const store = memoryStore();
+    savedLibrary(store).save([
+      entry('mine', { ...preset('gate-orbit'), id: 'seq' }, undefined, {
+        blendSec: 0,
+        steps: [{ label: 'Gate orbit', step: { kind: 'take', take: preset('gate-orbit') } }],
+      }),
+    ]);
+    const key = `${ENTRY_PREFIX}mine:seq`;
+    // Spoil the step's take (written last), not the sequence's own.
+    const text = store.get(key) ?? '';
+    const at = text.lastIndexOf('"format":"shot-director/take"');
+    store.set(key, `${text.slice(0, at)}"format":"x"${text.slice(text.indexOf(',', at))}`);
+    const loaded = savedLibrary(store).load();
+    expect(loaded.map((e) => e.take.id)).toEqual(['seq']);
+    expect(loaded[0]?.sequence).toBeUndefined();
+  });
+
   it('writes only what changed, and forgets removed takes', () => {
     const store = countingStore();
     const library = savedLibrary(store);

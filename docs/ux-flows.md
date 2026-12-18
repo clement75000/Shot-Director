@@ -9,33 +9,39 @@ already does.
 ┌ Shot Director ─────────────── 0.1.0 ┐
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
-│ PLAYING  Gate orbit         [■ Stop]│  ← now playing, with a big Stop
-│ ███████░░░  6 s left                │
-│ [Fits now 4][All 15] Cut every −6 s+│  ← hold time only when a take listed holds
+│ [Fits now 4][All 15] Cut [−] 6 s [+]│  ← hold time only when a take listed holds
 │ ON THE GROUND                       │
-│ ▶ Gate orbit        20 s            │
-│ ▶ Walk-around       85 s            │
-│ ▷ Taxi roadside     Above 3 kt only │  ← greyed, with the reason
-│ IN FLIGHT                           │
+│ ▶ Gate orbit  (Playing)        0:20 │  ← lengths in one column at the right
+│   A slow full turn around…          │
+│ ▶ Close orbit                  0:20 │
+│   Orbit: 39 m out, 5 m up, 180°.    │
+│   (Yours)          [✎] [≺]   [✕]  │  ← where it came from, and its actions
+│ ▷ Taxi roadside                0:14 │  ← greyed, with the reason
+│   Above 3 kt only.                  │
 │ …                                   │
 │ ┃ Stopped: you picked another view ✕│  ← notices, above the buttons
+│ PLAYING Gate orbit         [■ Stop] │  ← now playing, with a big Stop
+│ ███████░░░  6 s left                │
 │ [Shape a take]  [Import] [Settings] │
 └─────────────────────────────────────┘
 ```
 
 1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take. When nothing
-   fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
-   drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
-   Engine templates on its size, and Wing view plays its left-window view.
-2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
-   progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
+   fits, **Show all takes** says why each one can't play. The built-in takes are built for the
+   aircraft flown now (its size and engines), so every one of them fits any aircraft.
+2. ▶ plays the take; it shows "…" until the module answers. The row says "Playing", and the
+   now-playing card at the bottom, above the buttons, shows its progress; ■ stops it. The card
+   takes its room from the bottom of the list, so the row just pressed stays where it was. If the module or the simulator goes quiet while a take plays, the
    card says "Status lost: Stop may not reach it".
 3. When the take ends, a one-line notice says why: finished, stopped, "you picked another view",
    or "the simulator did not show the camera (menu or replay?)". Notices sit above the buttons,
    so the list never moves. One that only says something went well goes after 6 s; errors and
    Undo stay until replaced or closed with ✕.
-4. In a narrow window (the panel can be undocked and resized), the hold time goes under the
-   filter.
+4. Each row has its title and length on the first line, the lengths in one column. Takes of
+   the player's own and imported ones have a line of their own for where they came from and
+   their actions as icon keys (✎ Edit, three-dot Share, and ✕ Remove set apart). In a narrow
+   window (the panel can be undocked and resized), the hold time goes under the filter when it
+   can't fit beside it.
 5. Everything that can be pressed changes on hover and when pressed. The status line is read out
    by screen readers only when the connection changes, not with every change of speed.
 
@@ -76,7 +82,8 @@ room for the takes.
    four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
    side (left or right).
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
-   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early. The LOD
+   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early or that
+   the aircraft would reach. The LOD
    ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
    livery shares it; 55 m until set), and every take then plays with it: a fixed camera lets the
    aircraft go there.
@@ -240,6 +247,11 @@ takes into one take:
   sequence adapts to other aircraft like any take.
 - **Glide** inserts a move from the end of one camera move to the start of the next; views and
   fixed cameras always cut.
+- A saved sequence keeps its steps in the panel's storage, so its **Edit** button opens it here
+  again: the steps in order, the title and the glide. Steps can be moved, removed and added, and
+  **Save changes** replaces it. A take added as a step is a copy, so changing the take later
+  doesn't change the sequence. An imported sequence (a file or a code) carries only its shots,
+  and has no Edit.
 - **Preview** plays it; **Save to my takes** adds it to the library. A sequence holds 64 shots at
   most, and its takes must be able to play together (ground or air, speeds, aircraft).
 
@@ -274,9 +286,11 @@ Settings, finds them with Shot Director's camera, parked:
 2. The pad moves it: ◀◀ and ▶▶ by 1 m, ◀ and ▶ by 10 cm along the axis, ▲ and ▼ by 20 cm. The
    arrows point the way the camera moves in the drawing, nose to the right, and each says
    whether that is in or out (in is ◀ at the nose, ▶ at the tail). The drawing shows the whole
-   aircraft with both cameras, then the end close up: where the module puts it now, the camera,
+   aircraft with both cameras, then the end close up: where the module puts it now (a dashed
+   outline labelled "saved" or "estimated", since that is the value being corrected), the camera,
    where it looks, and a ruler in metres and tenths from that end, so every step can be seen.
-   Under it, how far the camera is from that end ("0.4 m outside the nose as known now"). The
+   Under it, how far the camera is from that end, ahead or behind only ("0.4 m behind the saved
+   nose"): whether it is inside the skin is what the game view shows. The
    camera follows once the buttons rest. Inside the skin the view changes at once (the inside of
    the nose, or the world through it): the player moves in until that happens, then out until the
    camera is just outside. A slim tip (a spinner, a fin) may pass beside the camera instead: then

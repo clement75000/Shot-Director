@@ -1,8 +1,10 @@
 import {
+  BUILT_IN_TAKES,
   fitTo,
   takeDurationSec,
   takeForAircraft,
   takeMismatch,
+  type SequenceStep,
   type ShapeValues,
   type Take,
   type TemplateId,
@@ -21,12 +23,26 @@ export interface ShapeRecipe {
   readonly values: ShapeValues;
 }
 
+/** One step of a sequence, with the name the editor lists it by. */
+export interface SequenceRecipeStep {
+  readonly label: string;
+  readonly step: SequenceStep;
+}
+
+/** How a sequence was made, so the player can open it in Sequence again, step by step. */
+export interface SequenceRecipe {
+  readonly steps: readonly SequenceRecipeStep[];
+  /** Seconds the camera glides between camera moves; 0 cuts. */
+  readonly blendSec: number;
+}
+
 export interface LibraryEntry {
   /** Unique in the library: source and take id. */
   readonly key: string;
   readonly source: TakeSource;
   readonly take: Take;
   readonly shape?: ShapeRecipe;
+  readonly sequence?: SequenceRecipe;
 }
 
 export type Availability =
@@ -40,17 +56,38 @@ export const GROUP_LABELS: Readonly<Record<Group, string>> = {
   anywhere: 'Anywhere',
 };
 
-export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): LibraryEntry => ({
+export const entry = (
+  source: TakeSource,
+  take: Take,
+  shape?: ShapeRecipe,
+  sequence?: SequenceRecipe,
+): LibraryEntry => ({
   key: `${source}:${take.id}`,
   source,
   take,
   ...(shape ? { shape } : {}),
+  ...(sequence ? { sequence } : {}),
 });
+
+/** The takes that come with the add-on: in every library, so neither saved, shared nor removed. */
+export const BUILT_IN_ENTRIES: readonly LibraryEntry[] = BUILT_IN_TAKES.map((t) =>
+  entry('preset', t),
+);
 
 export function groupOf(take: Take): Group {
   if (take.when.onGround === true) return 'ground';
   if (take.when.onGround === false) return 'air';
   return 'anywhere';
+}
+
+/** Why the library lists nothing: the "Fits now" filter needs a flight before anything fits. */
+export type EmptyReason = 'no-sim' | 'no-flight' | 'nothing-fits' | 'no-takes';
+
+export function emptyReason(status: Status | null, onlyPlayable: boolean): EmptyReason {
+  if (!onlyPlayable) return 'no-takes';
+  if (!status?.sim.connected) return 'no-sim';
+  if (!status.aircraft) return 'no-flight';
+  return 'nothing-fits';
 }
 
 /** Whether a take can play now, and if not, a short reason for the player. */
@@ -168,5 +205,7 @@ export function endMessage(reason: EndReason, message?: string): string | null {
       return message ?? 'Something went wrong in the Shot Director module.';
     case 'outOfRing':
       return 'Ended early: the aircraft went past the LOD ring. You can set the ring in Shape.';
+    case 'tooClose':
+      return 'Ended early: the aircraft came up to the camera, which would have gone inside it.';
   }
 }

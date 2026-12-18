@@ -15,6 +15,11 @@ MSFS 2020 on 2026-12-14 (A32NX, parked):
   whether written during a take or before it;
 - `SimConnect_CameraSetRelative6DOF` sets a position and angles only.
 
+A re-run on 2026-12-18 tried the routes the first run left out, and none changed the frame: the
+`ZOOM_PLUS`/`ZOOM_MINUS`, `ZOOM_IN_FINE`/`ZOOM_OUT_FINE` and `VIEW1_ZOOM_SET`/`VIEW2_ZOOM_SET`
+events from SimConnect, the zoom events fired from inside the simulator (as a gauge or
+`trigger_key_event` would), and the zoom SimVars written from inside it.
+
 So neither the module nor the player can change the field of view during a take.
 
 ## Decision

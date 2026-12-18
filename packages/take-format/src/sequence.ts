@@ -55,7 +55,7 @@ export type SequenceResult =
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const cm = (v: number): number =>
-  Math.round(clamp(v, -LIMITS.maxCoordinateM, LIMITS.maxCoordinateM) * 100) / 100;
+  Math.round(clamp(v, -LIMITS.maxCoordinateM, LIMITS.maxCoordinateM) * 100) / 100 || 0;
 const point = ([x, y, z]: Vec3): [number, number, number] => [cm(x), cm(y), cm(z)];
 const fitted = ([x, y, z]: Vec3, f: Fit): Vec3 => [x * f.x, y * f.y, z * f.z + f.shiftZ];
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;

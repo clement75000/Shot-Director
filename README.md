@@ -1,9 +1,10 @@
 # Shot Director
 
-**Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the
-in-game toolbar, for any aircraft.**
+**Create, play and share camera moves in Microsoft Flight Simulator 2020, from the in-game
+toolbar, for any aircraft.** MSFS 2024 is the aim too, but it is not tested yet
+([spikes](docs/spikes.md)).
 
-> Phase 1 (Play + Shape), before the private beta. The package plays the 20 built-in takes, shapes
+> Phase 1 (Play + Shape), before the private beta. The package plays the 42 built-in takes, shapes
 > your own and shares them. See [docs/roadmap.md](docs/roadmap.md) for what comes next, and
 > [docs/spikes.md](docs/spikes.md) for what is being checked in the simulators right now.
 
@@ -15,7 +16,8 @@ in-game toolbar, for any aircraft.**
   Walk-around, Engine, Fixed cuts) with a few sliders, see its path from above and the side,
   preview it live in the simulator, and save it. Guards flag a path that leaves the LOD ring,
   goes through the fuselage or loses the aircraft.
-- **Any aircraft**: takes record the aircraft they were made on, and scale to the one you fly.
+- **Any aircraft**: the built-in takes are built for the aircraft you fly, from its size and
+  engines; your own takes record the aircraft they were made on, and scale to the one you fly.
   **Measure** (Settings) finds an aircraft's nose and tail with the camera when the estimate is
   off, and measurements can be shared too.
 - **Views**: takes can use an aircraft's own views (seats, windows, wings, engines, tail, belly)
@@ -26,19 +28,22 @@ in-game toolbar, for any aircraft.**
   codes ([format](docs/take-format.md)), and so do aircraft measurements (`.sdfit`).
 - **Safe camera**:
   - Stop always gives back your view.
-  - Picking a view yourself ends the take.
+  - Picking a view yourself ends the take, where the simulator lets you: in MSFS 2020 view keys
+    don't reach a take that moves the camera, so use Stop.
   - The camera never goes under the ground.
 
 ## Install
 
 Unzip `shot-director-<version>.zip` into your Community folder, so you get
-`Community/shot-director/manifest.json`. App-Installer can do this for MSFS 2020 and 2024.
+`Community/shot-director/manifest.json`. Or install it with
+[App Installer](https://github.com/clement75000/App-Installer), which copies it into the Community
+folder and keeps it up to date.
 
 ## Repository
 
 | Path                   | What                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/take-format` | Take format v3: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; published to npm as `@shot-director/take-format`                            |
+| `packages/take-format` | Take format v4: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; ready to publish to npm as `@shot-director/take-format`                     |
 | `apps/panel`           | The toolbar panel (Preact, bundled to ES2015 for the simulator's browser)                                                                                                        |
 | `wasm/`                | The module (C++17): plays takes every frame, CommBus + client data API                                                                                                           |
 | `package/`             | Package sources: the toolbar `.spb`, icon                                                                                                                                        |
