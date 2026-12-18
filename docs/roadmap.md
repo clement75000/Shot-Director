@@ -138,7 +138,9 @@ its Camera API, S7 with its input events.
   take inside the LOD ring and clear of the fuselage on a Cessna and an A320. Gate quarter, Ramp
   crane and Propeller played live on the A32NX in MSFS 2020, 2026-12-18; the taxi and flight
   takes are not tried yet.
-- ⬜ Trailer and page (the flightsim.to copy is in [flightsim-to.md](flightsim-to.md)); public release.
+- 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
+  views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
+  screenshots, and the public release.
 - ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.
   - YouTube, 16:9: a **full tutorial** (5–15 min, chapters: playing takes, Shape, Measure,

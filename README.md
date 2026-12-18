@@ -26,7 +26,8 @@ in-game toolbar, for any aircraft.**
   codes ([format](docs/take-format.md)), and so do aircraft measurements (`.sdfit`).
 - **Safe camera**:
   - Stop always gives back your view.
-  - Picking a view yourself ends the take.
+  - Picking a view yourself ends the take, where the simulator lets you: in MSFS 2020 view keys
+    don't reach a take that moves the camera, so use Stop.
   - The camera never goes under the ground.
 
 ## Install
@@ -38,7 +39,7 @@ Unzip `shot-director-<version>.zip` into your Community folder, so you get
 
 | Path                   | What                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/take-format` | Take format v3: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; published to npm as `@shot-director/take-format`                            |
+| `packages/take-format` | Take format v4: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; ready to publish to npm as `@shot-director/take-format`                     |
 | `apps/panel`           | The toolbar panel (Preact, bundled to ES2015 for the simulator's browser)                                                                                                        |
 | `wasm/`                | The module (C++17): plays takes every frame, CommBus + client data API                                                                                                           |
 | `package/`             | Package sources: the toolbar `.spb`, icon                                                                                                                                        |
