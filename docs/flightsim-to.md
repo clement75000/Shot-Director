@@ -1,6 +1,6 @@
 # Shot Director: camera moves you can make and share
 
-**Free · MSFS 2020 and 2024 · in-game toolbar · any aircraft**
+**Free · MSFS 2020 · in-game toolbar · any aircraft**
 
 Shot Director puts a film crew in your toolbar. Pick a move and press ▶: an orbit at the gate, a
 roadside taxi shot, a takeoff chase, a flyby, a slow walk-around. The camera plays it smoothly,
@@ -60,6 +60,11 @@ Inbox files**.
 
 ## Compatibility
 
-MSFS 2020 (SU10 or later) and MSFS 2024, PC.
+Tested on MSFS 2020 (SU10 or later), PC.
+
+**MSFS 2024 is not tested yet.** It loads MSFS 2020 add-ons, so Shot Director may well run there
+as it is, but that is still to be proved: don't count on it until this page says it was tested.
+If it does, MSFS 2024 could also let a key stop a take and let takes set the zoom, which MSFS
+2020 doesn't allow.
 
 Open source (GPL-3.0). The built-in takes are CC0. Not affiliated with Microsoft or Asobo Studio.

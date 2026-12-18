@@ -1,7 +1,8 @@
 # Shot Director
 
-**Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the
-in-game toolbar, for any aircraft.**
+**Create, play and share camera moves in Microsoft Flight Simulator 2020, from the in-game
+toolbar, for any aircraft.** MSFS 2024 is the aim too, but it is not tested yet
+([spikes](docs/spikes.md)).
 
 > Phase 1 (Play + Shape), before the private beta. The package plays the 40 built-in takes, shapes
 > your own and shares them. See [docs/roadmap.md](docs/roadmap.md) for what comes next, and
@@ -35,7 +36,7 @@ in-game toolbar, for any aircraft.**
 Unzip `shot-director-<version>.zip` into your Community folder, so you get
 `Community/shot-director/manifest.json`. Or install it with
 [App Installer](https://github.com/clement75000/App-Installer), which copies it into the Community
-folder of MSFS 2020 and 2024 and keeps it up to date.
+folder and keeps it up to date.
 
 ## Repository
 
