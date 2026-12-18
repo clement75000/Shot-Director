@@ -139,9 +139,12 @@ its Camera API, S7 with its input events.
   played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
   departure from Athens to FL270, each started by the aircraft's state through the client data
   API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
-  the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out; both checked
-  live the same day.
-- ⬜ Trailer and page (the flightsim.to copy is in [flightsim-to.md](flightsim-to.md)); public release.
+  the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out. A fixed camera
+  also starts inside the player's LOD ring now, and a pass-by that reaches the ring ends as
+  finished, without a message. All checked live the same day.
+- 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
+  views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
+  screenshots, and the public release.
 - ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.
   - YouTube, 16:9: a **full tutorial** (5–15 min, chapters: playing takes, Shape, Measure,
