@@ -295,6 +295,18 @@ input:focus-visible {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The ring's stepper and the buttons under it share one width, so their edges line up: three
+   44 px cells (−, the value, +), and the buttons as wide as that. */
+.sd-ring .sd-hold-value {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+}
+.sd-btn--ring-action {
+  flex: 0 0 auto;
+  width: 132px;
+  padding: 0 8px;
+}
 
 /* ---- buttons */
 .sd-btn {
