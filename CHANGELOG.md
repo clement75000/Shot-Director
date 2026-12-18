@@ -16,6 +16,10 @@ workflow publishes the section whose heading matches the tag.
   hold time, share-code import, and module and aircraft status.
 - Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
   **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
+- 12 more built-in takes, made with the Shape templates (40 in all): Gate quarter, Ramp crane,
+  Runway edge and Wheels up for the departure; Propeller, Strip side, Low pass and Wingman, made on
+  a Cessna 172 for light aircraft; Push in, Full circle, Under pass, and Air showcase, which plays
+  the three as one sequence.
 - Make a pack: pick your own and imported takes, give a title, author and licence, then copy the
   pack's share code or save it as an `.sdpack` in Exports.
 - A Settings page: the work folder's path with Copy, what is in its Inbox and Exports, the LOD ring

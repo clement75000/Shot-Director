@@ -3,7 +3,7 @@
 **Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the
 in-game toolbar, for any aircraft.**
 
-> Phase 1 (Play + Shape), before the private beta. The package plays the 20 built-in takes, shapes
+> Phase 1 (Play + Shape), before the private beta. The package plays the 40 built-in takes, shapes
 > your own and shares them. See [docs/roadmap.md](docs/roadmap.md) for what comes next, and
 > [docs/spikes.md](docs/spikes.md) for what is being checked in the simulators right now.
 

@@ -1,4 +1,5 @@
 import {
+  BUILT_IN_TAKES,
   fitTo,
   takeDurationSec,
   takeForAircraft,
@@ -46,6 +47,11 @@ export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): Libr
   take,
   ...(shape ? { shape } : {}),
 });
+
+/** The takes that come with the add-on: in every library, so neither saved, shared nor removed. */
+export const BUILT_IN_ENTRIES: readonly LibraryEntry[] = BUILT_IN_TAKES.map((t) =>
+  entry('preset', t),
+);
 
 export function groupOf(take: Take): Group {
   if (take.when.onGround === true) return 'ground';

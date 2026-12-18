@@ -1,5 +1,4 @@
 import {
-  PRESETS,
   adaptPreset,
   serializeDocument,
   type FitProfile,
@@ -11,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import type { Bridge } from '../bridge.ts';
 import { useStatus } from '../hooks/use-status.ts';
 import {
+  BUILT_IN_ENTRIES,
   availability,
   endMessage,
   entriesForAircraft,
@@ -64,7 +64,6 @@ interface Props {
   readonly now?: () => number;
 }
 
-const PRESET_ENTRIES = PRESETS.map((t) => entry('preset', t));
 const DEFAULT_HOLD_SEC = 6;
 /** How long a notice that only says something went well stays (one with Undo stays until replaced). */
 export const NOTICE_OK_MS = 6000;
@@ -92,7 +91,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const savedViews = useMemo(() => savedViewMaps(store), [store]);
   const [rings, setRings] = useState<Rings>({});
   const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
-  const [entries, setEntries] = useState<readonly LibraryEntry[]>(PRESET_ENTRIES);
+  const [entries, setEntries] = useState<readonly LibraryEntry[]>(BUILT_IN_ENTRIES);
   const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ kind: 'library' });
   const [onlyPlayable, setOnlyPlayable] = useState(true);
