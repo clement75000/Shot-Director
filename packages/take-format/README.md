@@ -10,7 +10,7 @@ takes.
 - **Share codes**: a take or pack as one line starting with `SD1.`.
 - **The evaluator**: where the camera is at any moment of a take, for a given aircraft pose and
   size.
-- **The built-in takes** (CC0-1.0) and the Shape templates.
+- **The built-in takes** and **launch packs** (CC0-1.0), and the Shape templates.
 
 The format is specified in
 [docs/take-format.md](https://github.com/clement75000/Shot-Director/blob/main/docs/take-format.md).

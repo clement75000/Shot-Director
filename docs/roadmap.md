@@ -3,7 +3,7 @@
 The market analysis puts making and sharing moves first. The first public release is therefore
 Play + Shape + Share, not Play alone.
 
-_Status as of 2026-12-13._ ✅ done · 🟡 in progress or partly done · ⬜ not started
+_Status as of 2026-12-18._ ✅ done · 🟡 in progress or partly done · ⬜ not started
 
 ## Overview
 
@@ -132,7 +132,11 @@ its Camera API, S7 with its input events.
 - ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
   `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
   (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
-- ⬜ Launch packs, trailer and page; public release.
+- ✅ **Launch packs**, bundled in the add-on (`LAUNCH_PACKS` in take-format): _Departure day_,
+  _Grass strip_ and _Air to air_, 12 takes built from the Shape templates and a sequence, listed
+  with the presets under their pack's name. Tests keep every take inside the LOD ring and clear of
+  the fuselage on a Cessna and an A320. Not yet flown in the simulator.
+- ⬜ Trailer and page (the flightsim.to copy is in [flightsim-to.md](flightsim-to.md)); public release.
 - ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.
   - YouTube, 16:9: a **full tutorial** (5–15 min, chapters: playing takes, Shape, Measure,

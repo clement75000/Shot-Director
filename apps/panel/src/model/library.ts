@@ -1,4 +1,6 @@
 import {
+  LAUNCH_PACKS,
+  PRESETS,
   fitTo,
   takeDurationSec,
   takeForAircraft,
@@ -27,6 +29,8 @@ export interface LibraryEntry {
   readonly source: TakeSource;
   readonly take: Take;
   readonly shape?: ShapeRecipe;
+  /** The launch pack a built-in take comes with (the presets have none). */
+  readonly pack?: string;
 }
 
 export type Availability =
@@ -46,6 +50,15 @@ export const entry = (source: TakeSource, take: Take, shape?: ShapeRecipe): Libr
   take,
   ...(shape ? { shape } : {}),
 });
+
+/**
+ * The takes that come with the add-on: the presets, then the launch packs' takes, each marked with
+ * its pack. They are in every library, so they are neither saved, shared nor removed.
+ */
+export const BUILT_IN_ENTRIES: readonly LibraryEntry[] = [
+  ...PRESETS.map((t) => entry('preset', t)),
+  ...LAUNCH_PACKS.flatMap((p) => p.takes.map((t) => ({ ...entry('preset', t), pack: p.title }))),
+];
 
 export function groupOf(take: Take): Group {
   if (take.when.onGround === true) return 'ground';

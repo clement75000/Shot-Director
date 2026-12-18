@@ -16,6 +16,10 @@ workflow publishes the section whose heading matches the tag.
   hold time, share-code import, and module and aircraft status.
 - Takes travel as files in the work folder: **Save file** writes a take to `Exports`, and
   **Import Inbox files** reads the `.sdtake` / `.sdpack` files in `Inbox`.
+- Three launch packs come with the add-on, listed in the library with their pack's name:
+  _Departure day_ (gate, ramp crane, runway edge, wheels up), _Grass strip_ (shot on a Cessna 172:
+  propeller, strip side, low pass, wingman) and _Air to air_ (push in, full circle, under pass,
+  and the three as one sequence). They are built from the Shape templates and are CC0.
 - Make a pack: pick your own and imported takes, give a title, author and licence, then copy the
   pack's share code or save it as an `.sdpack` in Exports.
 - A Settings page: the work folder's path with Copy, what is in its Inbox and Exports, the LOD ring
