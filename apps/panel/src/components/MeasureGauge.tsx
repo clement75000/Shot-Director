@@ -8,6 +8,8 @@ import type { CameraSpot, MeasureEnd, Measurement } from '../model/measure.ts';
  * - the whole aircraft, the two cameras at its ends and the length between them;
  * - the end being measured, close up: the nose (or tail) where the module puts it now, the camera,
  *   where it looks, and a ruler in metres and tenths from that end, so each step can be seen.
+ *   That end is only the saved (or estimated) value, which measuring is there to correct, so it is
+ *   drawn as a dashed outline and labelled: the game view, not the drawing, says where the skin is.
  */
 
 /** Until the panel's width is known. */
@@ -24,6 +26,8 @@ interface Props {
   /** Where the module puts the nose now (ahead of the reference point) and the length, metres. */
   readonly noseM: number;
   readonly lengthM: number;
+  /** Whether noseM and lengthM were measured and saved, rather than estimated from the size. */
+  readonly saved: boolean;
   /** Where the camera started at each end: level with the tip it looks at. */
   readonly start: Measurement;
 }
@@ -74,7 +78,7 @@ function Strip({ end, measurement, noseM, lengthM, w: W }: Drawn) {
 }
 
 /** The end being measured, close up, with the camera and a ruler from where the end is now. */
-function Zoom({ end, measurement, noseM, lengthM, start, w: W }: Drawn) {
+function Zoom({ end, measurement, noseM, lengthM, saved, start, w: W }: Drawn) {
   const spot: CameraSpot = measurement[end];
   // The end as the module knows it, level with where the camera started (the tip's height).
   const tipAlong = end === 'nose' ? noseM : noseM - lengthM;
@@ -127,8 +131,16 @@ function Zoom({ end, measurement, noseM, lengthM, start, w: W }: Drawn) {
 
   return (
     <svg class="sd-gauge-zoom" width={W} height={ZOOM_H} aria-hidden="true">
-      <path class="sd-gauge-body" d={d} />
-      <line class="sd-gauge-tip" x1={tip} y1={8} x2={tip} y2={rulerY} stroke-dasharray="3 3" />
+      <path class="sd-gauge-body sd-gauge-body--known" d={d} stroke-dasharray="5 4" />
+      <line class="sd-gauge-tip" x1={tip} y1={12} x2={tip} y2={rulerY} stroke-dasharray="3 3" />
+      <text
+        class="sd-gauge-tip-label"
+        x={tip + inward * 4}
+        y={10}
+        text-anchor={inward < 0 ? 'end' : 'start'}
+      >
+        {saved ? 'saved' : 'estimated'}
+      </text>
       <line
         class="sd-gauge-sight"
         stroke-dasharray="4 3"
@@ -168,18 +180,23 @@ function Zoom({ end, measurement, noseM, lengthM, start, w: W }: Drawn) {
   );
 }
 
-/** How far the camera is from where the module puts the end: "0.4 m outside the nose". */
+/**
+ * How far the camera is from where the module puts the end: "0.4 m behind the saved nose". Only
+ * ahead or behind: whether the camera is inside or outside the skin is what the game view shows,
+ * and the saved value is the one being corrected.
+ */
 export function offsetLabel(
   end: MeasureEnd,
   spot: CameraSpot,
   noseM: number,
   lengthM: number,
+  saved: boolean,
 ): string {
   const tipAlong = end === 'nose' ? noseM : noseM - lengthM;
-  const off = Math.round((spot.alongM - tipAlong) * (end === 'nose' ? 1 : -1) * 10) / 10;
-  const name = end === 'nose' ? 'the nose' : 'the tail';
-  if (off === 0) return `At ${name} as known now`;
-  return `${Math.abs(off).toFixed(1)} m ${off > 0 ? 'outside' : 'inside'} ${name} as known now`;
+  const off = Math.round((spot.alongM - tipAlong) * 10) / 10;
+  const name = `the ${saved ? 'saved' : 'estimated'} ${end}`;
+  if (off === 0) return `Level with ${name}`;
+  return `${Math.abs(off).toFixed(1)} m ${off > 0 ? 'ahead of' : 'behind'} ${name}`;
 }
 
 /**
