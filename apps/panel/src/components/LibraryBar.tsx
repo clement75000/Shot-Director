@@ -41,7 +41,7 @@ export function LibraryBar({
       />
       {showHold && (
         <div class="sd-hold" role="group" aria-label="Hold time for cuts">
-          <span class="sd-label">Cut every</span>
+          <span class="sd-label">Cut</span>
           <button
             type="button"
             class="sd-btn sd-btn--step"

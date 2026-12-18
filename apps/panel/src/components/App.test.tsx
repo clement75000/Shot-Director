@@ -303,7 +303,10 @@ describe('App', () => {
     await act(() => {
       deliver?.(playing);
     });
-    expect(screen.getByText('Playing')).toBeTruthy();
+    const now = screen.getByRole('region', { name: 'Now playing' });
+    expect(now.querySelector('.sd-kicker')?.textContent).toBe('Playing');
+    // The row playing says so in words, not only by its border.
+    expect(document.querySelector('.sd-take--active .sd-chip--on')?.textContent).toBe('Playing');
     await tick(4100);
     expect(screen.getByText('Status lost')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe(

@@ -9,16 +9,19 @@ already does.
 ┌ Shot Director ─────────────── 0.1.0 ┐
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
-│ PLAYING  Gate orbit         [■ Stop]│  ← now playing, with a big Stop
-│ ███████░░░  6 s left                │
-│ [Fits now 4][All 15] Cut every −6 s+│  ← hold time only when a take listed holds
+│ [Fits now 4][All 15] Cut [−] 6 s [+]│  ← hold time only when a take listed holds
 │ ON THE GROUND                       │
-│ ▶ Gate orbit        20 s            │
-│ ▶ Walk-around       85 s            │
-│ ▷ Taxi roadside     Above 3 kt only │  ← greyed, with the reason
-│ IN FLIGHT                           │
+│ ▶ Gate orbit  (Playing)        0:20 │  ← lengths in one column at the right
+│   A slow full turn around…          │
+│ ▶ Close orbit                  0:20 │
+│   Orbit: 39 m out, 5 m up, 180°.    │
+│   (Yours)          [✎] [≺]   [✕]  │  ← where it came from, and its actions
+│ ▷ Taxi roadside                0:14 │  ← greyed, with the reason
+│   Above 3 kt only.                  │
 │ …                                   │
 │ ┃ Stopped: you picked another view ✕│  ← notices, above the buttons
+│ PLAYING Gate orbit         [■ Stop] │  ← now playing, with a big Stop
+│ ███████░░░  6 s left                │
 │ [Shape a take]  [Import] [Settings] │
 └─────────────────────────────────────┘
 ```
@@ -27,15 +30,19 @@ already does.
    fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
    drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
    Engine templates on its size, and Wing view plays its left-window view.
-2. ▶ plays the take; it shows "…" until the module answers. The now-playing card shows its
-   progress, and ■ stops it. If the module or the simulator goes quiet while a take plays, the
+2. ▶ plays the take; it shows "…" until the module answers. The row says "Playing", and the
+   now-playing card at the bottom, above the buttons, shows its progress; ■ stops it. The card
+   takes its room from the bottom of the list, so the row just pressed stays where it was. If the module or the simulator goes quiet while a take plays, the
    card says "Status lost: Stop may not reach it".
 3. When the take ends, a one-line notice says why: finished, stopped, "you picked another view",
    or "the simulator did not show the camera (menu or replay?)". Notices sit above the buttons,
    so the list never moves. One that only says something went well goes after 6 s; errors and
    Undo stay until replaced or closed with ✕.
-4. In a narrow window (the panel can be undocked and resized), the hold time goes under the
-   filter.
+4. Each row has its title and length on the first line, the lengths in one column. Takes of
+   the player's own and imported ones have a line of their own for where they came from and
+   their actions as icon keys (✎ Edit, three-dot Share, and ✕ Remove set apart). In a narrow
+   window (the panel can be undocked and resized), the hold time goes under the filter when it
+   can't fit beside it.
 5. Everything that can be pressed changes on hover and when pressed. The status line is read out
    by screen readers only when the connection changes, not with every change of speed.
 
