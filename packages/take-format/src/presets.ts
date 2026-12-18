@@ -11,10 +11,10 @@ import {
 
 /**
  * The starter library: the 20 camera plans Remote-Cockpit flew live on the FlyByWire A32NX
- * (ADR-0024 there), as takes. They were made on an A320 (wingspan 35.8 m, length 37.6 m) and scale
- * to the aircraft flown now. Not measured live yet, from A320 drawings: nose tip about 17.5 m ahead
- * of the reference point, tail cone 20 m behind, engine intakes 5.7 m out and 3 m ahead, main gear
- * 3.8 m out, wing tips 18 m.
+ * (ADR-0024 there), as takes, and shots modelled on air-to-air showcase videos. They were made on
+ * an A320 (wingspan 35.8 m, length 37.6 m) and scale to the aircraft flown now. Not measured live
+ * yet, from A320 drawings: nose tip about 17.5 m ahead of the reference point, tail cone 20 m
+ * behind, engine intakes 5.7 m out and 3 m ahead, main gear 3.8 m out, wing tips 18 m.
  */
 const A320 = { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5 } as const;
 
@@ -257,6 +257,25 @@ export const PRESETS: readonly Take[] = [
     ],
   }),
   preset({
+    id: 'taxi-profile',
+    title: 'Taxi profile',
+    description: 'Low beside the left side, keeping pace: the whole aircraft in profile.',
+    tags: ['ground', 'taxi'],
+    when: { onGround: true, minGroundSpeedKt: 4 },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 14,
+        fromGround: true,
+        keys: [
+          [-32, 1.5, 8],
+          [-30, 1.5, -6],
+        ],
+        look: target([0, 2.5, 0]),
+      },
+    ],
+  }),
+  preset({
     id: 'nose-gear',
     title: 'Nose gear',
     description: 'Low beside the nose wheel, sliding from ahead of the nose back along it.',
@@ -472,6 +491,147 @@ export const PRESETS: readonly Take[] = [
           [25, -22, 0],
           [30, -20, -35],
         ],
+      },
+    ],
+  }),
+  // Air-to-air shots from a showcase video: the camera locked to the aircraft and drifting slowly.
+  // The video holds them from 150–300 m on a long lens; within the LOD distance they are framed
+  // closer instead.
+  preset({
+    id: 'front-quarter',
+    title: 'Front quarter',
+    description: 'Above the left side of the nose, slowly drifting closer and higher.',
+    tags: ['air'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 14,
+        keys: [
+          [-20, 6, 30],
+          [-18, 8, 27],
+        ],
+        look: target([0, 0, 2]),
+      },
+    ],
+  }),
+  preset({
+    id: 'rear-quarter',
+    title: 'Rear quarter',
+    description: 'Held behind the left wing, a little low, as the aircraft flies on.',
+    tags: ['air'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 14,
+        keys: [
+          [-26, -2, -30],
+          [-24, 0, -27],
+        ],
+        look: target([0, 2, -4]),
+      },
+    ],
+  }),
+  preset({
+    id: 'slow-overtake',
+    title: 'Slow overtake',
+    description: 'Ahead of the right wing: the aircraft slowly overtakes, ending wing-first.',
+    tags: ['air'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 16,
+        keys: [
+          [30, 2, 35],
+          [36, 3, 4],
+          [22, 5, -24],
+        ],
+        look: target([4, 0, 0]),
+      },
+    ],
+  }),
+  preset({
+    id: 'head-on',
+    title: 'Head-on',
+    description: 'Straight ahead of the aircraft, then a cut to its nose close up.',
+    tags: ['air', 'cuts'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 8,
+        keys: [
+          [2, 1, 50],
+          [2, 0, 46],
+        ],
+        look: target([0, 0, 0]),
+      },
+      {
+        kind: 'path',
+        durationSec: 8,
+        keys: [
+          [5, -1, 31],
+          [-4, -2, 29],
+        ],
+        look: target([0, 0, 13]),
+      },
+    ],
+  }),
+  preset({
+    id: 'main-gear',
+    title: 'Main gear',
+    description: 'Under the left wing behind the main gear, looking forward: best gear down.',
+    tags: ['air', 'detail'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 10,
+        keys: [
+          [-7, -4.5, -9],
+          [-6.5, -4.8, -5],
+        ],
+        look: target([-2, -2.5, 8]),
+      },
+    ],
+  }),
+  preset({
+    id: 'low-chase',
+    title: 'Low chase',
+    description: 'Low behind and below the tail, looking forward along the belly.',
+    tags: ['air'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 12,
+        keys: [
+          [-6, -10, -42],
+          [-9, -7, -30],
+        ],
+        look: target([0, -1, 6]),
+      },
+    ],
+  }),
+  preset({
+    id: 'fuselage-dolly',
+    title: 'Fuselage dolly',
+    description: 'Along the right side from over the wing to behind the cockpit, looking ahead.',
+    tags: ['air', 'approach'],
+    when: { onGround: false },
+    shots: [
+      {
+        kind: 'path',
+        durationSec: 14,
+        keys: [
+          [7, 3.5, -8],
+          [5, 4.5, 2],
+          [2.5, 5.5, 8],
+        ],
+        // Ahead and a little down: the nose low in the frame, on final the runway beyond it.
+        look: target([0, -2, 45]),
       },
     ],
   }),
