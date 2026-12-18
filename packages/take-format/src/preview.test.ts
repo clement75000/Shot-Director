@@ -153,6 +153,24 @@ describe('takeGuards', () => {
     expect(guard && guardMessage(guard)).toMatch(/end at once/);
   });
 
+  it('warns when the aircraft would reach a fixed camera', () => {
+    const take: Take = {
+      ...preset('taxi-roadside'),
+      shots: [
+        {
+          kind: 'fixed',
+          durationSec: 14,
+          anchor: { ahead: 40, side: 8, up: 1.6, aboveGround: true },
+        },
+      ],
+    };
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 15 });
+    expect(trace.endsBecause).toBe('tooClose');
+    const [guard] = takeGuards(trace, A320);
+    expect(guard?.kind).toBe('reachesCamera');
+    expect(guard && guardMessage(guard)).toMatch(/reaches the camera after \d+ s/);
+  });
+
   it('puts every guard in words', () => {
     expect(guardMessage({ kind: 'beyondRing', distanceM: 80.4, ringM: 55 })).toBe(
       'Goes 80 m out: past 55 m the simulator draws a simpler aircraft.',

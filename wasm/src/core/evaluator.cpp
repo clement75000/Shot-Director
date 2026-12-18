@@ -92,6 +92,28 @@ FitTransform fitTo(const Fit& fit, bool hasAircraft, const AircraftSize& aircraf
     return f;
 }
 
+Outline aircraftOutline(const Fit& fit, const FitTransform& f, bool hasAircraft, const AircraftSize& aircraft) {
+    const bool known = hasAircraft && aircraft.wingspanM > 0;
+    Outline o;
+    o.spanM = known ? aircraft.wingspanM : fit.wingspanM * f.x;
+    o.lengthM = known && aircraft.lengthM > 0 ? aircraft.lengthM : fit.lengthM * f.z;
+    o.noseM = known && aircraft.hasNose ? aircraft.noseM : fit.noseM * f.z + f.shiftZ;
+    o.halfHeightM = std::max(kMinOutlineHeightM, o.lengthM * kOutlineHeightOfLength);
+    return o;
+}
+
+bool insideOutline(const Vec3& p, const Outline& o) {
+    const double m = kOutlineMarginM;
+    if (std::abs(p.y) >= o.halfHeightM + m) return false;
+    const double tail = o.noseM - o.lengthM;
+    auto box = [&](double halfWidth, double from, double to) {
+        return std::abs(p.x) < halfWidth + m && p.z > from - m && p.z < to + m;
+    };
+    return box(std::max(kMinFuselageRadiusM, o.spanM * kFuselageRadiusOfSpan), tail, o.noseM) ||
+           box(o.spanM / 2, tail + o.lengthM * kWingFromTailOfLength, o.noseM - o.lengthM * kWingFromNoseOfLength) ||
+           box(o.spanM * kTailplaneOfSpan, tail, tail + o.lengthM * kTailplaneOfLength);
+}
+
 double shotDurationSec(const Take& take, const Shot& shot, bool hasHold, double holdSec) {
     if (!take.holds || !hasHold) return shot.durationSec;
     return clamp(holdSec, kHoldMinSec, kHoldMaxSec);
@@ -113,6 +135,7 @@ Vec3 Run::map(const Shot& shot, const Vec3& p, bool keepY) const {
 
 Run::Run(const Take& take, const RunOptions& options) : take_(take), options_(options) {
     fit_ = fitTo(take_.fit, options_.hasAircraft, options_.aircraft);
+    outline_ = aircraftOutline(take_.fit, fit_, options_.hasAircraft, options_.aircraft);
     for (const Shot& shot : take_.shots) {
         durations_.push_back(shotDurationSec(take_, shot, options_.hasHold, options_.holdSec));
     }
@@ -170,7 +193,13 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
         case ShotKind::View:
             break;
     }
-    if (shot.kind == ShotKind::Fixed && std::hypot(raw.x, raw.y, raw.z) > options_.maxDistanceM) return Frame{};
+    if (shot.kind == ShotKind::Fixed) {
+        if (std::hypot(raw.x, raw.y, raw.z) > options_.maxDistanceM) return Frame{};
+        if (insideOutline(raw, outline_)) {
+            out.kind = Frame::Kind::TooClose;
+            return out;
+        }
+    }
     const double ground = (shot.kind == ShotKind::Path && shot.fromGround) ? -pose.altitudeAboveGround : 0;
     const double floor = -pose.altitudeAboveGround + options_.minAboveGroundM;
     out.kind = Frame::Kind::Camera;

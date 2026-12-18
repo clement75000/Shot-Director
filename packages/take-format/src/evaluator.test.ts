@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAX_DISTANCE_M,
   MIN_ABOVE_GROUND_M,
+  aircraftOutline,
   createRun,
   IDENTITY_FIT,
+  insideOutline,
   aircraftModel,
   fitTo,
   takeDurationSec,
@@ -246,7 +248,7 @@ describe('createRun', () => {
     const run = createRun(preset('taxi-roadside'), {});
     const rolling = { ...parked, groundSpeedKt: 15 };
     const first = camera(run.frame(0, rolling));
-    expect(first.position[0]).toBeCloseTo(20);
+    expect(first.position[0]).toBeCloseTo(24);
     expect(first.position[2]).toBeCloseTo(40);
     expect(first.position[1]).toBeCloseTo(1.6 - parked.altitudeAboveGround);
     // 30 m further north (heading 90 = east, so the camera is now 30 m further behind… sideways).
@@ -260,6 +262,36 @@ describe('createRun', () => {
     expect(
       run.frame(6, { ...rolling, latitude: far.latitude, longitude: far.longitude }),
     ).toBeNull();
+  });
+
+  it('ends a fixed camera that the aircraft reaches, as on the A32NX turning while taxiing', () => {
+    const a320 = { wingspanM: 35.8, lengthM: 37.6, noseM: 18 };
+    const run = createRun(preset('taxi-roadside'), { aircraft: a320 });
+    const rolling = { ...parked, groundSpeedKt: 10 };
+    expect(camera(run.frame(0, rolling)).position[0]).toBeCloseTo(24);
+    // Later the aircraft has turned 30° towards the camera, which is now under its right engine.
+    const cam = toWorld(rolling, [24, 0, 40]);
+    const atCam = { ...rolling, latitude: cam.latitude, longitude: cam.longitude, heading: 120 };
+    const at = toWorld(atCam, [-6, 0, -2]);
+    const turned = { ...atCam, latitude: at.latitude, longitude: at.longitude };
+    const raw = toAircraft(turned, cam);
+    expect(raw[0]).toBeCloseTo(6, 3);
+    expect(raw[2]).toBeCloseTo(2, 3);
+    expect(run.frame(4, turned)).toEqual({ kind: 'tooClose', shot: 0 });
+  });
+
+  it('keeps the outline to the fuselage, the wings and the tailplane', () => {
+    const o = aircraftOutline(take([]).fit, IDENTITY_FIT, {
+      wingspanM: 35.8,
+      lengthM: 37.6,
+      noseM: 18,
+    });
+    expect(insideOutline([6, -2, 2], o)).toBe(true); // under the engine
+    expect(insideOutline([0, 0, 18.5], o)).toBe(true); // at the nose
+    expect(insideOutline([5, 1, -17], o)).toBe(true); // over the tailplane
+    expect(insideOutline([16, -1.5, 14], o)).toBe(false); // beside the nose, well out
+    expect(insideOutline([20, -1.5, -4], o)).toBe(false); // 2 m past the wingtip
+    expect(insideOutline([6, 20, 2], o)).toBe(false); // high above the wing
   });
 
   it('places a fixed camera by time ahead at the current speed', () => {

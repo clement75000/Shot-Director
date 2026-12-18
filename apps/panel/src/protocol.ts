@@ -91,6 +91,7 @@ export const END_REASONS = [
   'replaced',
   'error',
   'outOfRing',
+  'tooClose',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
 

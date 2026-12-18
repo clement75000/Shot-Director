@@ -107,6 +107,9 @@ live (its ADR-0024):
   that changes the camera; Stop is the player's way back.
 - When a fixed camera loses the aircraft at the LOD ring before the take's time is up, the take
   ends and the view comes back (`outOfRing`).
+- When the aircraft comes up to a fixed camera (within 1 m of its fuselage, wings or tailplane,
+  as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
+  2020: turning while taxiing brought the roadside camera under the engine.
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
   watched for 1.5 s: written again on the first frame of the new mode, then at once on any frame
   that reads another view of that mode (at most 3 times). Measured on screen (A32NX, MSFS 2020):
@@ -180,7 +183,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
               "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose" } | null
 }
 ```
 

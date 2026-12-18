@@ -105,7 +105,7 @@ function sampleTimes(durationSec: number): number[] {
 }
 
 const roundFrame = (frame: Frame | null): Frame | null => {
-  if (!frame || frame.kind === 'view') return frame;
+  if (frame?.kind !== 'camera') return frame;
   const [x, y, z] = frame.position;
   return {
     kind: 'camera',

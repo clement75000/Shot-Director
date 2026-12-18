@@ -35,6 +35,27 @@ export const MIN_ABOVE_GROUND_M = 1.5;
  * livery). Players set their own per aircraft.
  */
 export const DEFAULT_MAX_DISTANCE_M = 55;
+/**
+ * How close a fixed camera may come to the aircraft's outline before the take ends. Found live on
+ * the A32NX in MSFS 2020: the roadside camera ended up under the engine when the aircraft turned
+ * towards it while taxiing.
+ */
+export const OUTLINE_MARGIN_M = 1;
+/** How far above and below the reference point the outline reaches: a share of the length. */
+export const OUTLINE_HEIGHT_OF_LENGTH = 0.2;
+export const MIN_OUTLINE_HEIGHT_M = 2;
+/** The fuselage's half width: a share of the wingspan, at least the minimum. */
+export const FUSELAGE_RADIUS_OF_SPAN = 0.06;
+export const MIN_FUSELAGE_RADIUS_M = 0.6;
+/**
+ * Where the wings reach along the aircraft, as shares of the length from the tail and from the
+ * nose (engines included: on an A320 the band runs from 14.7 m behind the reference to 3.5 m ahead).
+ */
+export const WING_FROM_TAIL_OF_LENGTH = 0.25;
+export const WING_FROM_NOSE_OF_LENGTH = 0.3;
+/** The tailplane: its half span as a share of the wingspan, its depth as a share of the length. */
+export const TAILPLANE_OF_SPAN = 0.2;
+export const TAILPLANE_OF_LENGTH = 0.2;
 /** How far a take adapts to another aircraft's size, on each axis. */
 export const FIT_SCALE_MIN = 0.1;
 export const FIT_SCALE_MAX = 4;
@@ -86,7 +107,9 @@ export type Frame =
       readonly shot: number;
       /** The view to show (its role, if any, was resolved before the take was played). */
       readonly view: Pick<Extract<Shot, { kind: 'view' }>['view'], 'type' | 'index'>;
-    };
+    }
+  /** A fixed camera that the aircraft reaches (6DOF has no collision): the take ends here. */
+  | { readonly kind: 'tooClose'; readonly shot: number };
 
 export interface Run {
   readonly take: Take;
@@ -94,7 +117,10 @@ export interface Run {
   /** The wingspan ratio (1 when the take plays as made). */
   readonly scale: number;
   readonly fit: Fit;
-  /** The frame `elapsedSec` into the take, or `null` once it is over. Call in time order. */
+  /**
+   * The frame `elapsedSec` into the take, or `null` once it is over (or a fixed camera lost the
+   * aircraft at the LOD ring). Call in time order.
+   */
   frame(elapsedSec: number, pose: Pose): Frame | null;
 }
 
@@ -247,6 +273,54 @@ function fixedAnchor(shot: CameraShot, f: Fit, pose: Pose): WorldPoint | null {
 }
 
 /**
+ * The aircraft flown now, in its own frame: a fuselage from tail to nose, the wings across a band
+ * of its length, and the tailplane. Boxes, a little larger than the aircraft.
+ */
+export interface Outline {
+  readonly spanM: number;
+  readonly lengthM: number;
+  readonly noseM: number;
+  readonly halfHeightM: number;
+}
+
+/** The flown aircraft's outline: what the module measured, else the take's own aircraft fitted. */
+export function aircraftOutline(
+  fit: TakeFit,
+  f: Fit,
+  aircraft: AircraftSize | null | undefined,
+): Outline {
+  const known = aircraft && aircraft.wingspanM > 0 ? aircraft : null;
+  const span = known ? known.wingspanM : fit.wingspanM * f.x;
+  const length =
+    known?.lengthM !== undefined && known.lengthM > 0 ? known.lengthM : fit.lengthM * f.z;
+  const nose = known?.noseM ?? fit.noseM * f.z + f.shiftZ;
+  return {
+    spanM: span,
+    lengthM: length,
+    noseM: nose,
+    halfHeightM: Math.max(MIN_OUTLINE_HEIGHT_M, length * OUTLINE_HEIGHT_OF_LENGTH),
+  };
+}
+
+/** Whether `p` (aircraft frame) is within the margin of the outline. */
+export function insideOutline([x, y, z]: Vec3, o: Outline): boolean {
+  const m = OUTLINE_MARGIN_M;
+  if (Math.abs(y) >= o.halfHeightM + m) return false;
+  const tail = o.noseM - o.lengthM;
+  const box = (halfWidth: number, from: number, to: number): boolean =>
+    Math.abs(x) < halfWidth + m && z > from - m && z < to + m;
+  return (
+    box(Math.max(MIN_FUSELAGE_RADIUS_M, o.spanM * FUSELAGE_RADIUS_OF_SPAN), tail, o.noseM) ||
+    box(
+      o.spanM / 2,
+      tail + o.lengthM * WING_FROM_TAIL_OF_LENGTH,
+      o.noseM - o.lengthM * WING_FROM_NOSE_OF_LENGTH,
+    ) ||
+    box(o.spanM * TAILPLANE_OF_SPAN, tail, tail + o.lengthM * TAILPLANE_OF_LENGTH)
+  );
+}
+
+/**
  * Plays a take: call `frame` on every simulator frame with the time since the start. Each fixed
  * shot's world anchor is laid out from the pose of the first frame that shot sees.
  */
@@ -258,6 +332,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const minAbove = options.minAboveGroundM ?? MIN_ABOVE_GROUND_M;
   const anchors = new Map<number, WorldPoint | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
+  const outline = aircraftOutline(take.fit, f, options.aircraft);
   return {
     take,
     durationSec,
@@ -286,7 +361,10 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
       const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
-      if (shot.kind === 'fixed' && length3(raw) > maxDistance) return null;
+      if (shot.kind === 'fixed') {
+        if (length3(raw) > maxDistance) return null;
+        if (insideOutline(raw, outline)) return { kind: 'tooClose', shot: index };
+      }
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
       const floor = -pose.altitudeAboveGround + minAbove;

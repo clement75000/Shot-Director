@@ -83,7 +83,8 @@ room for the takes.
    four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
    side (left or right).
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
-   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early. The LOD
+   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early or that
+   the aircraft would reach. The LOD
    ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
    livery shares it; 55 m until set), and every take then plays with it: a fixed camera lets the
    aircraft go there.

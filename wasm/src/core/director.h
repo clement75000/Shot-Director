@@ -44,7 +44,8 @@ struct SimCommand {
 };
 
 // OutOfRing: a fixed camera lost the aircraft at the LOD ring before the take's time was up.
-enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing };
+// TooClose: the aircraft reached a fixed camera, which would have gone inside it.
+enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing, TooClose };
 const char* endReasonName(EndReason reason);
 
 struct EndRecord {
