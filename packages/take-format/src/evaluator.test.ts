@@ -257,7 +257,12 @@ describe('createRun', () => {
       run.frame(5, { ...rolling, latitude: moved.latitude, longitude: moved.longitude }),
     );
     expect(later.position[2]).toBeCloseTo(10, 3);
-    // Far past it: the shot is over, as meant.
+    // 20 m past it, then far past it: the shot is over, as meant.
+    const by = toWorld(rolling, [0, 0, 60]);
+    expect(
+      camera(run.frame(5.5, { ...rolling, latitude: by.latitude, longitude: by.longitude }))
+        .position[2],
+    ).toBeCloseTo(-20, 3);
     const far = toWorld(rolling, [0, 0, 200]);
     expect(run.frame(6, { ...rolling, latitude: far.latitude, longitude: far.longitude })).toEqual({
       kind: 'passed',

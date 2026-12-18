@@ -360,6 +360,12 @@ void testDirectorOutOfRing() {
         d.onFrame(0, 0, kParked, kCockpit, out);
         d.onFrame(1, 1, kParked, kOurs, out);
         CHECK(d.playing());
+        Pose by = kParked;  // 20 m on: the camera is behind, 45 m out
+        const WorldPoint b = toWorld(kParked, Vec3{0, 0, 20});
+        by.latitude = b.latitude;
+        by.longitude = b.longitude;
+        d.onFrame(3, 3, by, kOurs, out);
+        CHECK(d.playing());
         Pose past = kParked;
         const WorldPoint p = toWorld(kParked, Vec3{0, 0, 60});
         past.latitude = p.latitude;

@@ -338,8 +338,8 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const anchors = new Map<number, WorldPoint | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
-  /** The fixed shots that have shown the aircraft. */
-  const shown = new Set<number>();
+  /** The fixed shots that had the camera behind the aircraft, inside the ring: it went by. */
+  const passed = new Set<number>();
   return {
     take,
     durationSec,
@@ -370,11 +370,11 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
       if (shot.kind === 'fixed') {
         if (length3(raw) > maxDistance) {
-          // Behind the aircraft after showing it: it rolled or flew past, as the shot meant.
-          return shown.has(index) && raw[2] < 0 ? { kind: 'passed', shot: index } : null;
+          // It rolled or flew past the camera, as the shot meant.
+          return passed.has(index) ? { kind: 'passed', shot: index } : null;
         }
         if (insideOutline(raw, outline)) return { kind: 'tooClose', shot: index };
-        shown.add(index);
+        if (raw[2] < 0) passed.add(index);
       }
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;

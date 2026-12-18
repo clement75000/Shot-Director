@@ -123,7 +123,7 @@ private:
     std::vector<double> durations_;
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
-    std::vector<char> shown_;  // the fixed shots that have shown the aircraft
+    std::vector<char> passed_;  // the fixed shots that had the camera behind the aircraft, in the ring
     std::vector<WorldPoint> anchors_;
 
     /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */
