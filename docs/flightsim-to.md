@@ -8,7 +8,7 @@ in live flight, scaled to the aircraft you fly. Then make your own moves and sha
 
 ## Features
 
-- **40 ready-made takes** for the gate, the taxi, the takeoff and the cruise. Takes that don't fit
+- **42 ready-made takes** for the gate, the taxi, the takeoff and the cruise. Takes that don't fit
   what the aircraft is doing right now are greyed out, with the reason.
 - **Shape your own** from a template (orbit, flyby, chase, reveal, roadside, walk-around, engine,
   fixed cuts) with a few sliders. See the path from above and from the side, preview it live,
