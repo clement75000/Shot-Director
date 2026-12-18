@@ -281,9 +281,11 @@ Settings, finds them with Shot Director's camera, parked:
 2. The pad moves it: ◀◀ and ▶▶ by 1 m, ◀ and ▶ by 10 cm along the axis, ▲ and ▼ by 20 cm. The
    arrows point the way the camera moves in the drawing, nose to the right, and each says
    whether that is in or out (in is ◀ at the nose, ▶ at the tail). The drawing shows the whole
-   aircraft with both cameras, then the end close up: where the module puts it now, the camera,
+   aircraft with both cameras, then the end close up: where the module puts it now (a dashed
+   outline labelled "saved" or "estimated", since that is the value being corrected), the camera,
    where it looks, and a ruler in metres and tenths from that end, so every step can be seen.
-   Under it, how far the camera is from that end ("0.4 m outside the nose as known now"). The
+   Under it, how far the camera is from that end, ahead or behind only ("0.4 m behind the saved
+   nose"): whether it is inside the skin is what the game view shows. The
    camera follows once the buttons rest. Inside the skin the view changes at once (the inside of
    the nose, or the world through it): the player moves in until that happens, then out until the
    camera is just outside. A slim tip (a spinner, a fin) may pass beside the camera instead: then

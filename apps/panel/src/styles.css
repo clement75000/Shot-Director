@@ -1053,10 +1053,18 @@ input:focus-visible {
   stroke: var(--sd-line-strong);
   stroke-width: 1;
 }
+/* The end measured, where the module puts it now: a dashed outline, since measuring corrects it. */
+.sd-gauge-body--known {
+  fill: none;
+}
 /* Where the module puts the end now. */
 .sd-gauge-tip {
   stroke: var(--sd-wait);
   stroke-width: 1.5;
+}
+.sd-gauge-tip-label {
+  fill: var(--sd-wait);
+  font-size: 11px;
 }
 .sd-gauge-sight {
   stroke: var(--sd-accent);

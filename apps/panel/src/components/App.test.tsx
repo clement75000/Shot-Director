@@ -750,12 +750,14 @@ describe('Shape', () => {
     await tick(300);
     expect(save.className).toContain('sd-btn--primary');
 
-    // The camera starts 1 m outside the nose the module knows, and says how far it is from it.
-    expect(screen.getByText('1.0 m outside the nose as known now')).toBeTruthy();
+    // The camera starts 1 m ahead of the nose the module knows, and says how far it is from it:
+    // ahead or behind only, since the game view, not that estimate, shows the skin.
+    expect(screen.getByText('1.0 m ahead of the estimated nose')).toBeTruthy();
+    expect(screen.getByText('estimated')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 1 m' }));
-    expect(screen.getByText('At the nose as known now')).toBeTruthy();
+    expect(screen.getByText('Level with the estimated nose')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move the camera in 10 cm' }));
-    expect(screen.getByText('0.1 m inside the nose as known now')).toBeTruthy();
+    expect(screen.getByText('0.1 m behind the estimated nose')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Nose.*\(moved\)$/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tail' })).toBeTruthy();
   });
