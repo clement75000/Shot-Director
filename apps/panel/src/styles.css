@@ -373,6 +373,29 @@ input:focus-visible {
   background: currentColor;
 }
 
+/* ---- scrolling: the list, and the body of every other screen. Coherent GT keeps room for a
+   scrollbar but draws nothing in it unless styled: without these rules a long list scrolls with
+   no sign of how long it is or where it is at. */
+.sd-list,
+.sd-shape-body {
+  /* Keeps the thumb off the rows' right edge. */
+  padding-right: var(--sd-space-1);
+}
+.sd-list::-webkit-scrollbar,
+.sd-shape-body::-webkit-scrollbar {
+  width: 6px;
+}
+.sd-list::-webkit-scrollbar-track,
+.sd-shape-body::-webkit-scrollbar-track {
+  background: none;
+}
+/* The same 3:1 grey as a field's edge (WCAG 1.4.11). */
+.sd-list::-webkit-scrollbar-thumb,
+.sd-shape-body::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--sd-line-strong);
+}
+
 /* ---- list */
 .sd-list {
   flex: 1 1 auto;
