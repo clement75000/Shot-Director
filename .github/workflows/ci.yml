@@ -2,8 +2,10 @@
 # register a self-hosted runner on this repository.
 #
 # Every push and pull request: checks, native tests of the module's core, and a package build.
-# Pushes to dev also refresh the rolling `dev-build` prerelease (what App-Installer's Dev channel
-# mirrors) and notify App-Installer when that is turned on (notify-installer.yml).
+# Pushes to dev and main also refresh a rolling prerelease, `dev-build` or `main-build` (what
+# App-Installer's Dev and Stable channels mirror), and notify App-Installer when that is turned on
+# (notify-installer.yml), like Remote Cockpit: every push to main makes a Stable build.
+# Tags vX.Y.Z still make the public GitHub Releases (release.yml).
 name: CI
 
 on:
@@ -70,13 +72,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the whole history, to count the commits
-      # x.y.z-dev.<commit count>.<short sha>, e.g. 0.1.0-dev.65.f0ca9a4: the same numbers as
-      # App-Installer's name for the build (dev-65-f0ca9a4), so the panel's About matches it.
+      # x.y.z-<channel>.<commit count>.<short sha>, e.g. 0.1.0-dev.65.f0ca9a4: the same numbers as
+      # App-Installer's name for the build (dev-65-f0ca9a4, stable-65-f0ca9a4), so the panel's
+      # About matches it. main is the Stable channel; everything else is dev.
       - id: v
+        env:
+          CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'dev' }}
         run: |
           count="$(git rev-list --count HEAD)"
           sha="$(git rev-parse HEAD | cut -c1-7)"
-          echo "version=$(node -p "require('./package.json').version")-dev.$count.$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./package.json').version")-$CHANNEL.$count.$sha" >> "$GITHUB_OUTPUT"
 
   build:
     needs: [verify, native, version]
@@ -84,40 +89,43 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  # dev only: replace the assets of the rolling prerelease `dev-build` with this build.
-  publish-dev:
-    if: github.event_name == 'push' && github.ref_name == 'dev'
+  # Pushes to dev or main: replace the rolling prerelease `<branch>-build` with this build.
+  publish:
+    if: github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main')
     needs: [build, version]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency:
-      group: publish-dev
+      group: publish-${{ github.ref_name }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: shot-director-${{ needs.version.outputs.version }}
           path: out
-      - name: Update the dev-build prerelease
+      - name: Update the ${{ github.ref_name }}-build prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
           VERSION: ${{ needs.version.outputs.version }}
           SHA: ${{ github.sha }}
         run: |
-          notes="Rolling build of dev: $VERSION ($SHA). Not a release: for testing only."
-          if gh release view dev-build >/dev/null 2>&1; then
-            gh release delete dev-build --yes --cleanup-tag
+          tag="$BRANCH-build"
+          notes="Rolling build of $BRANCH: $VERSION ($SHA). Mirrored by App-Installer; the public releases are the vX.Y.Z tags."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag
           fi
-          # The versioned file name: App-Installer reads the version from it.
-          gh release create dev-build "out/shot-director-$VERSION.zip" \
-            --target "$SHA" --prerelease --title "Dev build $VERSION" --notes "$notes"
+          # The versioned file name: App-Installer reads the version from it. A prerelease, so it
+          # never becomes the repository's latest release (the vX.Y.Z ones are).
+          gh release create "$tag" "out/shot-director-$VERSION.zip" \
+            --target "$SHA" --prerelease --title "${BRANCH^} build $VERSION" --notes "$notes"
 
   notify:
-    if: github.event_name == 'push' && github.ref_name == 'dev'
-    needs: publish-dev
+    if: github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main')
+    needs: publish
     uses: ./.github/workflows/notify-installer.yml
     with:
-      branch: dev
-      tag: dev-build
+      branch: ${{ github.ref_name }}
+      tag: ${{ github.ref_name }}-build
     secrets: inherit

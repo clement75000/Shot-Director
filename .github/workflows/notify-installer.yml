@@ -1,6 +1,7 @@
 # Opt-in: asks App-Installer to mirror a build of Shot Director (its `prebuilt-release` kind
 # downloads the zip from the release `tag` of this repository and republishes it).
-# Called by ci.yml (dev → the rolling `dev-build` prerelease) and release.yml (vX.Y.Z).
+# Called by ci.yml (dev / main → the rolling `dev-build` / `main-build` prerelease) and
+# release.yml (vX.Y.Z).
 #
 # Off by default. To turn it on (Settings → Secrets and variables → Actions):
 #   - variable INSTALLER_AUTOBUILD = true
