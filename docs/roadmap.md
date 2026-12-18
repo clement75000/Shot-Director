@@ -96,9 +96,9 @@ its Camera API, S7 with its input events.
   each aircraft's own views, Scan skips the seats the aircraft lacks (the simulator reports one for
   a frame before showing another, so a view must hold for a second), and stand-ins sit clear of
   nacelles and wing struts. Not yet tried in MSFS 2024.
-- ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view are drawn for the A320 family;
-  elsewhere they are rebuilt from the Shape templates on the flown aircraft's size (Wing view
-  plays its left-window view). Checked live on the A310 and the C208, 2026-12-15.
+- ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view were drawn for the A320 family
+  and rebuilt elsewhere (checked live on the A310 and the C208, 2026-12-15). Since 2026-12-18 every
+  built-in take is a recipe for any aircraft (Phase 2, "Built-in takes for the aircraft flown").
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (55 m by default), and every take plays with it.
@@ -145,6 +145,17 @@ its Camera API, S7 with its input events.
   Runway edge once fitted, so it became a pull-back (Chase with a negative push-in, which the
   template now allows), with two more in flight, Pull away and Wide pull-back: zoom-outs made by
   distance (ADR-0006), also checked live.
+- ✅ **Built-in takes for the aircraft flown.** Every built-in take is a recipe, built in the panel
+  for the aircraft flown now from its size and engines, and recorded with that size as its fit, so
+  it plays as built: no fit clamp (4×) between a Cessna and a 747, and no take bound to the A320
+  family. A camera framing the whole aircraft keeps its angle round the middle, at a distance in
+  proportion to the aircraft's biggest dimension; a point on the airframe keeps its place across
+  the wingspan and along the length; Walk-around and Engine come from their templates everywhere,
+  finding the aircraft's engines; Wing view keeps clear of the fuselage side and above the near
+  nacelle. On the A320 the 26 drawn takes build exactly as drawn (golden vectors unchanged for
+  them). Checked live on the DA62 in flight (2026-12-18): Wing view, Main gear, Fuselage dolly,
+  Gear and belly, Head-on, Tail chase, Wide pull-back, Wingman and Fixed cuts all finished, framed
+  on the twin. Walk-around and Engine on the A32NX, parked, still to watch live.
 - 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
   views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
   screenshots, and the public release.

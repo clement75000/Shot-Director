@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './document.ts';
 import { fitTo } from './evaluator.ts';
-import { PRESETS } from './presets.ts';
+import { PRESETS, presetsFor } from './presets.ts';
 import { takeGuards, traceTake } from './preview.ts';
 import { takeSchema } from './schema.ts';
-import { BUILT_IN_TAKES, SHAPED_PRESETS } from './shaped-presets.ts';
+import { BUILT_IN_TAKES, SHAPED_PRESETS, builtInTakes } from './shaped-presets.ts';
 import { decodeShareCode, encodeShareCode } from './share-code.ts';
+import type { ShapeSize } from './templates.ts';
 
 const CESSNA = { wingspanM: 11, lengthM: 8.3, noseM: 2.8 };
 const A320 = { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5 };
@@ -61,12 +62,91 @@ describe('shaped presets', () => {
     }
   });
 
-  it('play the light-aircraft takes as made on a Cessna', () => {
-    // Strip side is made on the A320: its path behind the tail would land inside a 747 otherwise.
-    const light = SHAPED_PRESETS.filter((t) => t.id.startsWith('ga-') && t.id !== 'ga-strip-side');
-    expect(light).toHaveLength(3);
-    for (const take of light) {
-      expect(fitTo(take.fit, CESSNA).x, take.id).toBeCloseTo(1, 1);
+  it('build the light-aircraft takes on a Cessna as they were made', () => {
+    const light = builtInTakes(CESSNA).filter((t) => ['ga-low-pass', 'ga-wingman'].includes(t.id));
+    expect(light.map((t) => t.description)).toHaveLength(2);
+    const wingman = light.find((t) => t.id === 'ga-wingman');
+    expect(wingman?.shots[0]).toMatchObject({ kind: 'orbit', radius: 14, height: 1 });
+  });
+});
+
+const DA62: ShapeSize = {
+  wingspanM: 14.55,
+  lengthM: 9.19,
+  noseM: 3.6,
+  points: { engine1: [-2.3, 0.2, 1.4], engine2: [2.3, 0.2, 1.4] },
+};
+const SIZES: readonly (readonly [string, ShapeSize])[] = [
+  ['a Cessna', CESSNA],
+  ['a DA62', DA62],
+  ['an A320', A320],
+  ['a 747', B747],
+];
+
+describe('built-in takes for the aircraft flown', () => {
+  it.each(SIZES)('are built for %s: the same ids, valid, playing as built', (_, size) => {
+    const takes = builtInTakes(size);
+    expect(takes.map((t) => t.id)).toEqual(BUILT_IN_TAKES.map((t) => t.id));
+    for (const take of takes) {
+      expect(takeSchema.safeParse(take).success, take.id).toBe(true);
+      expect(take.when.aircraft, take.id).toBeUndefined();
+      // Built for this aircraft, so they play without a fit (no clamp between very different sizes).
+      expect(fitTo(take.fit, size), take.id).toMatchObject({ x: 1, z: 1, shiftZ: 0 });
     }
+  });
+
+  it.each(SIZES)('never go through %s', (_, size) => {
+    for (const take of builtInTakes(size)) {
+      if (take.shots.some((s) => s.kind === 'view')) continue;
+      const guards = takeGuards(traceTake(take, { aircraft: size, holdSec: 6 }), size);
+      expect(
+        guards.map((g) => g.kind),
+        take.id,
+      ).not.toContain('throughAircraft');
+    }
+  });
+
+  it('are the drawings on the A320 they were drawn on', () => {
+    expect(presetsFor(A320)).toEqual(PRESETS);
+    const wing = PRESETS.find((t) => t.id === 'wing-view')?.shots[0];
+    expect(wing).toMatchObject({
+      keys: [
+        [-3, 3.4, 2],
+        [-3, 3.6, -1],
+        [-3, 3.8, -4],
+      ],
+      look: { kind: 'target', point: [-17, 0, -6] },
+    });
+  });
+
+  it('frame a small aircraft without the 4× fit limit', () => {
+    const orbit = presetsFor(CESSNA).find((t) => t.id === 'gate-orbit')?.shots[0];
+    // 38 m round an A320 (37.6 m long): about its size round an 11 m Cessna.
+    expect(orbit).toMatchObject({ kind: 'orbit', radius: 11.12 });
+    const huge = { wingspanM: 80, lengthM: 73, noseM: 30 };
+    const chase = presetsFor(huge).find((t) => t.id === 'tail-chase')?.shots[0];
+    const cessnaChase = presetsFor(CESSNA).find((t) => t.id === 'tail-chase')?.shots[0];
+    // 7 times bigger, so 7 times further back from the middle: a fit stops at 4 times.
+    const back = (s: typeof chase, size: typeof huge) =>
+      s?.kind === 'path' ? size.noseM - size.lengthM / 2 - (s.keys[0]?.[2] ?? 0) : 0;
+    expect(back(chase, huge) / back(cessnaChase, CESSNA)).toBeCloseTo(80 / 11, 1);
+  });
+
+  it('keep the wing view outside the fuselage and over the nacelle of a twin', () => {
+    const wing = presetsFor(DA62).find((t) => t.id === 'wing-view')?.shots[0];
+    if (wing?.kind !== 'path') throw new Error('no wing view');
+    for (const [x, y] of wing.keys) {
+      expect(x).toBeLessThanOrEqual(-(0.873 + 0.8) + 0.01);
+      expect(y).toBeGreaterThanOrEqual(0.2 + 14.55 * 0.08 + 0.5 - 0.01);
+    }
+  });
+
+  it('find the engine of each aircraft', () => {
+    const engine = presetsFor(DA62).find((t) => t.id === 'engine')?.shots[0];
+    expect(engine).toMatchObject({
+      kind: 'path',
+      near: 'engine1',
+      look: { point: [-2.3, 0.2, 1.4] },
+    });
   });
 });

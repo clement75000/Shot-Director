@@ -199,8 +199,8 @@ describe('Sequence', () => {
     expect(screen.getByText('2. Gate orbit')).toBeTruthy();
     click('Preview');
     await tick(300);
-    // The orbit was made on an A320: on the A310 it draws an ellipse, kept as a path.
-    expect(views(lastPlayed())).toEqual(['pilot 1', 'path', 'fixed 11']);
+    // The built-in orbit is built for the A310 flown: it stays an orbit.
+    expect(views(lastPlayed())).toEqual(['pilot 1', 'orbit', 'fixed 11']);
     fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Boarding' } });
     click('Save to my takes');
     await tick(300);

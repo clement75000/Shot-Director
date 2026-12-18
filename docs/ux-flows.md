@@ -27,9 +27,8 @@ already does.
 ```
 
 1. Opening the panel shows takes that fit now ("Fits now"). "All" shows every take. When nothing
-   fits, **Show all takes** says why each one can't play. Walk-around, Engine and Wing view are
-   drawn for the A320 family; on any other aircraft they are rebuilt from the Walk-around and
-   Engine templates on its size, and Wing view plays its left-window view.
+   fits, **Show all takes** says why each one can't play. The built-in takes are built for the
+   aircraft flown now (its size and engines), so every one of them fits any aircraft.
 2. ▶ plays the take; it shows "…" until the module answers. The row says "Playing", and the
    now-playing card at the bottom, above the buttons, shows its progress; ■ stops it. The card
    takes its room from the bottom of the list, so the row just pressed stays where it was. If the module or the simulator goes quiet while a take plays, the
