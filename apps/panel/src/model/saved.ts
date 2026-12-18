@@ -1,7 +1,19 @@
-import { isTemplateId, parseDocumentValue } from '@shot-director/take-format';
+import {
+  cameraViewTypeSchema,
+  isTemplateId,
+  parseDocumentValue,
+  viewRoleSchema,
+} from '@shot-director/take-format';
 import * as z from 'zod/mini';
 import type { KeyValueStore } from '../storage.ts';
-import { entry, removable, type LibraryEntry, type ShapeRecipe } from './library.ts';
+import {
+  entry,
+  removable,
+  type LibraryEntry,
+  type SequenceRecipe,
+  type SequenceRecipeStep,
+  type ShapeRecipe,
+} from './library.ts';
 
 /**
  * The player's own takes and the imported ones, kept between sessions. Each take has its own key
@@ -25,7 +37,55 @@ const storedSchema = z.object({
       sliders: z.record(z.string(), z.number()),
     }),
   ),
+  sequence: z.optional(
+    z.object({
+      blendSec: z.number(),
+      steps: z.array(
+        z.union([
+          z.object({
+            label: z.string(),
+            kind: z.literal('view'),
+            name: z.string(),
+            view: z.object({
+              type: cameraViewTypeSchema,
+              index: z.number(),
+              role: z.optional(viewRoleSchema),
+            }),
+            durationSec: z.number(),
+          }),
+          z.object({ label: z.string(), kind: z.literal('take'), take: z.unknown() }),
+        ]),
+      ),
+    }),
+  ),
 });
+
+type StoredSequence = NonNullable<z.infer<typeof storedSchema>['sequence']>;
+
+/** A sequence's steps as kept; one that no longer reads loses the recipe, not the take. */
+function readSequence(stored: StoredSequence | undefined): SequenceRecipe | undefined {
+  if (!stored) return undefined;
+  const steps: SequenceRecipeStep[] = [];
+  for (const s of stored.steps) {
+    if (s.kind === 'view') {
+      const { type, index, role } = s.view;
+      steps.push({
+        label: s.label,
+        step: {
+          kind: 'view',
+          name: s.name,
+          view: { type, index, ...(role === undefined ? {} : { role }) },
+          durationSec: s.durationSec,
+        },
+      });
+      continue;
+    }
+    const doc = parseDocumentValue(s.take);
+    if (!doc.ok || doc.value.kind !== 'take') return undefined;
+    steps.push({ label: s.label, step: { kind: 'take', take: doc.value.take } });
+  }
+  return { steps, blendSec: stored.blendSec };
+}
 
 function parseJson(text: string | null): unknown {
   if (text === null) return null;
@@ -47,7 +107,7 @@ function readEntry(text: string | null): LibraryEntry | null {
     shape && isTemplateId(template)
       ? { template, values: { side: shape.side, sliders: shape.sliders } }
       : undefined;
-  return entry(stored.data.source, doc.value.take, recipe);
+  return entry(stored.data.source, doc.value.take, recipe, readSequence(stored.data.sequence));
 }
 
 function writeEntry(e: LibraryEntry): string {
@@ -60,6 +120,14 @@ function writeEntry(e: LibraryEntry): string {
             template: e.shape.template,
             side: e.shape.values.side,
             sliders: e.shape.values.sliders,
+          },
+        }
+      : {}),
+    ...(e.sequence
+      ? {
+          sequence: {
+            blendSec: e.sequence.blendSec,
+            steps: e.sequence.steps.map((s) => ({ label: s.label, ...s.step })),
           },
         }
       : {}),

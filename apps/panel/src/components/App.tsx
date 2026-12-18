@@ -19,6 +19,7 @@ import {
   mergeImported,
   upsertEntry,
   type LibraryEntry,
+  type SequenceRecipe,
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
@@ -80,7 +81,7 @@ type Screen =
   | { readonly kind: 'settings' }
   | { readonly kind: 'measure' }
   | { readonly kind: 'views' }
-  | { readonly kind: 'sequence' }
+  | { readonly kind: 'sequence'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'exchange' }
   | { readonly kind: 'pack' };
 
@@ -332,8 +333,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
       },
     });
   };
-  const saveShaped = (take: Take, shape?: ShapeRecipe): void => {
-    setEntries((current) => upsertEntry(current, entry('mine', take, shape)));
+  const saveShaped = (take: Take, shape?: ShapeRecipe, sequence?: SequenceRecipe): void => {
+    setEntries((current) => upsertEntry(current, entry('mine', take, shape, sequence)));
     setScreen({ kind: 'library' });
     const fitsNow = availability(take, status);
     // Show every take, so the new one is in the list even when it cannot play right now.
@@ -420,9 +421,10 @@ export function App({ bridge, store, now = Date.now }: Props) {
           entries={listedEntries}
           maps={viewMaps}
           holdSec={holdSec}
+          editing={screen.editing}
           onPreview={playTake}
-          onSave={(take) => {
-            saveShaped(take);
+          onSave={(take, sequence) => {
+            saveShaped(take, undefined, sequence);
           }}
           onClose={() => {
             setScreen({ kind: 'library' });
@@ -483,7 +485,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setScreen({ kind: 'library' });
           }}
           onSequence={() => {
-            goTo({ kind: 'sequence' });
+            goTo({ kind: 'sequence', editing: null });
           }}
           now={now}
         />
@@ -511,7 +513,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               playTake(e.take);
             }}
             onEdit={(e) => {
-              goTo({ kind: 'shape', editing: e });
+              goTo(e.sequence ? { kind: 'sequence', editing: e } : { kind: 'shape', editing: e });
             }}
             onRemove={remove}
             onSave={saveFile}

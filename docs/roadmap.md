@@ -177,10 +177,10 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
 
 ## Phase 4: Direct — 🟡 started
 
-- 🟡 **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
+- ✅ **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
   order, cut or glided, saved as one take that fits any aircraft. Previewed live on the A310
-  (views, a stand-in and a take, with a glide), 2026-12-15. Not yet: editing a saved sequence step
-  by step.
+  (views, a stand-in and a take, with a glide), 2026-12-15. A saved sequence opens again in
+  Sequence with **Edit**, step by step (2026-12-18); imported ones carry only their shots.
 - ⬜ Triggers, aircraft-rigid and world anchors, airport spots.
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
