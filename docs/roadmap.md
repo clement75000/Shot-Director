@@ -3,7 +3,7 @@
 The market analysis puts making and sharing moves first. The first public release is therefore
 Play + Shape + Share, not Play alone.
 
-_Status as of 2026-12-18._ ✅ done · 🟡 in progress or partly done · ⬜ not started
+_Status as of 2026-12-19._ ✅ done · 🟡 in progress or partly done · ⬜ not started
 
 ## Overview
 
@@ -169,8 +169,8 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   - YouTube Shorts, 9:16: a **showcase** and a **tutorial** ("a cinematic camera in 3 clicks").
   - Each comes with thumbnails, a title, a description, tags and subtitles.
   - Done: the trailer, and the full tutorial (12:45, seven chapters, filmed at Innsbruck on the
-    CJ4, C172 and A32NX, with its thumbnails and publish copy; 2026-12-19, not published yet).
-    The Shorts are being cut.
+    CJ4, C172 and A32NX, with its thumbnails and publish copy; 2026-12-19, not published yet),
+    and the two Shorts, showcase and tutorial (2026-12-19, not published yet).
 
 ## Phase 3: Compose — ⬜
 
