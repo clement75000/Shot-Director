@@ -62,11 +62,12 @@ fake Inbox. Checks write screenshots to `out/test-local`. In the simulator they 
 1. On `dev`, set `version` in `package.json` and add a `## [X.Y.Z]` section to `CHANGELOG.md`.
 2. Merge `dev` into `main`, tag `vX.Y.Z` on `main`, and push the tag. For a beta, tag
    `vX.Y.Z-beta.N` on `dev` and add a `## [X.Y.Z-beta.N]` section.
-3. The Release workflow publishes the package zip and the flightsim.to bundle, and notifies
+3. The Release workflow publishes the package zip with the changelog as its notes, and notifies
    App-Installer, which mirrors the package on its Stable channel (or Dev, for a beta).
-4. Update flightsim.to by hand. Take the page from `page.md` and `changelog.md` in the bundle,
-   and upload the release's `shot-director-X.Y.Z.zip` as the download: it's the Community folder
-   add-on itself. The page links App Installer for players who want automatic updates.
+4. Update flightsim.to by hand: upload the release's `shot-director-X.Y.Z.zip` as the download
+   (it's the Community folder add-on itself) and paste the release notes as the changelog. The
+   page text is kept with the launch media, outside the repo; it links App Installer for players
+   who want automatic updates.
 
 ### The npm package `@shot-director/take-format`
 

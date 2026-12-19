@@ -21,12 +21,13 @@ through:
   - every push to `dev` refreshes the rolling `dev-build` prerelease;
   - a tag `vX.Y.Z` on `main` makes a release;
   - `vX.Y.Z-beta.N` makes a prerelease.
-- **Releases carry two zips:** the Community package, and a flightsim.to bundle (the page copy
-  from `docs/flightsim-to.md` and the version's changelog).
+- **Releases carry the Community package**, with the version's changelog as the notes. (Until
+  2026-12-19 they also carried a flightsim.to bundle with the page copy; the page copy now lives
+  with the launch media, outside the repo.)
 - **flightsim.to hosts the Community package** (amended 2026-12-19). Its download is
   `shot-director-X.Y.Z.zip`, the add-on itself, which players unzip into their Community folder,
   as flightsim.to expects. The page links App-Installer for players who want installs and updates
-  done for them. A person uploads the zip and the page copy by hand on each release. (From
+  done for them. A person uploads the zip and pastes the changelog by hand on each release. (From
   2026-12-18 to 2026-12-19, the download was App-Installer's own zip. flightsim.to needs the
   add-on folder itself.)
 - **App-Installer** gets a `prebuilt-release` packaging kind, which downloads the release asset
