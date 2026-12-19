@@ -69,6 +69,11 @@ everything with the SDK's own clang and can install the package in your Communit
 The WASM build needs the MSFS SDK and clang 17 (`wasm/build-wasm.sh`); CI does it. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support
+
+Shot Director is free. If it helps your videos, you can buy me a coffee on
+[Ko-fi](https://ko-fi.com/clement76774). The panel gives the same link under Settings → About.
+
 ## Licence
 
 GPL-3.0-only. The built-in presets are CC0-1.0. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

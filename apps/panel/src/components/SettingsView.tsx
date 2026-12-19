@@ -1,9 +1,11 @@
 import type { FitProfile, ShareableDocument } from '@shot-director/take-format';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
+import { KOFI_URL, PROJECT_URL } from '../links.ts';
 import { WORK_FOLDER_PATHS } from '../model/files.ts';
 import { alongLabel } from '../model/measure.ts';
 import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
+import { BUILT_AT, buildName, describeBuild } from '../model/version.ts';
 import type { KeptProfile, Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { KeptMeasurements } from './KeptMeasurements.tsx';
@@ -292,24 +294,70 @@ export function SettingsView({
                 onChange={setStore}
               />
             )}
-            {path && <CopyPath key={path.store} store={path.store} path={path.path} />}
+            {path && (
+              <CopyField
+                key={path.store}
+                label={path.store}
+                value={path.path}
+                copyName={`Copy the ${path.store} path`}
+              />
+            )}
           </div>
         </Section>
 
-        <p class="sd-settings-about">
-          {module === undefined ? 'The module is not answering' : `Shot Director module ${module}`}{' '}
-          · takes are kept in the simulator’s storage; files are for sharing.
-        </p>
+        <Section
+          title="About"
+          collapsible
+          defaultOpen={false}
+          summary={module === undefined ? undefined : buildName(module)}
+        >
+          <SettingRow
+            label="Version"
+            hint={
+              module === undefined ? 'The module is not answering' : describeBuild(module, BUILT_AT)
+            }
+          />
+          <p class="sd-settings-about">
+            Takes are kept in the simulator’s storage; files are for sharing. Free and open source
+            (GPL-3.0).
+          </p>
+          <div class="sd-row sd-row--stacked">
+            <div class="sd-row-head">
+              <div class="sd-row-text">
+                <span class="sd-row-label">Support Shot Director</span>
+                <span class="sd-row-hint">
+                  If it helps your videos, a coffee on Ko-fi keeps it going. The simulator can’t
+                  open a browser: copy the link and paste it in yours.
+                </span>
+              </div>
+            </div>
+            <CopyField label="Ko-fi" value={KOFI_URL} copyName="Copy the Ko-fi link" />
+            <CopyField
+              label="Source, issues and releases"
+              value={PROJECT_URL}
+              copyName="Copy the project link"
+            />
+          </div>
+        </Section>
       </div>
     </section>
   );
 }
 
-/** A path, selectable, with Copy. */
-function CopyPath({ store, path }: { readonly store: string; readonly path: string }) {
+/** A path or a link, selectable, with Copy. */
+function CopyField({
+  label,
+  value,
+  copyName,
+}: {
+  readonly label: string;
+  readonly value: string;
+  /** The Copy button's accessible name, e.g. "Copy the Steam path". */
+  readonly copyName: string;
+}) {
   const field = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
-  const id = `sd-path-${store.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+  const id = `sd-copy-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`;
   useEffect(
     () => () => {
       setSimInputFocus(id, false);
@@ -319,7 +367,7 @@ function CopyPath({ store, path }: { readonly store: string; readonly path: stri
   return (
     <div class="sd-settings-path">
       <label class="sd-muted" htmlFor={id}>
-        {store}
+        {label}
         {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
       </label>
       <div class="sd-import-row">
@@ -330,7 +378,7 @@ function CopyPath({ store, path }: { readonly store: string; readonly path: stri
           type="text"
           readOnly
           spellcheck={false}
-          value={path}
+          value={value}
           onFocus={(e) => {
             e.currentTarget.select();
             setSimInputFocus(id, true);
@@ -342,7 +390,7 @@ function CopyPath({ store, path }: { readonly store: string; readonly path: stri
         <button
           type="button"
           class="sd-btn sd-btn--secondary"
-          aria-label={`Copy the ${store} path`}
+          aria-label={copyName}
           onClick={() => {
             if (field.current) setCopied(copyField(field.current));
           }}

@@ -564,6 +564,23 @@ describe('Shape', () => {
     expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();
   });
 
+  it('gives the module version and the Ko-fi link under About', async () => {
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await tick(0);
+    unfold('About');
+    expect(screen.getByLabelText<HTMLInputElement>('Ko-fi').value).toBe(
+      'https://ko-fi.com/clement76774',
+    );
+    const execCommand = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the Ko-fi link' }));
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(screen.getByLabelText('Ko-fi · copied')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy the project link' })).toBeTruthy();
+  });
+
   it('measures the aircraft with the camera, keeps it, and forgets it', async () => {
     bridge.setAircraft(FAKE_AIRCRAFT.a32nx);
     render(<App bridge={bridge} store={store} />);

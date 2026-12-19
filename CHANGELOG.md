@@ -65,3 +65,5 @@ workflow publishes the section whose heading matches the tag.
   take, with cuts or glides between camera moves.
 - The status gives the camera now and how many views of each type the aircraft has. Aircraft that
   give their type as `ATCCOM.AC_MODEL A310` are recognised.
+- Settings → **About**: the version, named as App-Installer names builds
+  (`dev-173-b7d18a0 · Dec 19, 2026`), and the Ko-fi and project links with Copy.
