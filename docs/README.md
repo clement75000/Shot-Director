@@ -8,4 +8,3 @@
 - [Roadmap](roadmap.md)
 - [Market analysis](market-analysis.md)
 - [ADRs](adr/README.md)
-- [flightsim.to page copy](flightsim-to.md)

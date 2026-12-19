@@ -3,12 +3,12 @@
 One file per decision that is hard to reverse: `NNNN-title.md`, with the context, the decision
 and its consequences. A spike that fails gets an ADR for the fallback it takes.
 
-| ADR                                              | Decision                                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| [0001](0001-monorepo.md)                         | One pnpm + Turborepo monorepo for the format, the panel, the module and the package |
-| [0002](0002-typescript-reference-cpp-runtime.md) | TypeScript reference, C++ runtime, golden vectors in between                        |
-| [0003](0003-wasm-driver-and-commbus.md)          | Playback in a standalone WASM module; the panel talks to it over the CommBus        |
-| [0004](0004-licence-and-reuse.md)                | GPL-3.0-only; code ported from Remote Cockpit; presets CC0                          |
-| [0005](0005-distribution.md)                     | CI builds, App-Installer mirrors releases, manual flightsim.to upload               |
-| [0006](0006-no-fov-in-msfs-2020.md)              | No field of view in takes: MSFS 2020 can't set the zoom (spike S5)                  |
-| [0007](0007-keyframes-from-our-own-camera.md)    | Keyframes come from Shot Director's own camera, not the drone (spike S6)            |
+| ADR                                              | Decision                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [0001](0001-monorepo.md)                         | One pnpm + Turborepo monorepo for the format, the panel, the module and the package     |
+| [0002](0002-typescript-reference-cpp-runtime.md) | TypeScript reference, C++ runtime, golden vectors in between                            |
+| [0003](0003-wasm-driver-and-commbus.md)          | Playback in a standalone WASM module; the panel talks to it over the CommBus            |
+| [0004](0004-licence-and-reuse.md)                | GPL-3.0-only; code ported from Remote Cockpit; presets CC0                              |
+| [0005](0005-distribution.md)                     | CI builds, App-Installer mirrors releases, the package uploaded to flightsim.to by hand |
+| [0006](0006-no-fov-in-msfs-2020.md)              | No field of view in takes: MSFS 2020 can't set the zoom (spike S5)                      |
+| [0007](0007-keyframes-from-our-own-camera.md)    | Keyframes come from Shot Director's own camera, not the drone (spike S6)                |
