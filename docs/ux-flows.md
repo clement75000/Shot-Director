@@ -160,8 +160,7 @@ they hold while folded:
 │ ┌ Measured aircraft ── 2 aircraft  › ┐ │
 │ ┌ Other aircraft ───── 1 ring set  › ┐ │
 │ ┌ Work folder ──────── Inbox: empty › ┐ │
-│ Shot Director module 0.1.0 · takes are │
-│ kept in the simulator's storage…      │
+│ ┌ About ─────────── dev-173-b7d18a0 › ┐ │
 └───────────────────────────────────────┘
 ```
 
@@ -179,7 +178,11 @@ they hold while folded:
   Store** switch (the module can't tell which store MSFS 2020 came from) and that path with
   **Copy**, to paste in File Explorer's address bar. Opening the folder or picking a file needs
   Windows: App-Installer offers "Open takes folder" and "Import file…".
-- A footer gives the module's version.
+- **About** (folded, "dev-173-b7d18a0"): the **Version**, named as App-Installer names builds,
+  with the day the package was built ("dev-173-b7d18a0 · Dec 19, 2026"; a release says "0.1.0"),
+  then **Support Shot Director**: the
+  Ko-fi link for donations and the project's GitHub link, each with **Copy** (the simulator can't
+  open a browser).
 
 ## Views
 

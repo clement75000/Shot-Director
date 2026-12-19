@@ -70,8 +70,12 @@ if (serve) {
     entryPoints: { 'shot-director': here('./src/main.tsx') },
     outdir: dist,
     minify: true,
-    // Coherent GT predates globalThis (ES2020); zod reads it while loading.
-    define: { globalThis: 'window' },
+    // Coherent GT predates globalThis (ES2020); zod reads it while loading. The build time goes in
+    // About, next to the module's version (SD_BUILT_AT overrides it).
+    define: {
+      globalThis: 'window',
+      __SD_BUILT_AT__: JSON.stringify(process.env.SD_BUILT_AT ?? new Date().toISOString()),
+    },
   });
   await esbuild.build({
     ...common,
