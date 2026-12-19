@@ -19,12 +19,15 @@ in live flight, scaled to the aircraft you fly. Then make your own moves and sha
 - **The aircraft's own views**: takes can use the seat, window, wing, engine, tail and belly
   views by what they show, so one take finds the right window on any aircraft. The default
   aircraft are mapped already; name or scan the views of your add-on aircraft.
-- **Sequences**: string views and takes together, with cuts or glides, into one take.
-- **Share**: every take, pack and aircraft measurement travels as a one-line `SD1.` code to paste
-  in a chat, or as a file. Bundle your takes into a pack with a title and your name.
-- **Stop always gives your view back**, and the camera never goes under the ground.
-- Plays inside the simulator, with no cost while idle. App Installer is only needed to install
-  and update it.
+- **Sequences**: string views and takes together, with cuts or glides, into one take. Open a
+  saved one again to change it step by step.
+- **Share**: every take, pack, aircraft measurement and set of view names travels as a one-line
+  `SD1.` code to paste in a chat, or as a file. Bundle your takes into a pack with a title and
+  your name.
+- **Stop always gives your view back**, and the camera stays above the ground under the
+  aircraft.
+- Plays inside the simulator, and costs almost nothing while idle. App Installer is only needed
+  to install and update it.
 
 ## Install
 
@@ -32,8 +35,8 @@ The download is **App Installer**, which installs Shot Director and keeps it up 
 
 1. Unzip `app-installer-<version>-win-x64.zip` anywhere and run `App Installer.exe`. It adds
    itself to the Start menu.
-2. Pick **Shot Director**, then **Install**. It copies the add-on into the Community folder of
-   each simulator it finds.
+2. Pick **Shot Director**, then **Install**. It copies the add-on into your MSFS Community folder:
+   the one it finds, or the one you choose on its Prerequisites page.
 3. Start the simulator, open the toolbar and click the camera icon.
 
 Updates show up in App Installer as **Update**, and you can go back to the previous version
@@ -41,7 +44,7 @@ there. To install by hand instead, unzip `shot-director-<version>.zip` from the
 [GitHub releases](https://github.com/clement75000/Shot-Director/releases) into your Community
 folder, so you get `Community/shot-director/manifest.json`.
 
-To import take files (`.sdtake`, `.sdpack`), use **Import file…** on Shot Director's page in
+To import take files (`.sdtake`, `.sdpack`), use **Import takes…** on Shot Director's page in
 App Installer, or copy them into the `Inbox` folder shown under Settings, then press **Import
 Inbox files**.
 
@@ -60,7 +63,7 @@ Inbox files**.
 
 ## Compatibility
 
-Tested on MSFS 2020 (SU10 or later), PC.
+Tested on MSFS 2020 on PC. It needs Sim Update 10 or later.
 
 **MSFS 2024 is not tested yet.** It loads MSFS 2020 add-ons, so Shot Director may well run there
 as it is, but that is still to be proved: don't count on it until this page says it was tested.
