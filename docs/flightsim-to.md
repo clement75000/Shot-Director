@@ -48,6 +48,21 @@ To import take files (`.sdtake`, `.sdpack`), use **Import takes…** on Shot Dir
 App Installer, or copy them into the `Inbox` folder shown under Settings, then press **Import
 Inbox files**.
 
+## Video tutorial
+
+The full tutorial (12:45) shows every feature step by step, filmed at Innsbruck on the CJ4, the
+C172 and the A320neo: [watch it on YouTube](TUTORIAL_LINK).
+
+- 0:00 Intro
+- 0:54 Getting started
+- 1:35 Playing takes
+- 3:32 Shape your own move
+- 6:11 Sequences
+- 7:32 Views
+- 8:29 Measure
+- 10:05 Share
+- 11:38 Final montage
+
 ## Tips
 
 - Set anti-aliasing to **FXAA** for filming. TAA makes textures shimmer while the camera moves.
