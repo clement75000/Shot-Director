@@ -48,7 +48,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 | S9 CI toolchain          | CI builds the WASM module with the SDK and clang 17                 | ✅   | ✅   | CI's module starts in 2020 since `-mcpu=mvp`, 2026-12-14     |
 | S10 `.spb`               | The toolbar button shows up and opens the panel                     | ✅   | ⬜   | Opened the panel throughout the 2026-12-14 runs              |
 | S11 one package          | The package built with the 2020 SDK also runs in 2024               | ⬜   | ⬜   | Needs S1–S3 in 2024                                          |
-| S12 other camera add-ons | Takes work alongside ChasePlane or CineCam                          | ⬜   | ⬜   |                                                              |
+| S12 other camera add-ons | Takes work alongside ChasePlane or CineCam                          | ⬜   | ⬜   | Postponed (2026-12-19)                                       |
 
 **Live test, 2026-12-13 (MSFS 2020, A32NX parked at the gate).** Takes were driven through the
 client data API, as Remote Cockpit will drive them, with the panel closed.
@@ -62,8 +62,8 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 | Picking a view during a take     | ❌     | By hand: End, Insert, F10, Ctrl+1, keypad 8 and the hat do nothing (S7)          |
 | Takes play with the panel closed | ✅     | All of the above ran without the panel open (part of S3)                         |
 
-**Next:** S12 with ChasePlane or CineCam in 2020. Then MSFS 2024: S1–S3 (S11), S5 and S6 with
-its Camera API, S7 with its input events.
+**Next:** MSFS 2024: S1–S3 (S11), S5 and S6 with its Camera API, S7 with its input events. S12
+(ChasePlane or CineCam) is postponed.
 
 ## Phase 1: Play + Shape — 🟡 in progress
 
@@ -159,15 +159,18 @@ its Camera API, S7 with its input events.
   parked at the gate the same day: Engine from the fan back to the wing, Walk-around round the
   tail and up the other side to the nose gear, both finished.
 - 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
-  views, sequences, sharing and the known limits (2026-12-18). Still to do: the trailer, the
-  screenshots, and the public release.
-- ⬜ **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
+  views, sequences, sharing and the known limits (2026-12-18). The trailer and the screenshots are
+  done (2026-12-19). Still to do: the public release.
+- 🟡 **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing
   takes through the client data API. Long-form videos are narrated in a natural female voice.
   - YouTube, 16:9: a **full tutorial** (5–15 min, chapters: playing takes, Shape, Measure,
     sharing and packs), a **full showcase** (3–8 min, one flight from the gate to the cruise)
     and a **quick showcase** (30–90 s).
   - YouTube Shorts, 9:16: a **showcase** and a **tutorial** ("a cinematic camera in 3 clicks").
   - Each comes with thumbnails, a title, a description, tags and subtitles.
+  - Done: the trailer, and the full tutorial (12:45, seven chapters, filmed at Innsbruck on the
+    CJ4, C172 and A32NX, with its thumbnails and publish copy; 2026-12-19, not published yet).
+    The Shorts are being cut.
 
 ## Phase 3: Compose — ⬜
 
