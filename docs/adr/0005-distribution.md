@@ -1,7 +1,8 @@
 # ADR-0005: Distribution
 
 Status: accepted (2026-12-12); amended 2026-12-14: the repository is now public; amended
-2026-12-18: flightsim.to offers App-Installer
+2026-12-18: flightsim.to offers App-Installer; amended 2026-12-19: flightsim.to hosts the Community
+package and links App-Installer
 
 ## Context
 
@@ -22,14 +23,16 @@ through:
   - `vX.Y.Z-beta.N` makes a prerelease.
 - **Releases carry two zips:** the Community package, and a flightsim.to bundle (the page copy
   from `docs/flightsim-to.md` and the version's changelog).
-- **flightsim.to offers App-Installer** (amended 2026-12-18): its download is App-Installer's own
-  zip, which installs Shot Director into the Community folder and updates it. A person uploads
-  that zip and the page copy by hand. The Community package stays on the GitHub release for
-  manual installs.
+- **flightsim.to hosts the Community package** (amended 2026-12-19). Its download is
+  `shot-director-X.Y.Z.zip`, the add-on itself, which players unzip into their Community folder,
+  as flightsim.to expects. The page links App-Installer for players who want installs and updates
+  done for them. A person uploads the zip and the page copy by hand on each release. (From
+  2026-12-18 to 2026-12-19, the download was App-Installer's own zip. flightsim.to needs the
+  add-on folder itself.)
 - **App-Installer** gets a `prebuilt-release` packaging kind, which downloads the release asset
   and republishes it (with a read token while the repository was private; with its own workflow
   token since it is public), and an `msfs-community` install kind, which installs into
-  the Community folder of each detected simulator. Shot Director notifies it through the opt-in
+  the Community folder in use (found, or chosen in App-Installer). Shot Director notifies it through the opt-in
   `notify-installer.yml`, sending the release tag.
 - **The toolbar `.spb`** needs the simulator to build. It is built once by hand, committed with
   the hash of its source, and checked in CI. Releases refuse to build without it.
@@ -37,7 +40,6 @@ through:
 ## Consequences
 
 The repository could stay private, and going public needed no change here except dropping
-App-Installer's read token. App-Installer never needs the SDK. Since flightsim.to offers
-App-Installer, players there get Shot Director's updates without waiting for a new upload, and the
-flightsim.to download only changes when App-Installer itself does. Changing the panel definition
-needs a local rebuild of the `.spb`.
+App-Installer's read token. App-Installer never needs the SDK. flightsim.to's download must be
+re-uploaded on every release. Players who install through App-Installer get updates without
+waiting for that upload. Changing the panel definition needs a local rebuild of the `.spb`.

@@ -64,10 +64,9 @@ fake Inbox. Checks write screenshots to `out/test-local`. In the simulator they 
    `vX.Y.Z-beta.N` on `dev` and add a `## [X.Y.Z-beta.N]` section.
 3. The Release workflow publishes the package zip and the flightsim.to bundle, and notifies
    App-Installer, which mirrors the package on its Stable channel (or Dev, for a beta).
-4. Once App Installer offers the new version, update flightsim.to by hand: the page from
-   `page.md` and `changelog.md` in the bundle, and as the download, App-Installer's latest
-   `app-installer-<version>-win-x64.zip` (its GitHub releases). Players install Shot Director
-   through it.
+4. Update flightsim.to by hand. Take the page from `page.md` and `changelog.md` in the bundle,
+   and upload the release's `shot-director-X.Y.Z.zip` as the download: it's the Community folder
+   add-on itself. The page links App Installer for players who want automatic updates.
 
 ### The npm package `@shot-director/take-format`
 

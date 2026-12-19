@@ -26,27 +26,28 @@ in live flight, scaled to the aircraft you fly. Then make your own moves and sha
   your name.
 - **Stop always gives your view back**, and the camera stays above the ground under the
   aircraft.
-- Plays inside the simulator, and costs almost nothing while idle. App Installer is only needed
-  to install and update it.
+- Plays inside the simulator, and costs almost nothing while idle. Nothing else runs outside it.
 
 ## Install
 
-The download is **App Installer**, which installs Shot Director and keeps it up to date.
+1. Unzip the download into your MSFS Community folder, so you get
+   `Community/shot-director/manifest.json`.
+2. Start the simulator, open the toolbar and click the camera icon.
 
-1. Unzip `app-installer-<version>-win-x64.zip` anywhere and run `App Installer.exe`. It adds
-   itself to the Start menu.
-2. Pick **Shot Director**, then **Install**. It copies the add-on into your MSFS Community folder:
-   the one it finds, or the one you choose on its Prerequisites page.
-3. Start the simulator, open the toolbar and click the camera icon.
+To update, delete the `shot-director` folder and unzip the new version in its place. Your own
+takes, packs and aircraft measurements are kept: they live in the simulator's data and in the
+add-on's work folder, not in the `shot-director` folder.
 
-Updates show up in App Installer as **Update**, and you can go back to the previous version
-there. To install by hand instead, unzip `shot-director-<version>.zip` from the
-[GitHub releases](https://github.com/clement75000/Shot-Director/releases) into your Community
-folder, so you get `Community/shot-director/manifest.json`.
+**Or let App Installer do it.**
+[App Installer](https://github.com/clement75000/App-Installer) is a free installer by the same
+author. It finds your Community folder, installs Shot Director, and offers each update as
+**Update**, with a way back to the previous version. Download
+`app-installer-<version>-win-x64.zip` from its releases, unzip it anywhere, run
+`App Installer.exe`, then pick **Shot Director** and **Install**.
 
-To import take files (`.sdtake`, `.sdpack`), use **Import takes…** on Shot Director's page in
-App Installer, or copy them into the `Inbox` folder shown under Settings, then press **Import
-Inbox files**.
+To import take files (`.sdtake`, `.sdpack`), copy them into the `Inbox` folder shown under
+Settings in the panel, then press **Import Inbox files**. With App Installer, **Import takes…**
+on Shot Director's page copies them there for you.
 
 ## Video tutorial
 

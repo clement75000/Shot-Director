@@ -1,7 +1,7 @@
 # A tag vX.Y.Z (or vX.Y.Z-beta.N) makes a GitHub Release with:
 #   - shot-director-X.Y.Z.zip: the Community package (the shot-director folder at its root);
 #   - flightsim-to-X.Y.Z.zip: the page copy and this version's changelog for flightsim.to.
-#     The download there is App-Installer's own zip, which installs this package (ADR-0005).
+#     The download there is shot-director-X.Y.Z.zip; the page links App-Installer (ADR-0005).
 #     flightsim.to has no upload API: CI prepares, a person uploads.
 # Stable tags (no pre-release part) must be on main; pre-releases may come from dev.
 name: Release
