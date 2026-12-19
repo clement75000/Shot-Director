@@ -248,6 +248,15 @@ async function run(cdp: Cdp): Promise<void> {
     kept,
   );
   await screenshot(cdp, '2-settings');
+  check((await cdp.eval(js.click('About'))) === true, 'About unfolds');
+  check(
+    text(await cdp.eval(js.values('.sd-settings-path input'))).includes('ko-fi.com/'),
+    'About gives the Ko-fi link',
+  );
+  await cdp.eval(
+    `document.querySelector('[aria-label="Copy the Ko-fi link"]').scrollIntoView(false), true`,
+  );
+  await screenshot(cdp, '2-about');
 
   if (target === 'browser') {
     await cdp.eval(js.click('Import the files in the Inbox folder'));
@@ -361,8 +370,10 @@ async function run(cdp: Cdp): Promise<void> {
     check(named === '17 views · built in', 'the A310 has its built-in views', named);
     await screenshot(cdp, '7-views');
     await cdp.eval(js.click('Scan the aircraft’s views one by one'));
-    await sleep(800);
-    const step = text(await cdp.eval(js.text('.sd-view-draft .sd-label')));
+    // A view counts as shown once the camera holds it for a second (SCAN_SHOWN_MS).
+    const step = await until('the first view to show', 5_000, async () =>
+      text(await cdp.eval(js.text('.sd-view-draft .sd-label'))),
+    );
     check(step.startsWith('Seat 1'), 'Scan shows the first seat to name', step);
     await screenshot(cdp, '7-scan');
     check((await cdp.eval(js.click('Stop scan'))) === true, 'Stop scan');

@@ -1290,6 +1290,13 @@ input:focus-visible {
 .sd-exchange h3.sd-settings-section {
   margin: var(--sd-space-4) 0 0;
 }
+/* One width for every button on the page (Back, Import, Inbox, pack), sized to the longest label. */
+.sd-exchange .sd-btn {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 160px;
+  padding: 0 8px;
+}
 .sd-exchange .sd-import {
   margin-top: 0;
   padding-top: 0;
@@ -1440,10 +1447,13 @@ input:focus-visible {
   margin-bottom: var(--sd-space-2);
 }
 .sd-settings-about {
-  margin: var(--sd-space-1) var(--sd-space-1) var(--sd-space-2);
+  margin: 0 0 var(--sd-space-2);
   color: var(--sd-muted);
-  font-size: 12px;
-  text-align: center;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sd-card .sd-settings-path + .sd-settings-path {
+  margin-top: var(--sd-space-2);
 }
 
 /* ---- views */
