@@ -116,7 +116,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 
 - ✅ Packs in the format (`.sdpack`) and share-code import in the panel.
 - ✅ Format spec written in [take-format.md](take-format.md).
-- ✅ Release workflow builds the flightsim.to bundle and notifies the App-Installer repo.
+- ✅ Release workflow publishes the package and notifies the App-Installer repo.
 - ✅ Share-code export in the panel: **Share** on the player's and imported takes shows the code,
   and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
 - ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
@@ -158,7 +158,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   on the twin. Walk-around and Engine, now from their templates on the A32NX too, played live
   parked at the gate the same day: Engine from the fan back to the wing, Walk-around round the
   tail and up the other side to the nose gear, both finished.
-- 🟡 **Page**: the flightsim.to copy in [flightsim-to.md](flightsim-to.md) covers Shape, Measure,
+- 🟡 **Page**: the flightsim.to copy (kept with the launch media, outside the repo) covers Shape, Measure,
   views, sequences, sharing and the known limits (2026-12-18). The trailer and the screenshots are
   done (2026-12-19). Still to do: the public release.
 - 🟡 **Launch videos**, made with the `media:studio` skill and filmed in the simulator by playing

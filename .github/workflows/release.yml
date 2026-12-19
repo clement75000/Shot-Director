@@ -1,8 +1,7 @@
 # A tag vX.Y.Z (or vX.Y.Z-beta.N) makes a GitHub Release with:
 #   - shot-director-X.Y.Z.zip: the Community package (the shot-director folder at its root);
-#   - flightsim-to-X.Y.Z.zip: the page copy and this version's changelog for flightsim.to.
-#     The download there is App-Installer's own zip, which installs this package (ADR-0005).
-#     flightsim.to has no upload API: CI prepares, a person uploads.
+#   - the notes: this version's section of CHANGELOG.md.
+# flightsim.to has no upload API: a person uploads shot-director-X.Y.Z.zip there (ADR-0005).
 # Stable tags (no pre-release part) must be on main; pre-releases may come from dev.
 name: Release
 
@@ -79,14 +78,6 @@ jobs:
           if [[ ! -s out/notes.md ]]; then
             echo "::error::CHANGELOG.md has no section ## [$VERSION]."; exit 1
           fi
-      - name: flightsim.to bundle
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          mkdir -p out/flightsim-to
-          cp docs/flightsim-to.md out/flightsim-to/page.md
-          cp out/notes.md out/flightsim-to/changelog.md
-          (cd out/flightsim-to && zip -q -r "../flightsim-to-$VERSION.zip" .)
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,7 +89,7 @@ jobs:
           flags=()
           if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" \
-            "out/shot-director-$VERSION.zip" "out/flightsim-to-$VERSION.zip" \
+            "out/shot-director-$VERSION.zip" \
             --title "Shot Director $VERSION" --notes-file out/notes.md --verify-tag "${flags[@]}"
 
   notify:
