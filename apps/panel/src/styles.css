@@ -1699,7 +1699,8 @@ input:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* ---- sequence: Add a view. The hold on one row; each group of views headed, in an even grid. */
+/* ---- sequence: Add a view. The hold on one row; each group of views headed, in an even grid
+   (the grid also lays out "It shows" when naming a view). */
 .sd-add-hold {
   display: flex;
   align-items: center;

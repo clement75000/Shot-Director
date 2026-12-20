@@ -197,7 +197,8 @@ export type ActionIconKind =
   | 'scan'
   | 'stop'
   | 'keep'
-  | 'skip';
+  | 'skip'
+  | 'play';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -323,6 +324,8 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <polyline points="10,5 15,10 10,15" />
         </>
       );
+    case 'play':
+      return <polyline class="sd-ti-fill" points="5,3 16.5,10 5,17 5,3" />;
     case 'forget':
       // A bin.
       return (

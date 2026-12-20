@@ -433,7 +433,7 @@ function ViewDraft({
         }}
       />
       <span class="sd-label sd-view-draft-shows">It shows</span>
-      <div class="sd-roles" role="group" aria-label="What the view shows">
+      <div class="sd-roles sd-roles--grid" role="group" aria-label="What the view shows">
         {ROLE_ORDER.map((r) => roleButton(r, ROLE_LABELS[r]))}
         {roleButton(undefined, 'Something else')}
       </div>

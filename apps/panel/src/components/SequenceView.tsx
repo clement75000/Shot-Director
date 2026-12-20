@@ -23,6 +23,7 @@ import { setSimInputFocus } from '../sim-input.ts';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -367,6 +368,7 @@ export function SequenceView({
                 run(onPreview);
               }}
             >
+              <ActionIcon kind="play" />
               Preview
             </button>
             <button
@@ -377,6 +379,7 @@ export function SequenceView({
                 run(onSave);
               }}
             >
+              <ActionIcon kind="save" />
               {editing ? 'Save changes' : 'Save to my takes'}
             </button>
           </div>
