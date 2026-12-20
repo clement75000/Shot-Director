@@ -214,17 +214,20 @@ export function SequenceView({
           defaultOpen
           summary={`${String(hold)} s each`}
         >
+          <div class="sd-add-hold">
+            <span class="sd-label">Each view holds</span>
+            <Segmented
+              label="How long each view holds"
+              value={viewHold}
+              options={VIEW_HOLDS.map((v) => ({ value: v, label: `${v} s` }))}
+              onChange={setViewHold}
+            />
+          </div>
+          <h4 class="sd-label sd-add-group">By what it shows</h4>
           <p class="sd-row-hint sd-views-hint">
-            By what it shows: on another aircraft, its own view of the same thing plays (or a camera
-            standing in).
+            On another aircraft, its own view of the same thing plays.
           </p>
-          <Segmented
-            label="How long each view holds"
-            value={viewHold}
-            options={VIEW_HOLDS.map((v) => ({ value: v, label: `${v} s` }))}
-            onChange={setViewHold}
-          />
-          <div class="sd-roles" role="group" aria-label="Views by what they show">
+          <div class="sd-roles sd-roles--grid" role="group" aria-label="Views by what they show">
             {ROLE_ORDER.map((role) => {
               const own = roleView(role);
               return (
@@ -252,32 +255,41 @@ export function SequenceView({
               );
             })}
           </div>
-          {unroled.length > 0 && (
-            <div class="sd-roles" role="group" aria-label="This aircraft’s other views">
-              {unroled.map((v) => (
-                <button
-                  key={`${v.type}-${String(v.index)}`}
-                  type="button"
-                  class="sd-role"
-                  aria-label={`Add ${v.name} (${viewPlace(v)})`}
-                  onClick={() => {
-                    addView(v.name, {
-                      kind: 'view',
-                      name: v.name,
-                      view: { type: v.type, index: v.index },
-                      durationSec: hold,
-                    });
-                  }}
-                >
-                  {v.name}
-                </button>
-              ))}
-            </div>
-          )}
           <p class="sd-row-hint sd-views-hint">
-            * Not named on this aircraft: a camera stands in. Settings › Name views. Views without a
-            role keep the sequence to this aircraft type.
+            * Not named on this aircraft: a camera stands in (Settings › Name views).
           </p>
+          {unroled.length > 0 && (
+            <>
+              <h4 class="sd-label sd-add-group">Only on this aircraft</h4>
+              <p class="sd-row-hint sd-views-hint">
+                Views without a role keep the sequence to this aircraft type.
+              </p>
+              <div
+                class="sd-roles sd-roles--grid"
+                role="group"
+                aria-label="This aircraft’s other views"
+              >
+                {unroled.map((v) => (
+                  <button
+                    key={`${v.type}-${String(v.index)}`}
+                    type="button"
+                    class="sd-role"
+                    aria-label={`Add ${v.name} (${viewPlace(v)})`}
+                    onClick={() => {
+                      addView(v.name, {
+                        kind: 'view',
+                        name: v.name,
+                        view: { type: v.type, index: v.index },
+                        durationSec: hold,
+                      });
+                    }}
+                  >
+                    {v.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </Section>
 
         <Section

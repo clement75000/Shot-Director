@@ -5,6 +5,7 @@ import { DEFAULT_LICENCE, PACK_LICENCES, makePack } from '../model/pack.ts';
 import { setSimInputFocus } from '../sim-input.ts';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
+import { ActionIcon, LicenceIcon, type LicenceIconKind } from './Icons.tsx';
 
 interface Props {
   /** The player's and imported takes: the presets are in every library, so they aren't packed. */
@@ -15,6 +16,20 @@ interface Props {
 
 const TITLE_ID = 'sd-pack-title';
 const AUTHOR_ID = 'sd-pack-author';
+
+/** The icon of a licence choice: credit, share alike, no conditions, all rights reserved. */
+function licenceIcon(id: string | null): LicenceIconKind {
+  switch (id) {
+    case 'CC-BY-SA-4.0':
+      return 'shareAlike';
+    case 'CC0-1.0':
+      return 'open';
+    case null:
+      return 'reserved';
+    default:
+      return 'credit';
+  }
+}
 
 /**
  * Make a pack (docs/ux-flows.md, "Share"): pick takes, give a title, an author and a licence, then
@@ -85,6 +100,7 @@ export function PackView({ entries, onSave, onClose }: Props) {
                   setPicked(allPicked ? new Set() : new Set(entries.map((e) => e.key)));
                 }}
               >
+                <ActionIcon kind={allPicked ? 'pickNone' : 'pickAll'} />
                 {allPicked ? 'Pick none' : 'Pick all'}
               </button>
             </div>
@@ -141,19 +157,20 @@ export function PackView({ entries, onSave, onClose }: Props) {
             <span class="sd-label sd-pack-field" id="sd-pack-licence">
               Others may reuse the takes
             </span>
-            <div class="sd-templates" role="group" aria-labelledby="sd-pack-licence">
+            <div class="sd-licences" role="group" aria-labelledby="sd-pack-licence">
               {PACK_LICENCES.map((l) => (
                 <button
                   key={l.label}
                   type="button"
-                  class={`sd-template${license === l.id ? ' sd-template--on' : ''}`}
+                  class={`sd-template sd-licence${license === l.id ? ' sd-template--on' : ''}`}
                   aria-pressed={license === l.id}
                   title={l.id ?? undefined}
                   onClick={() => {
                     setLicense(l.id);
                   }}
                 >
-                  {l.label}
+                  <LicenceIcon kind={licenceIcon(l.id)} />
+                  <span class="sd-licence-label">{l.label}</span>
                 </button>
               ))}
             </div>

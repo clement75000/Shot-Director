@@ -179,7 +179,19 @@ export function GroupIcon({ group }: { readonly group: Group }) {
 
 /** Buttons with an icon before the label: the library's, Measure's, Import & share's. */
 export type ActionIconKind =
-  'shape' | 'import' | 'settings' | 'show' | 'hide' | 'save' | 'forget' | 'inbox' | 'pack';
+  | 'shape'
+  | 'import'
+  | 'settings'
+  | 'show'
+  | 'hide'
+  | 'save'
+  | 'forget'
+  | 'inbox'
+  | 'pack'
+  | 'pickAll'
+  | 'pickNone'
+  | 'copy'
+  | 'close';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -243,6 +255,32 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <rect x={2.5} y={7} width={15} height={10} rx={1} />
           <polyline points="2.5,7 4.5,3 15.5,3 17.5,7" />
           <line x1={8} y1={10.5} x2={12} y2={10.5} />
+        </>
+      );
+    case 'pickAll':
+      // A ticked box.
+      return (
+        <>
+          <rect x={3} y={3} width={14} height={14} rx={2} />
+          <polyline points="6.5,10 9,12.5 13.5,7.5" />
+        </>
+      );
+    case 'pickNone':
+      // An empty box.
+      return <rect x={3} y={3} width={14} height={14} rx={2} />;
+    case 'copy':
+      // Two sheets.
+      return (
+        <>
+          <rect x={7} y={7} width={10} height={10} rx={1.5} />
+          <polyline points="13,4.5 13,3 3,3 3,13 4.5,13" />
+        </>
+      );
+    case 'close':
+      return (
+        <>
+          <line x1={5} y1={5} x2={15} y2={15} />
+          <line x1={15} y1={5} x2={5} y2={15} />
         </>
       );
     case 'forget':
@@ -369,6 +407,75 @@ export function SectionIcon({ kind }: { readonly kind: SectionIconKind }) {
       aria-hidden="true"
     >
       {sectionStrokes(kind)}
+    </svg>
+  );
+}
+
+/** What a pack lets others do with its takes. */
+export type LicenceIconKind = 'credit' | 'shareAlike' | 'open' | 'reserved';
+
+/** A person: a head over shoulders, centred on `x`. */
+function person(x: number): JSX.Element {
+  const shoulders = [
+    [x - 5, 17],
+    [x - 4, 12.5],
+    [x + 4, 12.5],
+    [x + 5, 17],
+  ]
+    .map(([px, py]) => `${String(px)},${String(py)}`)
+    .join(' ');
+  return (
+    <>
+      <circle cx={x} cy={6} r={2.6} />
+      <polyline points={shoulders} />
+    </>
+  );
+}
+
+function licenceStrokes(kind: LicenceIconKind): JSX.Element {
+  switch (kind) {
+    case 'credit':
+      return person(10);
+    case 'shareAlike':
+      // Two people: credit, and the same terms passed on.
+      return (
+        <>
+          {person(6.5)}
+          <circle cx={14.5} cy={6} r={2.2} />
+          <polyline points="12.5,12.5 16.5,12.5 18,17" />
+        </>
+      );
+    case 'open':
+      // An open padlock.
+      return (
+        <>
+          <rect x={4} y={9} width={12} height={8.5} rx={1.5} />
+          <polyline points="7,9 7,5.5 9,3 11.5,3 13.5,5" />
+        </>
+      );
+    case 'reserved':
+      // A shut padlock.
+      return (
+        <>
+          <rect x={4} y={9} width={12} height={8.5} rx={1.5} />
+          <polyline points="7,9 7,5.5 9,3 11,3 13,5.5 13,9" />
+        </>
+      );
+  }
+}
+
+/** The icon on a licence choice, coloured like a template's (muted, accent when picked). */
+export function LicenceIcon({ kind }: { readonly kind: LicenceIconKind }) {
+  return (
+    <svg
+      class="sd-template-icon"
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {licenceStrokes(kind)}
     </svg>
   );
 }

@@ -1670,3 +1670,56 @@ input:focus-visible {
   width: 100%;
   margin: 0;
 }
+
+/* ---- pack: the four licences on one row, each an icon over a one-line label */
+.sd-licences {
+  display: flex;
+  margin-bottom: var(--sd-space-2);
+}
+.sd-licence {
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+}
+.sd-licence + .sd-licence {
+  margin-left: 6px;
+}
+.sd-licence .sd-template-icon {
+  margin: 0 0 4px;
+}
+.sd-licence-label {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- sequence: Add a view. The hold on one row; each group of views headed, in an even grid. */
+.sd-add-hold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sd-space-1);
+}
+.sd-sequence .sd-add-hold .sd-segmented {
+  margin: 0;
+}
+.sd-add-group {
+  margin: var(--sd-space-3) 0 2px;
+}
+.sd-roles--grid .sd-role {
+  width: 32%;
+  margin: 0 2% 6px 0;
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-roles--grid .sd-role:nth-child(3n) {
+  margin-right: 0;
+}
