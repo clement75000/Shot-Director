@@ -784,6 +784,33 @@ input:focus-visible {
   flex: 0 0 auto;
   margin-left: 8px;
 }
+/* The icons before their labels: the button's text colour (Coherent GT has no currentColor in SVG). */
+.sd-action-icon {
+  flex: 0 0 auto;
+  margin-right: 8px;
+}
+.sd-action-icon * {
+  stroke: var(--sd-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-action-icon .sd-ti-fill {
+  fill: var(--sd-text);
+  stroke: none;
+}
+.sd-action-icon .sd-ti-knob {
+  fill: var(--sd-surface-2);
+}
+.sd-btn--secondary:hover .sd-action-icon .sd-ti-knob {
+  fill: var(--sd-surface-3);
+}
+.sd-btn--primary .sd-action-icon * {
+  stroke: var(--sd-accent-text);
+}
+.sd-btn--primary .sd-action-icon .sd-ti-fill {
+  fill: var(--sd-accent-text);
+}
 
 /* ---- settings */
 .sd-settings h3 {

@@ -176,3 +176,57 @@ export function GroupIcon({ group }: { readonly group: Group }) {
     </svg>
   );
 }
+
+/** The library's own buttons, at the bottom of the panel. */
+export type ActionIconKind = 'shape' | 'import' | 'settings';
+
+function actionStrokes(kind: ActionIconKind): JSX.Element {
+  switch (kind) {
+    case 'shape':
+      // A camera path: a curve from a start to an end.
+      return (
+        <>
+          <polyline points="4,15 5.5,10.5 8.5,7 12.5,5.5 16,5.5" />
+          <circle cx={4} cy={15} r={2} />
+          <circle class="sd-ti-fill" cx={16} cy={5.5} r={2} />
+        </>
+      );
+    case 'import':
+      // An arrow down into a tray.
+      return (
+        <>
+          <line x1={10} y1={2.5} x2={10} y2={12} />
+          <polyline points="6,8.5 10,12.5 14,8.5" />
+          <polyline points="3,12 3,17 17,17 17,12" />
+        </>
+      );
+    case 'settings':
+      // Three sliders.
+      return (
+        <>
+          <line x1={3} y1={5} x2={17} y2={5} />
+          <line x1={3} y1={10} x2={17} y2={10} />
+          <line x1={3} y1={15} x2={17} y2={15} />
+          <circle class="sd-ti-knob" cx={7} cy={5} r={2} />
+          <circle class="sd-ti-knob" cx={13} cy={10} r={2} />
+          <circle class="sd-ti-knob" cx={9} cy={15} r={2} />
+        </>
+      );
+  }
+}
+
+/** The icon before a library button's label. Decorative: the label names the button. */
+export function ActionIcon({ kind }: { readonly kind: ActionIconKind }) {
+  return (
+    <svg
+      class="sd-action-icon"
+      width={18}
+      height={18}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {actionStrokes(kind)}
+    </svg>
+  );
+}
