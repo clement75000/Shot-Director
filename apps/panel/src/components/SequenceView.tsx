@@ -305,7 +305,7 @@ export function SequenceView({
         </Section>
 
         <Section title="Finish">
-          <label class="sd-label" htmlFor={TITLE_ID}>
+          <label class="sd-label sd-sequence-field" htmlFor={TITLE_ID}>
             Title
           </label>
           <input
@@ -326,7 +326,7 @@ export function SequenceView({
               setSimInputFocus(TITLE_ID, false);
             }}
           />
-          <span class="sd-label sd-view-draft-shows">Between camera moves</span>
+          <span class="sd-label sd-sequence-field">Between camera moves</span>
           <Segmented
             label="Between camera moves"
             value={blend}
