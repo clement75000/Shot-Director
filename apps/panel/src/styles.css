@@ -1522,6 +1522,16 @@ input:focus-visible {
   display: inline-flex;
   margin: var(--sd-space-1) 0 var(--sd-space-2);
 }
-.sd-sequence-title {
-  margin: var(--sd-space-1) 0 0;
+/* Finish: each label above its field, the title across the whole card. */
+.sd-sequence-field {
+  display: block;
+  margin: var(--sd-space-3) 0 var(--sd-space-1);
+}
+.sd-sequence-field:first-child {
+  margin-top: 0;
+}
+.sd-input.sd-sequence-title {
+  display: block;
+  width: 100%;
+  margin: 0;
 }

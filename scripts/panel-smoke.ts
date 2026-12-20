@@ -399,6 +399,11 @@ async function run(cdp: Cdp): Promise<void> {
     const steps = Number(await cdp.eval(js.count('.sd-sequence .sd-rows .sd-row')));
     check(steps === 2, 'Sequence lists its steps', `${String(steps)} steps`);
     await screenshot(cdp, '8-sequence');
+    await cdp.eval(
+      `(function(){var e=document.querySelector('section[aria-label="Finish"]');if(e)e.scrollIntoView(false);return true})()`,
+    );
+    await sleep(200);
+    await screenshot(cdp, '8-sequence-finish');
     check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Sequence');
     await cdp.eval(js.click('Parked'));
     await sleep(300);
