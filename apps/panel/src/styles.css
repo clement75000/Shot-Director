@@ -781,6 +781,10 @@ input:focus-visible {
 .sd-settings-path {
   margin-bottom: 8px;
 }
+.sd-copy-label {
+  display: flex;
+  align-items: center;
+}
 .sd-settings-files {
   margin: 4px 0;
 }

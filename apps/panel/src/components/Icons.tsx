@@ -655,3 +655,35 @@ export function BlendIcon({ kind }: { readonly kind: 'cut' | 'glide' }) {
     </svg>
   );
 }
+
+/** Before a field's label: what the link is. */
+export type LabelIconKind = 'coffee' | 'code';
+
+/** A small muted icon before a field's label. Decorative: the label names the field. */
+export function LabelIcon({ kind }: { readonly kind: LabelIconKind }) {
+  return (
+    <svg
+      class="sd-step-icon"
+      width={14}
+      height={14}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {kind === 'coffee' ? (
+        <>
+          <polyline points="3,8 3,14 5.5,17 11.5,17 14,14 14,8 3,8" />
+          <polyline points="14,9.5 16.5,9.5 17.5,11 16.5,12.5 14,12.5" />
+          <line x1={6.5} y1={2.5} x2={6.5} y2={5} />
+          <line x1={10.5} y1={2.5} x2={10.5} y2={5} />
+        </>
+      ) : (
+        <>
+          <polyline points="6.5,5 2.5,10 6.5,15" />
+          <polyline points="13.5,5 17.5,10 13.5,15" />
+          <line x1={11.5} y1={3.5} x2={8.5} y2={16.5} />
+        </>
+      )}
+    </svg>
+  );
+}

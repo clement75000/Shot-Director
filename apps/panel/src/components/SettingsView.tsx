@@ -15,7 +15,7 @@ import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section, SettingRow } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
 import type { SaveResult } from './ShareCode.tsx';
-import { ActionIcon } from './Icons.tsx';
+import { ActionIcon, LabelIcon, type LabelIconKind } from './Icons.tsx';
 
 /** What the work folder holds, by name; `null` while it is being read or could not be. */
 export interface FolderList {
@@ -342,9 +342,15 @@ export function SettingsView({
                 </span>
               </div>
             </div>
-            <CopyField label="Ko-fi" value={KOFI_URL} copyName="Copy the Ko-fi link" />
+            <CopyField
+              label="Ko-fi"
+              icon="coffee"
+              value={KOFI_URL}
+              copyName="Copy the Ko-fi link"
+            />
             <CopyField
               label="Source, issues and releases"
+              icon="code"
               value={PROJECT_URL}
               copyName="Copy the project link"
             />
@@ -358,10 +364,13 @@ export function SettingsView({
 /** A path or a link, selectable, with Copy. */
 function CopyField({
   label,
+  icon,
   value,
   copyName,
 }: {
   readonly label: string;
+  /** An icon before the label: what the link is. */
+  readonly icon?: LabelIconKind | undefined;
   readonly value: string;
   /** The Copy button's accessible name, e.g. "Copy the Steam path". */
   readonly copyName: string;
@@ -377,9 +386,12 @@ function CopyField({
   );
   return (
     <div class="sd-settings-path">
-      <label class="sd-muted" htmlFor={id}>
-        {label}
-        {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
+      <label class="sd-muted sd-copy-label" htmlFor={id}>
+        {icon && <LabelIcon kind={icon} />}
+        <span>
+          {label}
+          {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
+        </span>
       </label>
       <div class="sd-import-row">
         <input
