@@ -1,6 +1,6 @@
 import { LIMITS } from '@shot-director/take-format';
 import { Segmented } from './Segmented.tsx';
-import { CutMark } from './Icons.tsx';
+import { CutMark, FilterIcon } from './Icons.tsx';
 
 interface Props {
   readonly onlyPlayable: boolean;
@@ -32,9 +32,15 @@ export function LibraryBar({
           {
             value: 'fits',
             label: 'Fits now',
+            icon: <FilterIcon kind="fits" />,
             extra: <span class="sd-count">{counts.playable}</span>,
           },
-          { value: 'all', label: 'All', extra: <span class="sd-count">{counts.all}</span> },
+          {
+            value: 'all',
+            label: 'All',
+            icon: <FilterIcon kind="all" />,
+            extra: <span class="sd-count">{counts.all}</span>,
+          },
         ]}
         onChange={(f) => {
           onOnlyPlayable(f === 'fits');

@@ -522,3 +522,34 @@ export function LicenceIcon({ kind }: { readonly kind: LicenceIconKind }) {
     </svg>
   );
 }
+
+/** The library's filter: the takes that fit now, or all of them. */
+export type FilterIconKind = 'fits' | 'all';
+
+/** The icon of a filter choice, muted, accent when picked. Decorative: the label names it. */
+export function FilterIcon({ kind }: { readonly kind: FilterIconKind }) {
+  return (
+    <svg
+      class="sd-seg-icon"
+      width={16}
+      height={16}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {kind === 'fits' ? (
+        <>
+          <circle cx={10} cy={10} r={7.5} />
+          <polyline points="6.5,10.2 9,12.7 13.5,7.5" />
+        </>
+      ) : (
+        <>
+          <rect x={3} y={3} width={5.5} height={5.5} rx={1} />
+          <rect x={11.5} y={3} width={5.5} height={5.5} rx={1} />
+          <rect x={3} y={11.5} width={5.5} height={5.5} rx={1} />
+          <rect x={11.5} y={11.5} width={5.5} height={5.5} rx={1} />
+        </>
+      )}
+    </svg>
+  );
+}
