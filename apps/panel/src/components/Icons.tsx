@@ -206,7 +206,8 @@ export type ActionIconKind =
   | 'measure'
   | 'refresh'
   | 'reset'
-  | 'edit';
+  | 'edit'
+  | 'minus';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -375,6 +376,8 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <line x1={11} y1={5.5} x2={14.5} y2={9} />
         </>
       );
+    case 'minus':
+      return <line x1={4} y1={10} x2={16} y2={10} />;
     case 'forget':
       // A bin.
       return (

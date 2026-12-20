@@ -1,6 +1,6 @@
 import { LIMITS } from '@shot-director/take-format';
 import { Segmented } from './Segmented.tsx';
-import { CutMark, FilterIcon } from './Icons.tsx';
+import { ActionIcon, CutMark, FilterIcon } from './Icons.tsx';
 
 interface Props {
   readonly onlyPlayable: boolean;
@@ -59,7 +59,7 @@ export function LibraryBar({
               onHold(Math.max(LIMITS.holdMinSec, holdSec - 1));
             }}
           >
-            −
+            <ActionIcon kind="minus" />
           </button>
           <span class="sd-hold-value" aria-live="polite">
             {holdSec} s
@@ -73,7 +73,7 @@ export function LibraryBar({
               onHold(Math.min(LIMITS.holdMaxSec, holdSec + 1));
             }}
           >
-            +
+            <ActionIcon kind="add" />
           </button>
         </div>
       )}

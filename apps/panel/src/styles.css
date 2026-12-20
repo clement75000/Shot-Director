@@ -1709,3 +1709,8 @@ input:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* ---- the − and + step buttons (LOD ring, Cut, sliders): drawn, alone in their square */
+.sd-btn--step .sd-action-icon {
+  margin-right: 0;
+}
