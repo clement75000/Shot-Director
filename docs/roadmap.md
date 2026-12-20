@@ -7,15 +7,15 @@ _Status as of 2026-12-20._ ✅ done · 🟡 in progress or partly done · ⬜ no
 
 ## Overview
 
-| Phase                | Status          | Content                                                                                                                                                                                   | Exit criteria                                                                                                                                                                     |
-| -------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 Foundations**    | 🟡 closing      | Spec, ADRs, repository, CI/CD, take format v1, presets, the module (6DOF + views), a minimal panel (Play + import), spikes                                                                | CI green, including the WASM build. Spikes S1–S12 run in both simulators and recorded in [spikes.md](spikes.md), with ADRs for the fallbacks taken                                |
-| **1 Play + Shape**   | 🟡 in progress  | Fit by points of interest + calibration, guards, Shape templates with sliders and live preview, kill switch                                                                               | A new player makes a good orbit within a minute without help                                                                                                                      |
-| **2 Share → v1.0**   | 🟡 release next | File import/export in the work folder, share-code export, packs, the format spec published, the npm package `@shot-director/take-format`, App-Installer folder tools, more built-in takes | Public release on flightsim.to and App-Installer's Stable channel; page, tutorial and showcase videos (YouTube + Shorts) by the `media:studio` skill (clement75000/Claude-Skills) |
-| **3 Compose**        | ⬜              | Keyframe editor, timeline, scrub, live record, undo/redo, drafts                                                                                                                          | A creator can rebuild any preset in the editor                                                                                                                                    |
-| **4 Direct**         | 🟡 started      | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                                 | An armed sequence films a whole departure on its own                                                                                                                              |
-| **5 Remote Cockpit** | 🟡 groundwork   | Remote Cockpit imports takes and plays them through the client data API (falls back to its own driver)                                                                                    | A take made in Shot Director plays from the tablet                                                                                                                                |
-| Later                | ⬜              | Community gallery; console through the Marketplace programme; the MSFS 2024 Camera API variant                                                                                            |                                                                                                                                                                                   |
+| Phase                | Status         | Content                                                                                                                                                                                   | Exit criteria                                                                                                                                                                     |
+| -------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 Foundations**    | 🟡 closing     | Spec, ADRs, repository, CI/CD, take format v1, presets, the module (6DOF + views), a minimal panel (Play + import), spikes                                                                | CI green, including the WASM build. Spikes S1–S12 run in both simulators and recorded in [spikes.md](spikes.md), with ADRs for the fallbacks taken                                |
+| **1 Play + Shape**   | 🟡 in progress | Fit by points of interest + calibration, guards, Shape templates with sliders and live preview, kill switch                                                                               | A new player makes a good orbit within a minute without help                                                                                                                      |
+| **2 Share → v1.0**   | ✅ done        | File import/export in the work folder, share-code export, packs, the format spec published, the npm package `@shot-director/take-format`, App-Installer folder tools, more built-in takes | Public release on flightsim.to and App-Installer's Stable channel; page, tutorial and showcase videos (YouTube + Shorts) by the `media:studio` skill (clement75000/Claude-Skills) |
+| **3 Compose**        | ⬜             | Keyframe editor, timeline, scrub, live record, undo/redo, drafts                                                                                                                          | A creator can rebuild any preset in the editor                                                                                                                                    |
+| **4 Direct**         | 🟡 started     | Sequences with cuts and blends, triggers, aircraft-rigid and world anchors, airport spots                                                                                                 | An armed sequence films a whole departure on its own                                                                                                                              |
+| **5 Remote Cockpit** | 🟡 groundwork  | Remote Cockpit imports takes and plays them through the client data API (falls back to its own driver)                                                                                    | A take made in Shot Director plays from the tablet                                                                                                                                |
+| Later                | ⬜             | Community gallery; console through the Marketplace programme; the MSFS 2024 Camera API variant                                                                                            |                                                                                                                                                                                   |
 
 ## Phase 0: Foundations — 🟡 closing
 
@@ -112,7 +112,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   the way back is the panel's big Stop (the toolbar button reopens the panel), and Stop through
   the client data API.
 
-## Phase 2: Share → v1.0 — 🟡 release next
+## Phase 2: Share → v1.0 — ✅ done
 
 - ✅ Packs in the format (`.sdpack`) and share-code import in the panel.
 - ✅ Format spec written in [take-format.md](take-format.md).
@@ -168,7 +168,8 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
     showcase** (one flight from the gate to the cruise) and a **quick showcase**.
   - YouTube Shorts, 9:16: a **showcase** and a **tutorial** ("a cinematic camera in 3 clicks").
   - Each comes with thumbnails, a title, a description, tags and subtitles (all done 2026-12-20).
-- ⬜ **Public release** on flightsim.to and App-Installer's Stable channel.
+- ✅ **Public release**: 0.1.1 on GitHub, flightsim.to and App-Installer's Stable channel
+  (2026-12-20).
 
 ## Phase 3: Compose — ⬜
 
