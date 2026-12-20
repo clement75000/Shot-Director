@@ -1770,3 +1770,19 @@ input:focus-visible {
 .sd-btn--square .sd-action-icon {
   margin-right: 0;
 }
+
+/* ---- sequence steps: what each step is, before its details */
+.sd-step-hint {
+  display: flex;
+  align-items: center;
+}
+.sd-step-icon {
+  flex: 0 0 auto;
+  margin-right: 5px;
+}
+.sd-step-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

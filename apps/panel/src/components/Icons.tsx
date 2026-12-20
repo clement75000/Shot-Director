@@ -199,7 +199,9 @@ export type ActionIconKind =
   | 'keep'
   | 'skip'
   | 'play'
-  | 'add';
+  | 'add'
+  | 'up'
+  | 'down';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -334,6 +336,10 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <line x1={4} y1={10} x2={16} y2={10} />
         </>
       );
+    case 'up':
+      return <polyline points="4.5,13 10,7.5 15.5,13" />;
+    case 'down':
+      return <polyline points="4.5,7.5 10,13 15.5,7.5" />;
     case 'forget':
       // A bin.
       return (
@@ -576,6 +582,38 @@ export function SideIcon({ side }: { readonly side: 'left' | 'right' }) {
       <line x1={10} y1={3} x2={10} y2={17} />
       <polyline points="5,11 10,8 15,11" />
       <circle class="sd-ti-fill" cx={side === 'left' ? 2.8 : 17.2} cy={13} r={2} />
+    </svg>
+  );
+}
+
+/** What a step of a sequence is: a view (the camera) or a take (play). */
+export function StepKindIcon({ kind }: { readonly kind: 'view' | 'take' }) {
+  return (
+    <svg
+      class="sd-step-icon"
+      width={14}
+      height={14}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {sectionStrokes(kind)}
+    </svg>
+  );
+}
+
+/** How a sequence goes from one camera move to the next: a cut, or a glide. */
+export function BlendIcon({ kind }: { readonly kind: 'cut' | 'glide' }) {
+  return (
+    <svg
+      class="sd-seg-icon"
+      width={16}
+      height={16}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {kind === 'cut' ? strokes('fixedCuts') : actionStrokes('shape')}
     </svg>
   );
 }

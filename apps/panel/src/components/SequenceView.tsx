@@ -23,7 +23,7 @@ import { setSimInputFocus } from '../sim-input.ts';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
-import { ActionIcon } from './Icons.tsx';
+import { ActionIcon, BlendIcon, StepKindIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -164,43 +164,49 @@ export function SequenceView({
                   <span class="sd-row-label">
                     {String(i + 1)}. {s.label}
                   </span>
-                  <span class="sd-row-hint">
-                    {s.step.kind === 'view' ? 'View' : 'Take'} ·{' '}
-                    {formatSeconds(stepSec(s.step, holdSec))}
+                  <span class="sd-row-hint sd-step-hint">
+                    <StepKindIcon kind={s.step.kind} />
+                    <span>
+                      {s.step.kind === 'view' ? 'View' : 'Take'} ·{' '}
+                      {formatSeconds(stepSec(s.step, holdSec))}
+                    </span>
                   </span>
                 </div>
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Move ${s.label} up`}
+                    title={`Move ${s.label} up`}
                     disabled={i === 0}
                     onClick={() => {
                       move(i, -1);
                     }}
                   >
-                    ▲
+                    <ActionIcon kind="up" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Move ${s.label} down`}
+                    title={`Move ${s.label} down`}
                     disabled={i === steps.length - 1}
                     onClick={() => {
                       move(i, 1);
                     }}
                   >
-                    ▼
+                    <ActionIcon kind="down" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Remove ${s.label}`}
+                    title={`Remove ${s.label}`}
                     onClick={() => {
                       setSteps((current) => current.filter((x) => x.id !== s.id));
                     }}
                   >
-                    ✕
+                    <span class="sd-icon-remove" aria-hidden="true" />
                   </button>
                 </div>
               </li>
@@ -352,7 +358,11 @@ export function SequenceView({
           <Segmented
             label="Between camera moves"
             value={blend}
-            options={BLENDS.map((b) => ({ value: b, label: b === '0' ? 'Cut' : `Glide ${b} s` }))}
+            options={BLENDS.map((b) => ({
+              value: b,
+              label: b === '0' ? 'Cut' : `Glide ${b} s`,
+              icon: <BlendIcon kind={b === '0' ? 'cut' : 'glide'} />,
+            }))}
             onChange={setBlend}
           />
           {error && (
