@@ -23,6 +23,7 @@ import { setSimInputFocus } from '../sim-input.ts';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
+import { ActionIcon, BlendIcon, StepKindIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -148,6 +149,7 @@ export function SequenceView({
       <div class="sd-shape-body">
         <Section
           title="Steps"
+          icon="steps"
           summary={
             steps.length === 0 ? 'None yet' : `${String(steps.length)} · ${formatSeconds(totalSec)}`
           }
@@ -162,43 +164,49 @@ export function SequenceView({
                   <span class="sd-row-label">
                     {String(i + 1)}. {s.label}
                   </span>
-                  <span class="sd-row-hint">
-                    {s.step.kind === 'view' ? 'View' : 'Take'} ·{' '}
-                    {formatSeconds(stepSec(s.step, holdSec))}
+                  <span class="sd-row-hint sd-step-hint">
+                    <StepKindIcon kind={s.step.kind} />
+                    <span>
+                      {s.step.kind === 'view' ? 'View' : 'Take'} ·{' '}
+                      {formatSeconds(stepSec(s.step, holdSec))}
+                    </span>
                   </span>
                 </div>
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Move ${s.label} up`}
+                    title={`Move ${s.label} up`}
                     disabled={i === 0}
                     onClick={() => {
                       move(i, -1);
                     }}
                   >
-                    ▲
+                    <ActionIcon kind="up" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Move ${s.label} down`}
+                    title={`Move ${s.label} down`}
                     disabled={i === steps.length - 1}
                     onClick={() => {
                       move(i, 1);
                     }}
                   >
-                    ▼
+                    <ActionIcon kind="down" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary sd-btn--icon"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Remove ${s.label}`}
+                    title={`Remove ${s.label}`}
                     onClick={() => {
                       setSteps((current) => current.filter((x) => x.id !== s.id));
                     }}
                   >
-                    ✕
+                    <ActionIcon kind="close" />
                   </button>
                 </div>
               </li>
@@ -206,18 +214,27 @@ export function SequenceView({
           </ul>
         </Section>
 
-        <Section title="Add a view" collapsible defaultOpen summary={`${String(hold)} s each`}>
+        <Section
+          title="Add a view"
+          icon="view"
+          collapsible
+          defaultOpen
+          summary={`${String(hold)} s each`}
+        >
+          <div class="sd-add-hold">
+            <span class="sd-label">Each view holds</span>
+            <Segmented
+              label="How long each view holds"
+              value={viewHold}
+              options={VIEW_HOLDS.map((v) => ({ value: v, label: `${v} s` }))}
+              onChange={setViewHold}
+            />
+          </div>
+          <h4 class="sd-label sd-add-group">By what it shows</h4>
           <p class="sd-row-hint sd-views-hint">
-            By what it shows: on another aircraft, its own view of the same thing plays (or a camera
-            standing in).
+            On another aircraft, its own view of the same thing plays.
           </p>
-          <Segmented
-            label="How long each view holds"
-            value={viewHold}
-            options={VIEW_HOLDS.map((v) => ({ value: v, label: `${v} s` }))}
-            onChange={setViewHold}
-          />
-          <div class="sd-roles" role="group" aria-label="Views by what they show">
+          <div class="sd-roles sd-roles--grid" role="group" aria-label="Views by what they show">
             {ROLE_ORDER.map((role) => {
               const own = roleView(role);
               return (
@@ -245,36 +262,46 @@ export function SequenceView({
               );
             })}
           </div>
-          {unroled.length > 0 && (
-            <div class="sd-roles" role="group" aria-label="This aircraft’s other views">
-              {unroled.map((v) => (
-                <button
-                  key={`${v.type}-${String(v.index)}`}
-                  type="button"
-                  class="sd-role"
-                  aria-label={`Add ${v.name} (${viewPlace(v)})`}
-                  onClick={() => {
-                    addView(v.name, {
-                      kind: 'view',
-                      name: v.name,
-                      view: { type: v.type, index: v.index },
-                      durationSec: hold,
-                    });
-                  }}
-                >
-                  {v.name}
-                </button>
-              ))}
-            </div>
-          )}
           <p class="sd-row-hint sd-views-hint">
-            * Not named on this aircraft: a camera stands in. Settings › Name views. Views without a
-            role keep the sequence to this aircraft type.
+            * Not named on this aircraft: a camera stands in (Settings › Name views).
           </p>
+          {unroled.length > 0 && (
+            <>
+              <h4 class="sd-label sd-add-group">Only on this aircraft</h4>
+              <p class="sd-row-hint sd-views-hint">
+                Views without a role keep the sequence to this aircraft type.
+              </p>
+              <div
+                class="sd-roles sd-roles--grid"
+                role="group"
+                aria-label="This aircraft’s other views"
+              >
+                {unroled.map((v) => (
+                  <button
+                    key={`${v.type}-${String(v.index)}`}
+                    type="button"
+                    class="sd-role"
+                    aria-label={`Add ${v.name} (${viewPlace(v)})`}
+                    onClick={() => {
+                      addView(v.name, {
+                        kind: 'view',
+                        name: v.name,
+                        view: { type: v.type, index: v.index },
+                        durationSec: hold,
+                      });
+                    }}
+                  >
+                    {v.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </Section>
 
         <Section
           title="Add a take"
+          icon="take"
           collapsible
           defaultOpen={false}
           summary={`${String(takes.length)} play here`}
@@ -290,13 +317,14 @@ export function SequenceView({
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Add ${e.take.title}`}
+                    title={`Add ${e.take.title}`}
                     onClick={() => {
                       add(e.take.title, { kind: 'take', take: e.take });
                     }}
                   >
-                    Add
+                    <ActionIcon kind="add" />
                   </button>
                 </div>
               </li>
@@ -304,7 +332,7 @@ export function SequenceView({
           </ul>
         </Section>
 
-        <Section title="Finish">
+        <Section title="Finish" icon="finish">
           <label class="sd-label sd-sequence-field" htmlFor={TITLE_ID}>
             Title
           </label>
@@ -330,7 +358,11 @@ export function SequenceView({
           <Segmented
             label="Between camera moves"
             value={blend}
-            options={BLENDS.map((b) => ({ value: b, label: b === '0' ? 'Cut' : `Glide ${b} s` }))}
+            options={BLENDS.map((b) => ({
+              value: b,
+              label: b === '0' ? 'Cut' : `Glide ${b} s`,
+              icon: <BlendIcon kind={b === '0' ? 'cut' : 'glide'} />,
+            }))}
             onChange={setBlend}
           />
           {error && (
@@ -347,6 +379,7 @@ export function SequenceView({
                 run(onPreview);
               }}
             >
+              <ActionIcon kind="play" />
               Preview
             </button>
             <button
@@ -357,6 +390,7 @@ export function SequenceView({
                 run(onSave);
               }}
             >
+              <ActionIcon kind="save" />
               {editing ? 'Save changes' : 'Save to my takes'}
             </button>
           </div>

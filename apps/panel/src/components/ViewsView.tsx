@@ -25,6 +25,7 @@ import { setSimInputFocus } from '../sim-input.ts';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section } from './Section.tsx';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -214,6 +215,7 @@ export function ViewsView({
         </p>
         <Section
           title={name === null ? 'This aircraft' : `The ${name}`}
+          icon="aircraft"
           summary={
             name === null
               ? 'Waiting for the aircraft'
@@ -248,6 +250,7 @@ export function ViewsView({
               </div>
               <div class="sd-row-control">
                 <button type="button" class="sd-btn sd-btn--secondary" onClick={stopScan}>
+                  <ActionIcon kind="stop" />
                   Stop scan
                 </button>
               </div>
@@ -263,6 +266,7 @@ export function ViewsView({
                   if (onScreen) setDraft(draftFor(onScreen));
                 }}
               >
+                <ActionIcon kind="tag" />
                 Name the view on screen
               </button>
               <button
@@ -272,6 +276,7 @@ export function ViewsView({
                 aria-label="Scan the aircraft’s views one by one"
                 onClick={startScan}
               >
+                <ActionIcon kind="scan" />
                 Scan
               </button>
             </div>
@@ -298,35 +303,38 @@ export function ViewsView({
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Show ${v.name}`}
+                    title={`Show ${v.name}`}
                     onClick={() => {
                       onShow(v, v.name);
                     }}
                   >
-                    Show
+                    <ActionIcon kind="eye" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Rename ${v.name}`}
+                    title={`Rename ${v.name}`}
                     disabled={scan !== null}
                     onClick={() => {
                       setDraft({ type: v.type, index: v.index, name: v.name, role: v.role });
                     }}
                   >
-                    Edit
+                    <ActionIcon kind="edit" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Remove ${v.name}`}
+                    title={`Remove ${v.name}`}
                     disabled={scan !== null}
                     onClick={() => {
                       remove(v);
                     }}
                   >
-                    Remove
+                    <ActionIcon kind="close" />
                   </button>
                 </div>
               </li>
@@ -334,7 +342,13 @@ export function ViewsView({
           </ul>
         </Section>
         {shared && (
-          <Section title="Share" collapsible defaultOpen={sharing} summary="Code or file">
+          <Section
+            title="Share"
+            icon="share"
+            collapsible
+            defaultOpen={sharing}
+            summary="Code or file"
+          >
             <ShareCode doc={viewsFile([shared])} onSave={onSave} />
             {own && (
               <div class="sd-share-file">
@@ -344,6 +358,7 @@ export function ViewsView({
                   onClick={forget}
                   aria-label={`Forget your names for the ${name ?? 'aircraft'}`}
                 >
+                  <ActionIcon kind="forget" />
                   Forget my names
                 </button>
               </div>
@@ -418,19 +433,22 @@ function ViewDraft({
         }}
       />
       <span class="sd-label sd-view-draft-shows">It shows</span>
-      <div class="sd-roles" role="group" aria-label="What the view shows">
+      <div class="sd-roles sd-roles--grid" role="group" aria-label="What the view shows">
         {ROLE_ORDER.map((r) => roleButton(r, ROLE_LABELS[r]))}
         {roleButton(undefined, 'Something else')}
       </div>
       <div class="sd-views-actions">
         <button type="submit" class="sd-btn sd-btn--primary">
+          <ActionIcon kind="keep" />
           Keep
         </button>
         <button type="button" class="sd-btn sd-btn--secondary" onClick={onSkip}>
+          <ActionIcon kind={scanning ? 'skip' : 'close'} />
           {scanning ? 'Skip' : 'Cancel'}
         </button>
         {onStop && (
           <button type="button" class="sd-btn sd-btn--secondary" onClick={onStop}>
+            <ActionIcon kind="stop" />
             Stop scan
           </button>
         )}

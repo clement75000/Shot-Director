@@ -1,5 +1,6 @@
 import { snap, type Slider as SliderSpec } from '@shot-director/take-format';
 import { useRef } from 'preact/hooks';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly spec: SliderSpec;
@@ -86,7 +87,7 @@ export function Slider({ spec, value, onChange }: Props) {
           set(value - spec.step);
         }}
       >
-        −
+        <ActionIcon kind="minus" />
       </button>
       <div
         ref={track}
@@ -115,7 +116,7 @@ export function Slider({ spec, value, onChange }: Props) {
           set(value + spec.step);
         }}
       >
-        +
+        <ActionIcon kind="add" />
       </button>
     </div>
   );

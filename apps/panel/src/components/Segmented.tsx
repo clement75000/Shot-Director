@@ -3,6 +3,8 @@ import type { ComponentChildren } from 'preact';
 export interface SegmentedOption<T extends string> {
   readonly value: T;
   readonly label: string;
+  /** Shown before the label: a decorative icon. */
+  readonly icon?: ComponentChildren;
   /** Shown after the label, e.g. a count. */
   readonly extra?: ComponentChildren;
 }
@@ -23,12 +25,13 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
         <button
           key={o.value}
           type="button"
-          class={`sd-seg${o.value === value ? ' sd-seg--on' : ''}`}
+          class={`sd-seg${o.icon ? ' sd-seg--icon' : ''}${o.value === value ? ' sd-seg--on' : ''}`}
           aria-pressed={o.value === value}
           onClick={() => {
             onChange(o.value);
           }}
         >
+          {o.icon}
           {o.label}
           {o.extra}
         </button>

@@ -2,6 +2,7 @@ import { encodeShareCode, type ShareableDocument } from '@shot-director/take-for
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { copyField } from '../clipboard.ts';
 import { setSimInputFocus } from '../sim-input.ts';
+import { ActionIcon } from './Icons.tsx';
 
 /** What saving a file said, for the note under the code. */
 export interface SaveResult {
@@ -79,10 +80,12 @@ export function ShareCode({ doc, onClose, onSave }: Props) {
           }}
         />
         <button type="button" class="sd-btn sd-btn--primary" onClick={copy}>
+          <ActionIcon kind="copy" />
           Copy
         </button>
         {onClose && (
           <button type="button" class="sd-btn sd-btn--secondary" onClick={onClose}>
+            <ActionIcon kind="close" />
             Close
           </button>
         )}
@@ -95,6 +98,7 @@ export function ShareCode({ doc, onClose, onSave }: Props) {
           disabled={saving}
           aria-label={`Save “${doc.title}” as a file`}
         >
+          <ActionIcon kind="save" />
           Save file
         </button>
       </div>

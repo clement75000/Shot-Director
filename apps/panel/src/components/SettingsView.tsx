@@ -15,6 +15,7 @@ import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section, SettingRow } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
 import type { SaveResult } from './ShareCode.tsx';
+import { ActionIcon, LabelIcon, type LabelIconKind } from './Icons.tsx';
 
 /** What the work folder holds, by name; `null` while it is being read or could not be. */
 export interface FolderList {
@@ -152,6 +153,7 @@ export function SettingsView({
       <div class="sd-shape-body">
         <Section
           title="This aircraft"
+          icon="aircraft"
           summary={ringKey === null ? 'Waiting for the aircraft' : ringLabel(ringKey)}
         >
           <RingSetting
@@ -173,6 +175,7 @@ export function SettingsView({
               disabled={ringKey === null}
               onClick={onMeasure}
             >
+              <ActionIcon kind="measure" />
               {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
             </button>
           </div>
@@ -188,6 +191,7 @@ export function SettingsView({
               aria-label="Name this aircraft’s views"
               onClick={onViews}
             >
+              <ActionIcon kind="tag" />
               Name views
             </button>
           </div>
@@ -195,6 +199,7 @@ export function SettingsView({
 
         <Section
           title="Measured aircraft"
+          icon="measured"
           collapsible
           defaultOpen={false}
           summary={kept === null ? undefined : kept === 0 ? 'None yet' : `${String(kept)} aircraft`}
@@ -211,6 +216,7 @@ export function SettingsView({
         {others.length > 0 && (
           <Section
             title="Other aircraft"
+            icon="hangar"
             collapsible
             defaultOpen={false}
             summary={`${plural(others.length, 'ring')} set`}
@@ -231,6 +237,7 @@ export function SettingsView({
                         onRing(k, DEFAULT_RING_M);
                       }}
                     >
+                      <ActionIcon kind="reset" />
                       Reset
                     </button>
                   </div>
@@ -242,6 +249,7 @@ export function SettingsView({
 
         <Section
           title="Work folder"
+          icon="folder"
           collapsible
           defaultOpen={false}
           summary={inboxText === null ? undefined : `Inbox: ${inboxText}`}
@@ -261,6 +269,7 @@ export function SettingsView({
               disabled={busy}
               aria-label="Import the files in the Inbox folder"
             >
+              <ActionIcon kind="import" />
               {busy ? 'Importing…' : 'Import'}
             </button>
             <button
@@ -272,6 +281,7 @@ export function SettingsView({
               }}
               aria-label="Read the work folder again"
             >
+              <ActionIcon kind="refresh" />
               Refresh
             </button>
           </SettingRow>
@@ -307,6 +317,7 @@ export function SettingsView({
 
         <Section
           title="About"
+          icon="about"
           collapsible
           defaultOpen={false}
           summary={module === undefined ? undefined : buildName(module)}
@@ -331,9 +342,15 @@ export function SettingsView({
                 </span>
               </div>
             </div>
-            <CopyField label="Ko-fi" value={KOFI_URL} copyName="Copy the Ko-fi link" />
+            <CopyField
+              label="Ko-fi"
+              icon="coffee"
+              value={KOFI_URL}
+              copyName="Copy the Ko-fi link"
+            />
             <CopyField
               label="Source, issues and releases"
+              icon="code"
               value={PROJECT_URL}
               copyName="Copy the project link"
             />
@@ -347,10 +364,13 @@ export function SettingsView({
 /** A path or a link, selectable, with Copy. */
 function CopyField({
   label,
+  icon,
   value,
   copyName,
 }: {
   readonly label: string;
+  /** An icon before the label: what the link is. */
+  readonly icon?: LabelIconKind | undefined;
   readonly value: string;
   /** The Copy button's accessible name, e.g. "Copy the Steam path". */
   readonly copyName: string;
@@ -366,9 +386,12 @@ function CopyField({
   );
   return (
     <div class="sd-settings-path">
-      <label class="sd-muted" htmlFor={id}>
-        {label}
-        {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
+      <label class="sd-muted sd-copy-label" htmlFor={id}>
+        {icon && <LabelIcon kind={icon} />}
+        <span>
+          {label}
+          {copied === null ? '' : copied ? ' · copied' : ' · press Ctrl+C'}
+        </span>
       </label>
       <div class="sd-import-row">
         <input
@@ -395,6 +418,7 @@ function CopyField({
             if (field.current) setCopied(copyField(field.current));
           }}
         >
+          <ActionIcon kind="copy" />
           Copy
         </button>
       </div>

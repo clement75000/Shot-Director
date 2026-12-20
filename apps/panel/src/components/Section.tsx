@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { SectionIcon, type SectionIconKind } from './Icons.tsx';
 
 interface Props {
   readonly title: string;
@@ -8,6 +9,8 @@ interface Props {
   readonly defaultOpen?: boolean;
   /** Said at the right of the header, e.g. "Inbox: 3 files" or the aircraft's name. */
   readonly summary?: string | undefined;
+  /** An icon before the title. */
+  readonly icon?: SectionIconKind | undefined;
   readonly children: ComponentChildren;
 }
 
@@ -20,6 +23,7 @@ export function Section({
   collapsible = false,
   defaultOpen = true,
   summary,
+  icon,
   children,
 }: Props) {
   const [open, setOpen] = useState(!collapsible || defaultOpen);
@@ -42,12 +46,14 @@ export function Section({
               setOpen(!open);
             }}
           >
+            {icon && <SectionIcon kind={icon} />}
             <span class="sd-card-title">{title}</span>
             {said}
             <span class={`sd-chevron${open ? ' sd-chevron--open' : ''}`} aria-hidden="true" />
           </button>
         ) : (
           <span class="sd-card-static">
+            {icon && <SectionIcon kind={icon} />}
             <span class="sd-card-title">{title}</span>
             {said}
           </span>

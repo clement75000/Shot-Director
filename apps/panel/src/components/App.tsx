@@ -56,6 +56,7 @@ import { StatusHeader } from './StatusHeader.tsx';
 import { SequenceView } from './SequenceView.tsx';
 import { TakeList } from './TakeList.tsx';
 import { ViewsView } from './ViewsView.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly bridge: Bridge;
@@ -535,6 +536,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               goTo({ kind: 'shape', editing: null });
             }}
           >
+            <ActionIcon kind="shape" />
             Shape a take
           </button>
 
@@ -546,6 +548,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               goTo({ kind: 'exchange' });
             }}
           >
+            <ActionIcon kind="import" />
             Import
           </button>
           <button
@@ -555,6 +558,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               goTo({ kind: 'settings' });
             }}
           >
+            <ActionIcon kind="settings" />
             Settings
           </button>
         </div>

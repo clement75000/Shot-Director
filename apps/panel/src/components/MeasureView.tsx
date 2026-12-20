@@ -18,6 +18,7 @@ import { MeasureGauge, offsetLabel } from './MeasureGauge.tsx';
 import { MeasurePad } from './MeasurePad.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Segmented } from './Segmented.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 export interface MeasureResult {
   readonly ok: boolean;
@@ -268,6 +269,7 @@ export function MeasureView({
       <div class="sd-shape-actions">
         {showing ? (
           <button type="button" class="sd-btn sd-btn--secondary" onClick={onStop}>
+            <ActionIcon kind="hide" />
             Hide the camera
           </button>
         ) : (
@@ -277,6 +279,7 @@ export function MeasureView({
             disabled={!playable?.playable}
             onClick={show}
           >
+            <ActionIcon kind="show" />
             Show the camera
           </button>
         )}
@@ -288,6 +291,7 @@ export function MeasureView({
             if (fit !== null) finish(onSave(fit));
           }}
         >
+          <ActionIcon kind="save" />
           Save
         </button>
         {plane?.fit === 'measured' && (
@@ -299,6 +303,7 @@ export function MeasureView({
               finish(onForget());
             }}
           >
+            <ActionIcon kind="forget" />
             Forget
           </button>
         )}
