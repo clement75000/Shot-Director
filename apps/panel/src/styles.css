@@ -355,8 +355,10 @@ input:focus-visible {
 }
 .sd-btn--ring-action {
   flex: 0 0 auto;
-  width: 132px;
+  /* "Measure again" and its icon, on one line. */
+  width: 156px;
   padding: 0 8px;
+  white-space: nowrap;
 }
 
 /* ---- buttons */

@@ -15,6 +15,7 @@ import { ScreenHeader } from './ScreenHeader.tsx';
 import { Section, SettingRow } from './Section.tsx';
 import { Segmented } from './Segmented.tsx';
 import type { SaveResult } from './ShareCode.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 /** What the work folder holds, by name; `null` while it is being read or could not be. */
 export interface FolderList {
@@ -174,6 +175,7 @@ export function SettingsView({
               disabled={ringKey === null}
               onClick={onMeasure}
             >
+              <ActionIcon kind="measure" />
               {aircraft?.fit === 'measured' ? 'Measure again' : 'Measure'}
             </button>
           </div>
@@ -189,6 +191,7 @@ export function SettingsView({
               aria-label="Name this aircraft’s views"
               onClick={onViews}
             >
+              <ActionIcon kind="tag" />
               Name views
             </button>
           </div>
@@ -234,6 +237,7 @@ export function SettingsView({
                         onRing(k, DEFAULT_RING_M);
                       }}
                     >
+                      <ActionIcon kind="reset" />
                       Reset
                     </button>
                   </div>
@@ -265,6 +269,7 @@ export function SettingsView({
               disabled={busy}
               aria-label="Import the files in the Inbox folder"
             >
+              <ActionIcon kind="import" />
               {busy ? 'Importing…' : 'Import'}
             </button>
             <button
@@ -276,6 +281,7 @@ export function SettingsView({
               }}
               aria-label="Read the work folder again"
             >
+              <ActionIcon kind="refresh" />
               Refresh
             </button>
           </SettingRow>
@@ -400,6 +406,7 @@ function CopyField({
             if (field.current) setCopied(copyField(field.current));
           }}
         >
+          <ActionIcon kind="copy" />
           Copy
         </button>
       </div>

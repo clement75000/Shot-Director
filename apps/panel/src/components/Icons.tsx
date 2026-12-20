@@ -202,7 +202,10 @@ export type ActionIconKind =
   | 'add'
   | 'up'
   | 'down'
-  | 'share';
+  | 'share'
+  | 'measure'
+  | 'refresh'
+  | 'reset';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -344,6 +347,25 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
     case 'share':
       // The share sign, as on the Views page's Share card.
       return sectionStrokes('share');
+    case 'measure':
+      // The ruler, as on the Measured aircraft card.
+      return sectionStrokes('measured');
+    case 'refresh':
+      // A turning arrow.
+      return (
+        <>
+          <polyline points="15,5.8 16.5,10.2 14.8,14.4 10.6,16.5 6.2,15.3 3.7,11.4 4.3,6.9 7.8,3.9" />
+          <polyline points="15.5,1.8 15,5.8 11,5.3" />
+        </>
+      );
+    case 'reset':
+      // An arrow turning back.
+      return (
+        <>
+          <polyline points="5,5.8 3.5,10.2 5.2,14.4 9.4,16.5 13.8,15.3 16.3,11.4 15.7,6.9 12.2,3.9" />
+          <polyline points="4.5,1.8 5,5.8 9,5.3" />
+        </>
+      );
     case 'forget':
       // A bin.
       return (
