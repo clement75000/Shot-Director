@@ -152,6 +152,7 @@ export function SettingsView({
       <div class="sd-shape-body">
         <Section
           title="This aircraft"
+          icon="aircraft"
           summary={ringKey === null ? 'Waiting for the aircraft' : ringLabel(ringKey)}
         >
           <RingSetting
@@ -195,6 +196,7 @@ export function SettingsView({
 
         <Section
           title="Measured aircraft"
+          icon="measured"
           collapsible
           defaultOpen={false}
           summary={kept === null ? undefined : kept === 0 ? 'None yet' : `${String(kept)} aircraft`}
@@ -211,6 +213,7 @@ export function SettingsView({
         {others.length > 0 && (
           <Section
             title="Other aircraft"
+            icon="hangar"
             collapsible
             defaultOpen={false}
             summary={`${plural(others.length, 'ring')} set`}
@@ -242,6 +245,7 @@ export function SettingsView({
 
         <Section
           title="Work folder"
+          icon="folder"
           collapsible
           defaultOpen={false}
           summary={inboxText === null ? undefined : `Inbox: ${inboxText}`}
@@ -307,6 +311,7 @@ export function SettingsView({
 
         <Section
           title="About"
+          icon="about"
           collapsible
           defaultOpen={false}
           summary={module === undefined ? undefined : buildName(module)}

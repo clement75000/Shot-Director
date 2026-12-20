@@ -1459,6 +1459,20 @@ input:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
 }
+.sd-card-icon {
+  flex: 0 0 auto;
+  margin-right: var(--sd-space-2);
+}
+.sd-card-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-card-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
+}
 .sd-card-summary {
   flex: 0 1 auto;
   min-width: 0;

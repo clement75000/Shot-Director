@@ -230,3 +230,66 @@ export function ActionIcon({ kind }: { readonly kind: ActionIconKind }) {
     </svg>
   );
 }
+
+/** The cards of Settings. */
+export type SectionIconKind = 'aircraft' | 'measured' | 'hangar' | 'folder' | 'about';
+
+function sectionStrokes(kind: SectionIconKind): JSX.Element {
+  switch (kind) {
+    case 'aircraft':
+      // An aircraft from above.
+      return (
+        <>
+          <line x1={10} y1={2.5} x2={10} y2={17} />
+          <polyline points="2.5,11.5 10,7.5 17.5,11.5" />
+          <polyline points="7,17.5 10,15.5 13,17.5" />
+        </>
+      );
+    case 'measured':
+      // A ruler.
+      return (
+        <>
+          <rect x={2} y={6.5} width={16} height={7} rx={1} />
+          <line x1={5.5} y1={6.5} x2={5.5} y2={9.5} />
+          <line x1={8.5} y1={6.5} x2={8.5} y2={8.5} />
+          <line x1={11.5} y1={6.5} x2={11.5} y2={9.5} />
+          <line x1={14.5} y1={6.5} x2={14.5} y2={8.5} />
+        </>
+      );
+    case 'hangar':
+      // A hangar, for the other aircraft.
+      return (
+        <>
+          <polyline points="2,17 2,8 10,3.5 18,8 18,17" />
+          <polyline points="6,17 6,11 14,11 14,17" />
+          <line x1={1.5} y1={17} x2={18.5} y2={17} />
+        </>
+      );
+    case 'folder':
+      return <polyline points="2.5,16 2.5,4.5 8,4.5 10,6.5 17.5,6.5 17.5,16 2.5,16" />;
+    case 'about':
+      return (
+        <>
+          <circle cx={10} cy={10} r={7.5} />
+          <line x1={10} y1={9} x2={10} y2={14} />
+          <circle class="sd-ti-fill" cx={10} cy={6.3} r={1.1} />
+        </>
+      );
+  }
+}
+
+/** The icon before a card's title. Decorative: the title names the card. */
+export function SectionIcon({ kind }: { readonly kind: SectionIconKind }) {
+  return (
+    <svg
+      class="sd-card-icon"
+      width={18}
+      height={18}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {sectionStrokes(kind)}
+    </svg>
+  );
+}
