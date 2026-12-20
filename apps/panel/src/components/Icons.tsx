@@ -177,8 +177,8 @@ export function GroupIcon({ group }: { readonly group: Group }) {
   );
 }
 
-/** The library's own buttons, at the bottom of the panel. */
-export type ActionIconKind = 'shape' | 'import' | 'settings';
+/** The buttons at the bottom of a page: the library's, Measure's. */
+export type ActionIconKind = 'shape' | 'import' | 'settings' | 'show' | 'hide' | 'save' | 'forget';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -210,6 +210,35 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <circle class="sd-ti-knob" cx={7} cy={5} r={2} />
           <circle class="sd-ti-knob" cx={13} cy={10} r={2} />
           <circle class="sd-ti-knob" cx={9} cy={15} r={2} />
+        </>
+      );
+    case 'show':
+      // The camera, as on Add a view.
+      return sectionStrokes('view');
+    case 'hide':
+      // The camera, struck through.
+      return (
+        <>
+          {sectionStrokes('view')}
+          <line x1={2.5} y1={2.5} x2={17.5} y2={17.5} />
+        </>
+      );
+    case 'save':
+      // A floppy disk.
+      return (
+        <>
+          <polyline points="3,3 14,3 17,6 17,17 3,17 3,3" />
+          <polyline points="6.5,3 6.5,7 12.5,7 12.5,3" />
+          <rect x={6} y={11} width={8} height={6} />
+        </>
+      );
+    case 'forget':
+      // A bin.
+      return (
+        <>
+          <line x1={3} y1={5.5} x2={17} y2={5.5} />
+          <polyline points="8,5.5 8,3 12,3 12,5.5" />
+          <polyline points="5,5.5 6,17 14,17 15,5.5" />
         </>
       );
   }

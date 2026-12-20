@@ -972,6 +972,11 @@ input:focus-visible {
 .sd-shape-actions .sd-btn + .sd-btn {
   margin-left: 8px;
 }
+/* Measure: each button as wide as its icon and label, so "Show the camera" keeps one line. */
+.sd-measure .sd-shape-actions .sd-btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
 .sd-shape-save {
   flex: 0 0 auto;
   margin-top: 8px;
