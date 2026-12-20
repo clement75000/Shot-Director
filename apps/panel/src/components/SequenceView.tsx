@@ -148,6 +148,7 @@ export function SequenceView({
       <div class="sd-shape-body">
         <Section
           title="Steps"
+          icon="steps"
           summary={
             steps.length === 0 ? 'None yet' : `${String(steps.length)} · ${formatSeconds(totalSec)}`
           }
@@ -206,7 +207,13 @@ export function SequenceView({
           </ul>
         </Section>
 
-        <Section title="Add a view" collapsible defaultOpen summary={`${String(hold)} s each`}>
+        <Section
+          title="Add a view"
+          icon="view"
+          collapsible
+          defaultOpen
+          summary={`${String(hold)} s each`}
+        >
           <p class="sd-row-hint sd-views-hint">
             By what it shows: on another aircraft, its own view of the same thing plays (or a camera
             standing in).
@@ -275,6 +282,7 @@ export function SequenceView({
 
         <Section
           title="Add a take"
+          icon="take"
           collapsible
           defaultOpen={false}
           summary={`${String(takes.length)} play here`}
@@ -304,7 +312,7 @@ export function SequenceView({
           </ul>
         </Section>
 
-        <Section title="Finish">
+        <Section title="Finish" icon="finish">
           <label class="sd-label sd-sequence-field" htmlFor={TITLE_ID}>
             Title
           </label>

@@ -231,8 +231,18 @@ export function ActionIcon({ kind }: { readonly kind: ActionIconKind }) {
   );
 }
 
-/** The cards of Settings. */
-export type SectionIconKind = 'aircraft' | 'measured' | 'hangar' | 'folder' | 'about';
+/** The cards of Settings, Sequence and Views. */
+export type SectionIconKind =
+  | 'aircraft'
+  | 'measured'
+  | 'hangar'
+  | 'folder'
+  | 'about'
+  | 'steps'
+  | 'view'
+  | 'take'
+  | 'finish'
+  | 'share';
 
 function sectionStrokes(kind: SectionIconKind): JSX.Element {
   switch (kind) {
@@ -273,6 +283,33 @@ function sectionStrokes(kind: SectionIconKind): JSX.Element {
           <circle cx={10} cy={10} r={7.5} />
           <line x1={10} y1={9} x2={10} y2={14} />
           <circle class="sd-ti-fill" cx={10} cy={6.3} r={1.1} />
+        </>
+      );
+    case 'steps':
+      // The steps of a sequence, in order: the same list as Sequence… in Shape.
+      return strokes('sequence');
+    case 'view':
+      // A camera.
+      return (
+        <>
+          <rect x={2} y={6} width={16} height={11} rx={2} />
+          <polyline points="7,6 8,3.5 12,3.5 13,6" />
+          <circle cx={10} cy={11.5} r={3} />
+        </>
+      );
+    case 'take':
+      // Play.
+      return <polyline points="6,3.5 16,10 6,16.5 6,3.5" />;
+    case 'finish':
+      return <polyline points="3.5,10.5 8,15 16.5,5" />;
+    case 'share':
+      return (
+        <>
+          <circle cx={5} cy={10} r={2.2} />
+          <circle cx={15} cy={4.5} r={2.2} />
+          <circle cx={15} cy={15.5} r={2.2} />
+          <line x1={7} y1={9} x2={13} y2={5.6} />
+          <line x1={7} y1={11} x2={13} y2={14.4} />
         </>
       );
   }

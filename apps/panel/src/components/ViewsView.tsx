@@ -214,6 +214,7 @@ export function ViewsView({
         </p>
         <Section
           title={name === null ? 'This aircraft' : `The ${name}`}
+          icon="aircraft"
           summary={
             name === null
               ? 'Waiting for the aircraft'
@@ -334,7 +335,13 @@ export function ViewsView({
           </ul>
         </Section>
         {shared && (
-          <Section title="Share" collapsible defaultOpen={sharing} summary="Code or file">
+          <Section
+            title="Share"
+            icon="share"
+            collapsible
+            defaultOpen={sharing}
+            summary="Code or file"
+          >
             <ShareCode doc={viewsFile([shared])} onSave={onSave} />
             {own && (
               <div class="sd-share-file">
