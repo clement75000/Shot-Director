@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ImportCode } from './ImportCode.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import type { FolderList } from './SettingsView.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
@@ -71,6 +72,7 @@ export function ExchangeView({
           To share one take, use Share on its row. A pack puts several in one code or file.
         </p>
         <button type="button" class="sd-btn sd-btn--secondary" onClick={onPack}>
+          <ActionIcon kind="pack" />
           Make a pack
         </button>
       </div>

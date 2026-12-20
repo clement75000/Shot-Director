@@ -177,8 +177,9 @@ export function GroupIcon({ group }: { readonly group: Group }) {
   );
 }
 
-/** The buttons at the bottom of a page: the library's, Measure's. */
-export type ActionIconKind = 'shape' | 'import' | 'settings' | 'show' | 'hide' | 'save' | 'forget';
+/** Buttons with an icon before the label: the library's, Measure's, Import & share's. */
+export type ActionIconKind =
+  'shape' | 'import' | 'settings' | 'show' | 'hide' | 'save' | 'forget' | 'inbox' | 'pack';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -230,6 +231,18 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <polyline points="3,3 14,3 17,6 17,17 3,17 3,3" />
           <polyline points="6.5,3 6.5,7 12.5,7 12.5,3" />
           <rect x={6} y={11} width={8} height={6} />
+        </>
+      );
+    case 'inbox':
+      // The work folder's Inbox.
+      return sectionStrokes('folder');
+    case 'pack':
+      // A box, several takes in one.
+      return (
+        <>
+          <rect x={2.5} y={7} width={15} height={10} rx={1} />
+          <polyline points="2.5,7 4.5,3 15.5,3 17.5,7" />
+          <line x1={8} y1={10.5} x2={12} y2={10.5} />
         </>
       );
     case 'forget':
