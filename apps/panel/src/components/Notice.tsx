@@ -1,3 +1,5 @@
+import { ActionIcon } from './Icons.tsx';
+
 interface Props {
   readonly text: string;
   readonly tone: 'ok' | 'bad';
@@ -26,7 +28,7 @@ export function Notice({ text, tone, undo, onDismiss }: Props) {
           aria-label="Dismiss"
           onClick={onDismiss}
         >
-          <span class="sd-icon-remove" aria-hidden="true" />
+          <ActionIcon kind="close" />
         </button>
       )}
     </div>

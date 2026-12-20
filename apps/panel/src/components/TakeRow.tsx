@@ -1,3 +1,4 @@
+import { ActionIcon, CutMark } from './Icons.tsx';
 import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
 interface Props {
@@ -82,7 +83,15 @@ export function TakeRow({
               {fit}
             </span>
           )}
-          <span class="sd-take-length">{length}</span>
+          <span class="sd-take-length">
+            {take.holds === true && (
+              <span class="sd-take-cut" title="Length set by Cut">
+                <CutMark />
+                <span class="sd-visually-hidden">Length set by Cut: </span>
+              </span>
+            )}
+            {length}
+          </span>
         </div>
         {availability.playable ? (
           take.description && <span class="sd-muted sd-take-desc">{take.description}</span>
@@ -104,7 +113,7 @@ export function TakeRow({
                     onEdit(entry);
                   }}
                 >
-                  <span class="sd-icon-edit" aria-hidden="true" />
+                  <ActionIcon kind="edit" />
                 </button>
               )}
               {canShare && (
@@ -117,11 +126,7 @@ export function TakeRow({
                     onShare(entry);
                   }}
                 >
-                  <span class="sd-icon-share" aria-hidden="true">
-                    <span class="sd-icon-share-dot sd-icon-share-dot--from" />
-                    <span class="sd-icon-share-dot sd-icon-share-dot--up" />
-                    <span class="sd-icon-share-dot sd-icon-share-dot--down" />
-                  </span>
+                  <ActionIcon kind="share" />
                 </button>
               )}
               {canRemove && (
@@ -134,7 +139,7 @@ export function TakeRow({
                     onRemove(entry);
                   }}
                 >
-                  <span class="sd-icon-remove" aria-hidden="true" />
+                  <ActionIcon kind="close" />
                 </button>
               )}
             </span>

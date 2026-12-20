@@ -1,6 +1,6 @@
 {
   "name": "shot-director",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "GPL-3.0-only",
   "private": true,
   "description": "Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the in-game toolbar.",

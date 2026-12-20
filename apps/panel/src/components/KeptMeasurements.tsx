@@ -4,6 +4,7 @@ import { keptKey, keptName, keptSize, shareableFit } from '../model/fits.ts';
 import type { KeptProfile } from '../protocol.ts';
 import { Notice } from './Notice.tsx';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
+import { ActionIcon } from './Icons.tsx';
 
 interface Said {
   readonly ok: boolean;
@@ -107,25 +108,27 @@ export function KeptMeasurements({ onList, onForget, onKeep, onSave, version }: 
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-pressed={sharing === key}
                     aria-label={`Share the measurement of the ${name}`}
+                    title={`Share the measurement of the ${name}`}
                     onClick={() => {
                       setMessage(null);
                       setSharing(sharing === key ? null : key);
                     }}
                   >
-                    Share
+                    <ActionIcon kind="share" />
                   </button>
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Forget the measurement of the ${name}`}
+                    title={`Forget the measurement of the ${name}`}
                     onClick={() => {
                       forget(p);
                     }}
                   >
-                    Forget
+                    <ActionIcon kind="forget" />
                   </button>
                 </div>
               </li>

@@ -24,6 +24,7 @@ import { RingSetting } from './RingSetting.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Segmented } from './Segmented.tsx';
 import { Slider } from './Slider.tsx';
+import { ActionIcon, SideIcon, TemplateIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -161,6 +162,7 @@ export function ShapeView({
                 pickTemplate(t.id);
               }}
             >
+              <TemplateIcon kind={t.id} />
               {t.title}
             </button>
           ))}
@@ -171,6 +173,7 @@ export function ShapeView({
               aria-label="Make a sequence of views and takes"
               onClick={onSequence}
             >
+              <TemplateIcon kind="sequence" />
               Sequence…
             </button>
           )}
@@ -192,6 +195,7 @@ export function ShapeView({
             options={SIDES.map((side) => ({
               value: side,
               label: side === 'left' ? 'Left' : 'Right',
+              icon: <SideIcon side={side} />,
             }))}
             onChange={setSide}
           />
@@ -226,6 +230,7 @@ export function ShapeView({
               setTitle(editing ? editing.take.title : template.title);
             }}
           >
+            <ActionIcon kind="save" />
             {editing ? 'Save changes…' : 'Save as take…'}
           </button>
         </div>
@@ -253,6 +258,7 @@ export function ShapeView({
               }}
             />
             <button type="submit" class="sd-btn sd-btn--primary">
+              <ActionIcon kind="save" />
               Save
             </button>
             <button
@@ -262,6 +268,7 @@ export function ShapeView({
                 setTitle(null);
               }}
             >
+              <ActionIcon kind="close" />
               Cancel
             </button>
           </div>

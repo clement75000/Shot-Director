@@ -45,7 +45,8 @@ CI (`native` and `Build package` jobs).
 Claude Code skills come from the shared `claude-skills` marketplace
 ([clement75000/Claude-Skills](https://github.com/clement75000/Claude-Skills)), enabled in
 `.claude/settings.json`: `issues:issue` and `issues:issue-reviewer`, `media:studio` (videos,
-thumbnails, publish copy) and `ui:design` and `ui:verify`. What they need to know about this repo is
+thumbnails, publish copy), `media:music` (original scores, or Creative Commons tracks fitted to a
+cut, samples first) and `ui:design` and `ui:verify`. What they need to know about this repo is
 in `.claude/skill-notes/`. Change a skill in that repo, not here.
 
 ## Testing

@@ -254,6 +254,39 @@ input:focus-visible {
   white-space: nowrap;
   cursor: pointer;
 }
+/* A choice with an icon before its label (the library's filter). */
+.sd-seg--icon {
+  display: flex;
+  align-items: center;
+}
+.sd-seg-icon {
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+.sd-seg-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-seg:hover .sd-seg-icon * {
+  stroke: var(--sd-text);
+}
+.sd-seg--on .sd-seg-icon * {
+  stroke: var(--sd-accent);
+}
+.sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
+}
+.sd-seg:hover .sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-text);
+  stroke: none;
+}
+.sd-seg--on .sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-accent);
+  stroke: none;
+}
 .sd-seg--on {
   border-bottom-color: var(--sd-accent);
   background: var(--sd-surface-2);
@@ -268,6 +301,24 @@ input:focus-visible {
   display: flex;
   align-items: center;
   margin-left: auto;
+}
+/* The cut mark: the same small glyph on the Cut setting and on the takes whose length it sets. */
+.sd-cut-mark {
+  flex: 0 0 auto;
+}
+.sd-cut-mark * {
+  stroke: var(--sd-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.sd-hold .sd-cut-mark {
+  margin-right: 5px;
+}
+.sd-take-cut {
+  display: flex;
+  align-items: center;
+  margin-right: 5px;
+  opacity: 0.85;
 }
 .sd-hold .sd-label {
   margin-right: 8px;
@@ -304,8 +355,10 @@ input:focus-visible {
 }
 .sd-btn--ring-action {
   flex: 0 0 auto;
-  width: 132px;
+  /* "Measure again" and its icon, on one line. */
+  width: 156px;
   padding: 0 8px;
+  white-space: nowrap;
 }
 
 /* ---- buttons */
@@ -418,12 +471,28 @@ input:focus-visible {
   margin-bottom: 10px;
 }
 .sd-group-title {
+  display: flex;
+  align-items: center;
   margin: 0 0 6px;
   color: var(--sd-muted);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+.sd-group-icon {
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+.sd-group-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-group-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
 }
 .sd-takes {
   margin: 0;
@@ -463,6 +532,9 @@ input:focus-visible {
   text-overflow: ellipsis;
 }
 .sd-take-length {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   flex: 0 0 auto;
   /* Wide enough for "10:00": the lengths line up on their right edge, row after row. */
   min-width: 40px;
@@ -530,76 +602,19 @@ input:focus-visible {
 .sd-take-actions .sd-btn--remove {
   margin-left: var(--sd-space-4);
 }
-/* A pencil, drawn: a body and a point, leaning up to the right. */
-.sd-icon-edit {
-  position: relative;
-  width: 22px;
-  height: 7px;
-  transform: rotate(-45deg);
+/* A row's icons (Edit, Share, Remove, Dismiss): line icons (Icons.tsx) in the row buttons'
+   colour. */
+.sd-btn--row .sd-action-icon {
+  margin-right: 0;
 }
-.sd-icon-edit::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 7px;
-  width: 15px;
-  height: 7px;
-  border-radius: 0 1px 1px 0;
-  background: currentColor;
+.sd-btn--row .sd-action-icon * {
+  stroke: var(--sd-muted);
+  /* As heavy as the solid pencil and cross beside it. */
+  stroke-width: 2.2;
 }
-.sd-icon-edit::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  border-top: 3.5px solid transparent;
-  border-bottom: 3.5px solid transparent;
-  border-right: 6px solid currentColor;
-}
-/* Share: three dots, one on the left joined to two on the right. Each line is placed by its
-   middle and turned about it (atan(6/12) = 26.57°), so no transform-origin is needed. */
-.sd-icon-share {
-  position: relative;
-  width: 18px;
-  height: 18px;
-}
-.sd-icon-share::before,
-.sd-icon-share::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  width: 14px;
-  height: 2px;
-  background: currentColor;
-}
-.sd-icon-share::before {
-  top: 5px;
-  transform: rotate(-26.57deg);
-}
-.sd-icon-share::after {
-  top: 11px;
-  transform: rotate(26.57deg);
-}
-.sd-icon-share-dot {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.sd-icon-share-dot--from {
-  top: 5.5px;
-  left: -0.5px;
-}
-.sd-icon-share-dot--up {
-  top: -0.5px;
-  left: 11.5px;
-}
-.sd-icon-share-dot--down {
-  top: 11.5px;
-  left: 11.5px;
+.sd-btn--row:hover .sd-action-icon *,
+.sd-btn--row-on .sd-action-icon * {
+  stroke: var(--sd-text);
 }
 .sd-empty {
   flex: 1 1 auto;
@@ -699,28 +714,6 @@ input:focus-visible {
   color: var(--sd-muted);
   font-size: 13px;
 }
-.sd-icon-remove {
-  position: relative;
-  width: 14px;
-  height: 14px;
-}
-.sd-icon-remove::before,
-.sd-icon-remove::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: -1px;
-  width: 16px;
-  height: 2px;
-  background: currentColor;
-}
-.sd-icon-remove::before {
-  transform: rotate(45deg);
-}
-.sd-icon-remove::after {
-  transform: rotate(-45deg);
-}
-
 .sd-btn--primary {
   min-height: 44px;
   padding: 0 16px;
@@ -747,6 +740,33 @@ input:focus-visible {
   flex: 0 0 auto;
   margin-left: 8px;
 }
+/* The icons before their labels: the button's text colour (Coherent GT has no currentColor in SVG). */
+.sd-action-icon {
+  flex: 0 0 auto;
+  margin-right: 8px;
+}
+.sd-action-icon * {
+  stroke: var(--sd-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-action-icon .sd-ti-fill {
+  fill: var(--sd-text);
+  stroke: none;
+}
+.sd-action-icon .sd-ti-knob {
+  fill: var(--sd-surface-2);
+}
+.sd-btn--secondary:hover .sd-action-icon .sd-ti-knob {
+  fill: var(--sd-surface-3);
+}
+.sd-btn--primary .sd-action-icon * {
+  stroke: var(--sd-accent-text);
+}
+.sd-btn--primary .sd-action-icon .sd-ti-fill {
+  fill: var(--sd-accent-text);
+}
 
 /* ---- settings */
 .sd-settings h3 {
@@ -760,6 +780,10 @@ input:focus-visible {
 }
 .sd-settings-path {
   margin-bottom: 8px;
+}
+.sd-copy-label {
+  display: flex;
+  align-items: center;
 }
 .sd-settings-files {
   margin: 4px 0;
@@ -804,10 +828,24 @@ input:focus-visible {
   align-items: center;
   margin-bottom: 8px;
 }
+/* The way back: an arrow alone, before the title. */
+.sd-btn--back {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin-right: 10px;
+  padding: 0;
+}
+.sd-back-icon * {
+  stroke: var(--sd-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .sd-shape-title {
   flex: 1 1 auto;
   min-width: 0;
-  margin: 0 8px 0 0;
+  margin: 0;
   overflow: hidden;
   font-size: 18px;
   white-space: nowrap;
@@ -823,6 +861,8 @@ input:focus-visible {
   flex-wrap: wrap;
 }
 .sd-template {
+  display: flex;
+  align-items: center;
   min-height: 44px;
   margin: 0 6px 6px 0;
   padding: 0 12px;
@@ -837,6 +877,35 @@ input:focus-visible {
   background: var(--sd-surface-2);
   color: var(--sd-text);
   font-weight: 600;
+}
+/* The pictogram of each kind of move: muted, accent when picked, text on hover. */
+.sd-template-icon {
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+.sd-template-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-template-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
+}
+.sd-template:hover .sd-template-icon * {
+  stroke: var(--sd-text);
+}
+.sd-template:hover .sd-template-icon .sd-ti-fill {
+  fill: var(--sd-text);
+  stroke: none;
+}
+.sd-template--on .sd-template-icon * {
+  stroke: var(--sd-accent);
+}
+.sd-template--on .sd-template-icon .sd-ti-fill {
+  fill: var(--sd-accent);
+  stroke: none;
 }
 .sd-shape-desc {
   margin: 2px 0 8px;
@@ -862,6 +931,11 @@ input:focus-visible {
 }
 .sd-shape-actions .sd-btn + .sd-btn {
   margin-left: 8px;
+}
+/* Measure: each button as wide as its icon and label, so "Show the camera" keeps one line. */
+.sd-measure .sd-shape-actions .sd-btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 .sd-shape-save {
   flex: 0 0 auto;
@@ -1290,12 +1364,19 @@ input:focus-visible {
 .sd-exchange h3.sd-settings-section {
   margin: var(--sd-space-4) 0 0;
 }
-/* One width for every button on the page (Back, Import, Inbox, pack), sized to the longest label. */
+/* One width for every button on the page (Import, Inbox, pack), sized to the longest label and
+   its icon, on one line. */
 .sd-exchange .sd-btn {
   flex: 0 0 auto;
   box-sizing: border-box;
-  width: 160px;
+  width: 184px;
   padding: 0 8px;
+  white-space: nowrap;
+}
+/* Back stays the square arrow it is on every other page. */
+.sd-exchange .sd-btn--back {
+  width: 44px;
+  padding: 0;
 }
 .sd-exchange .sd-import {
   margin-top: 0;
@@ -1344,6 +1425,20 @@ input:focus-visible {
 .sd-card-title {
   flex: 1 1 auto;
   min-width: 0;
+}
+.sd-card-icon {
+  flex: 0 0 auto;
+  margin-right: var(--sd-space-2);
+}
+.sd-card-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sd-card-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
 }
 .sd-card-summary {
   flex: 0 1 auto;
@@ -1522,6 +1617,104 @@ input:focus-visible {
   display: inline-flex;
   margin: var(--sd-space-1) 0 var(--sd-space-2);
 }
-.sd-sequence-title {
-  margin: var(--sd-space-1) 0 0;
+/* Finish: each label above its field, the title across the whole card. */
+.sd-sequence-field {
+  display: block;
+  margin: var(--sd-space-3) 0 var(--sd-space-1);
+}
+.sd-sequence-field:first-child {
+  margin-top: 0;
+}
+.sd-input.sd-sequence-title {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+/* ---- pack: the four licences on one row, each an icon over a one-line label */
+.sd-licences {
+  display: flex;
+  margin-bottom: var(--sd-space-2);
+}
+.sd-licence {
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+}
+.sd-licence + .sd-licence {
+  margin-left: 6px;
+}
+.sd-licence .sd-template-icon {
+  margin: 0 0 4px;
+}
+.sd-licence-label {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- sequence: Add a view. The hold on one row; each group of views headed, in an even grid
+   (the grid also lays out "It shows" when naming a view). */
+.sd-add-hold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sd-space-1);
+}
+.sd-sequence .sd-add-hold .sd-segmented {
+  margin: 0;
+}
+.sd-add-group {
+  margin: var(--sd-space-3) 0 2px;
+}
+.sd-roles--grid .sd-role {
+  width: 32%;
+  margin: 0 2% 6px 0;
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-roles--grid .sd-role:nth-child(3n) {
+  margin-right: 0;
+}
+
+/* ---- an icon-only button in a row (Views: Show, Rename, Remove): a 44 px square, named by its
+   aria-label and title */
+.sd-btn--square {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.sd-btn--square .sd-action-icon {
+  margin-right: 0;
+}
+
+/* ---- sequence steps: what each step is, before its details */
+.sd-step-hint {
+  display: flex;
+  align-items: center;
+}
+.sd-step-icon {
+  flex: 0 0 auto;
+  margin-right: 5px;
+}
+.sd-step-icon * {
+  stroke: var(--sd-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- the − and + step buttons (LOD ring, Cut, sliders): drawn, alone in their square */
+.sd-btn--step .sd-action-icon {
+  margin-right: 0;
 }

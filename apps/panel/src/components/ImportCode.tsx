@@ -8,6 +8,7 @@ import { viewMapsMessage } from '../model/files.ts';
 import { useState } from 'preact/hooks';
 import { importMessage } from '../model/library.ts';
 import { setSimInputFocus } from '../sim-input.ts';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly onImport: (takes: readonly Take[]) => void;
@@ -111,6 +112,7 @@ export function ImportCode({
           }}
         />
         <button type="submit" class="sd-btn sd-btn--primary">
+          <ActionIcon kind="import" />
           Import
         </button>
       </div>
@@ -122,6 +124,7 @@ export function ImportCode({
           disabled={reading}
           aria-label="Import the files in the Inbox folder"
         >
+          <ActionIcon kind="inbox" />
           {reading ? 'Importing…' : 'Import Inbox files'}
         </button>
         {inboxCount !== undefined && (

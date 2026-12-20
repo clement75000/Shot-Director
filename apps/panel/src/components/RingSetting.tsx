@@ -1,4 +1,5 @@
 import { RING_MAX_M, RING_MIN_M, RING_STEP_M } from '../model/rings.ts';
+import { ActionIcon } from './Icons.tsx';
 
 interface Props {
   readonly ringM: number;
@@ -31,7 +32,7 @@ export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
           onChange(ringM - RING_STEP_M);
         }}
       >
-        −
+        <ActionIcon kind="minus" />
       </button>
       <span class="sd-hold-value" aria-live="polite">
         {ringM} m
@@ -45,7 +46,7 @@ export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
           onChange(ringM + RING_STEP_M);
         }}
       >
-        +
+        <ActionIcon kind="add" />
       </button>
     </div>
   );
