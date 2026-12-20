@@ -69,3 +69,8 @@ workflow publishes the section whose heading matches the tag.
   give their type as `ATCCOM.AC_MODEL A310` are recognised.
 - Settings → **About**: the version, named as App-Installer names builds
   (`dev-173-b7d18a0 · Dec 19, 2026`), and the Ko-fi and project links with Copy.
+- Icons across the panel, drawn as line icons in one style: the library's filter, group headings,
+  take rows and bottom buttons, the Shape templates, Sequence, Views, Settings, Measure, Import &
+  share and Make a pack. Back is an arrow before each page's title, and the − and + steps are drawn.
+  A small two-frame mark shows which takes the Cut time sets. Every button keeps its name, and
+  icon-only ones have a tooltip.
