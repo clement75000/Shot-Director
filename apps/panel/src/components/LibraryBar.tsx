@@ -1,5 +1,6 @@
 import { LIMITS } from '@shot-director/take-format';
 import { Segmented } from './Segmented.tsx';
+import { CutMark } from './Icons.tsx';
 
 interface Props {
   readonly onlyPlayable: boolean;
@@ -41,6 +42,7 @@ export function LibraryBar({
       />
       {showHold && (
         <div class="sd-hold" role="group" aria-label="Hold time for cuts">
+          <CutMark />
           <span class="sd-label">Cut</span>
           <button
             type="button"

@@ -1,0 +1,178 @@
+import type { TemplateId } from '@shot-director/take-format';
+import type { JSX } from 'preact';
+import type { Group } from '../model/library.ts';
+
+/** The icon of each kind of move, plus Sequence. */
+export type TemplateIconKind = TemplateId | 'sequence';
+
+const SIZE = 20;
+
+/** The strokes of an icon, on a 20 × 20 grid. Only lines, circles, polylines and rects (Coherent GT). */
+function strokes(kind: TemplateIconKind): JSX.Element {
+  switch (kind) {
+    case 'orbit':
+      return (
+        <>
+          <circle cx={10} cy={10} r={7} />
+          <circle class="sd-ti-fill" cx={10} cy={10} r={1.6} />
+          <polyline points="14.5,1.8 17,4.6 13.4,5.6" />
+        </>
+      );
+    case 'flyby':
+      return (
+        <>
+          <circle class="sd-ti-fill" cx={10} cy={6} r={1.8} />
+          <line x1={2} y1={15} x2={18} y2={15} />
+          <polyline points="15,12 18,15 15,18" />
+        </>
+      );
+    case 'chase':
+      return (
+        <>
+          <polyline points="4,4 10,10 4,16" />
+          <polyline points="10,4 16,10 10,16" />
+        </>
+      );
+    case 'reveal':
+      return (
+        <>
+          <polyline points="2,10 6,5.5 10,4 14,5.5 18,10 14,14.5 10,16 6,14.5 2,10" />
+          <circle cx={10} cy={10} r={2.6} />
+        </>
+      );
+    case 'roadside':
+      return (
+        <>
+          <line x1={2} y1={9} x2={18} y2={9} />
+          <line x1={2} y1={17} x2={18} y2={17} />
+          <line x1={4} y1={13} x2={7} y2={13} />
+          <line x1={10} y1={13} x2={13} y2={13} />
+          <circle class="sd-ti-fill" cx={10} cy={4} r={1.8} />
+        </>
+      );
+    case 'walkAround':
+      return (
+        <>
+          <circle cx={10} cy={4} r={2} />
+          <line x1={10} y1={7} x2={10} y2={13} />
+          <line x1={6} y1={10} x2={14} y2={10} />
+          <line x1={10} y1={13} x2={7} y2={18} />
+          <line x1={10} y1={13} x2={13} y2={18} />
+        </>
+      );
+    case 'engine':
+      return (
+        <>
+          <circle cx={10} cy={10} r={7.5} />
+          <circle cx={10} cy={10} r={2} />
+          <line x1={10} y1={8} x2={10} y2={2.5} />
+          <line x1={11.7} y1={11} x2={16.5} y2={13.8} />
+          <line x1={8.3} y1={11} x2={3.5} y2={13.8} />
+        </>
+      );
+    case 'fixedCuts':
+      return (
+        <>
+          <rect x={2} y={5} width={6.5} height={10} rx={1} />
+          <rect x={11.5} y={5} width={6.5} height={10} rx={1} />
+        </>
+      );
+    case 'sequence':
+      return (
+        <>
+          <circle class="sd-ti-fill" cx={4} cy={5} r={1.4} />
+          <circle class="sd-ti-fill" cx={4} cy={10} r={1.4} />
+          <circle class="sd-ti-fill" cx={4} cy={15} r={1.4} />
+          <line x1={8} y1={5} x2={17} y2={5} />
+          <line x1={8} y1={10} x2={17} y2={10} />
+          <line x1={8} y1={15} x2={17} y2={15} />
+        </>
+      );
+  }
+}
+
+/** A small pictogram for a template button. Decorative: the button's text names it. */
+export function TemplateIcon({ kind }: { readonly kind: TemplateIconKind }) {
+  return (
+    <svg
+      class="sd-template-icon"
+      width={SIZE}
+      height={SIZE}
+      viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}
+      fill="none"
+      aria-hidden="true"
+    >
+      {strokes(kind)}
+    </svg>
+  );
+}
+
+/**
+ * The mark of the cut time: on the Cut setting and on every take it lengthens or shortens (one
+ * that holds its shots), so the two read as linked. Decorative: the text around it names it.
+ */
+export function CutMark() {
+  return (
+    <svg
+      class="sd-cut-mark"
+      width={14}
+      height={14}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {strokes('fixedCuts')}
+    </svg>
+  );
+}
+
+/** The strokes of a library group's icon, on the same 20 × 20 grid. */
+function groupStrokes(group: Group): JSX.Element {
+  switch (group) {
+    case 'ground':
+      return (
+        <>
+          <polyline points="2,11 3,6.5 5,10 16,10 18,11.5 16,13 4,13 2,11" />
+          <line x1={9} y1={11.5} x2={12} y2={11.5} />
+          <circle class="sd-ti-fill" cx={6} cy={15} r={1.3} />
+          <circle class="sd-ti-fill" cx={14} cy={15} r={1.3} />
+          <line x1={1} y1={18} x2={19} y2={18} />
+        </>
+      );
+    case 'air':
+      return (
+        <>
+          <polyline points="2.5,13 2.5,8.5 5,11.5 14.5,6.5 17.5,6 16.5,8.5 5.5,14.5 2.5,13" />
+          <line x1={9} y1={10.5} x2={12} y2={13} />
+          <line x1={2} y1={18} x2={6} y2={18} />
+          <line x1={9} y1={18} x2={13} y2={18} />
+        </>
+      );
+    case 'anywhere':
+      return (
+        <>
+          <circle cx={10} cy={10} r={7.5} />
+          <line x1={2.5} y1={10} x2={17.5} y2={10} />
+          <line x1={10} y1={2.5} x2={10} y2={17.5} />
+          <polyline points="10,2.5 7,6 6.2,10 7,14 10,17.5" />
+          <polyline points="10,2.5 13,6 13.8,10 13,14 10,17.5" />
+        </>
+      );
+  }
+}
+
+/** The icon of a library group ("On the ground"…). Decorative: the heading names it. */
+export function GroupIcon({ group }: { readonly group: Group }) {
+  return (
+    <svg
+      class="sd-group-icon"
+      width={16}
+      height={16}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      {groupStrokes(group)}
+    </svg>
+  );
+}

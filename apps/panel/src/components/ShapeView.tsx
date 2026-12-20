@@ -24,6 +24,7 @@ import { RingSetting } from './RingSetting.tsx';
 import { ScreenHeader } from './ScreenHeader.tsx';
 import { Segmented } from './Segmented.tsx';
 import { Slider } from './Slider.tsx';
+import { TemplateIcon } from './Icons.tsx';
 
 interface Props {
   readonly status: Status | null;
@@ -161,6 +162,7 @@ export function ShapeView({
                 pickTemplate(t.id);
               }}
             >
+              <TemplateIcon kind={t.id} />
               {t.title}
             </button>
           ))}
@@ -171,6 +173,7 @@ export function ShapeView({
               aria-label="Make a sequence of views and takes"
               onClick={onSequence}
             >
+              <TemplateIcon kind="sequence" />
               Sequence…
             </button>
           )}

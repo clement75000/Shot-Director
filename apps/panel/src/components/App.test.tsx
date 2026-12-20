@@ -122,6 +122,16 @@ describe('App', () => {
     expect(screen.getByText('29 s')).toBeTruthy();
   });
 
+  it('marks only the takes whose length the hold time sets', async () => {
+    const { container } = render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    const marked = [...container.querySelectorAll('.sd-take-cut')].map(
+      (m) => m.closest('li')?.querySelector('.sd-take-title')?.textContent,
+    );
+    expect(marked).toContain('Seats & windows');
+    expect(marked).not.toContain('Gate orbit');
+  });
+
   it('imports a share code and lists the take', async () => {
     render(<App bridge={bridge} store={store} />);
     await tick(300);

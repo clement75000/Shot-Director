@@ -13,6 +13,7 @@ import {
 import type { Status } from '../protocol.ts';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
 import { TakeRow } from './TakeRow.tsx';
+import { GroupIcon } from './Icons.tsx';
 
 interface Props {
   readonly entries: readonly LibraryEntry[];
@@ -77,7 +78,10 @@ export function TakeList({
     <div class="sd-list">
       {groups.map(({ group, entries: inGroup }) => (
         <section key={group} class="sd-group" aria-label={GROUP_LABELS[group]}>
-          <h2 class="sd-group-title">{GROUP_LABELS[group]}</h2>
+          <h2 class="sd-group-title">
+            <GroupIcon group={group} />
+            {GROUP_LABELS[group]}
+          </h2>
           <ul class="sd-takes">
             {inGroup.map((e) => (
               <Fragment key={e.key}>

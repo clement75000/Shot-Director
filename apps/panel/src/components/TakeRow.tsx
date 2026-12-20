@@ -1,3 +1,4 @@
+import { CutMark } from './Icons.tsx';
 import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
 interface Props {
@@ -82,7 +83,15 @@ export function TakeRow({
               {fit}
             </span>
           )}
-          <span class="sd-take-length">{length}</span>
+          <span class="sd-take-length">
+            {take.holds === true && (
+              <span class="sd-take-cut" title="Length set by Cut">
+                <CutMark />
+                <span class="sd-visually-hidden">Length set by Cut: </span>
+              </span>
+            )}
+            {length}
+          </span>
         </div>
         {availability.playable ? (
           take.description && <span class="sd-muted sd-take-desc">{take.description}</span>

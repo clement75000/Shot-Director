@@ -9,7 +9,7 @@ already does.
 ┌ Shot Director ─────────────── 0.1.0 ┐
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
-│ [Fits now 4][All 15] Cut [−] 6 s [+]│  ← hold time only when a take listed holds
+│ [Fits now 4][All 15] ▯▯Cut [−] 6 s [+]│  ← hold time only when a take listed holds
 │ ON THE GROUND                       │
 │ ▶ Gate orbit  (Playing)        0:20 │  ← lengths in one column at the right
 │   A slow full turn around…          │
@@ -41,7 +41,9 @@ already does.
    the player's own and imported ones have a line of their own for where they came from and
    their actions as icon keys (✎ Edit, three-dot Share, and ✕ Remove set apart). In a narrow
    window (the panel can be undocked and resized), the hold time goes under the filter when it
-   can't fit beside it.
+   can't fit beside it. The Cut setting carries a small two-frame mark, and so does the length
+   of every take it sets (one that holds its shots), so the player sees which takes it changes.
+   Each group heading has an icon: a parked aircraft, a climbing one, a globe.
 5. Everything that can be pressed changes on hover and when pressed. The status line is read out
    by screen readers only when the connection changes, not with every change of speed.
 
@@ -60,7 +62,7 @@ room for the takes.
 ## Shape (Phase 1) ✓
 
 ```
-┌ Shape a take ──────── [Back to takes]┐
+┌ [←] Shape a take ────────────────────┐
 │ [Orbit] [Flyby] [Chase] [Reveal]     │  ← template
 │ [Roadside] [Walk-around] [Engine]    │
 │ [Fixed cuts]                         │
@@ -80,7 +82,9 @@ room for the takes.
 
 1. **Shape a take** under the library opens Shape on an Orbit. Each template has three or
    four sliders, in metres on the aircraft flown now, starting from values sized to it, and a
-   side (left or right).
+   side (left or right). Each template's button has a small line icon of its move before its name.
+   Every page opened from the library goes back with the arrow before its title, named **Back
+   to takes** (or **Back** for a page opened from another page).
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
    the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early or that
    the aircraft would reach. The LOD
@@ -142,13 +146,13 @@ The eight templates:
 
 ## Settings ✓
 
-**Settings**, under the library, opens a page with **Back to takes**. It is made of cards, each a
+**Settings**, under the library, opens a page with its back arrow (**Back to takes**). It is made of cards, each a
 list of rows: the setting's name and a one-line hint at the left, its control at the right. What
 matters in flight comes first; the other cards are folded until opened, and their header says what
 they hold while folded:
 
 ```
-┌ Settings ───────────── [Back to takes]┐
+┌ [←] Settings ─────────────────────────┐
 │ ┌ This aircraft ─────────── A20N ───┐ │
 │ │ LOD ring                [−] 45 m [+]│ │
 │ │ Full detail up to here…           │ │
@@ -192,7 +196,7 @@ says what each view of this aircraft shows, so a take made on one aircraft plays
 another ([roles](take-format.md#view)).
 
 ```
-┌ Views ──────────────────────── [Back]┐
+┌ [←] Views ───────────────────────────┐
 │ ┌ The A310 ──────── 17 views · yours ┐│
 │ │ [Name the view on screen]  [Scan]  ││
 │ │ On screen: Fixed camera 8 (Light). ││
@@ -225,7 +229,7 @@ another ([roles](take-format.md#view)).
 takes into one take:
 
 ```
-┌ Sequence ───────────── [Back to takes]┐
+┌ [←] Sequence ─────────────────────────┐
 │ ┌ Steps ───────────────── 3 · 0:34 ─┐ │
 │ │ 1. Captain   View · 0:05 [▲][▼][✕]│ │
 │ │ 2. Gate orbit Take · 0:24         │ │
@@ -265,7 +269,7 @@ Settings, finds them with Shot Director's camera, parked:
 
 ```
 ┌─────────────────────────────────────┐
-│ Measure the A20N              Back  │
+│ [←] Measure the A20N                │
 │ Now: length 37.6 m, nose 15.8 m     │
 │ ahead (estimated).                  │
 │ MEASURE            [Nose ✓] [Tail]  │  ← ✓ once the camera moved there
