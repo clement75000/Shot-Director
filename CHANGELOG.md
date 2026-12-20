@@ -5,6 +5,8 @@ workflow publishes the section whose heading matches the tag.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
 ### Added
 
 - Take format v1 (`.sdtake`, `.sdpack`, `SD1.` share codes) with 20 built-in takes (CC0), among them Exterior cams: the
