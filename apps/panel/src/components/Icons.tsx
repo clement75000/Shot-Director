@@ -201,7 +201,8 @@ export type ActionIconKind =
   | 'play'
   | 'add'
   | 'up'
-  | 'down';
+  | 'down'
+  | 'share';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -340,6 +341,9 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
       return <polyline points="4.5,13 10,7.5 15.5,13" />;
     case 'down':
       return <polyline points="4.5,7.5 10,13 15.5,7.5" />;
+    case 'share':
+      // The share sign, as on the Views page's Share card.
+      return sectionStrokes('share');
     case 'forget':
       // A bin.
       return (

@@ -1,4 +1,4 @@
-import { CutMark } from './Icons.tsx';
+import { ActionIcon, CutMark } from './Icons.tsx';
 import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
 interface Props {
@@ -126,11 +126,7 @@ export function TakeRow({
                     onShare(entry);
                   }}
                 >
-                  <span class="sd-icon-share" aria-hidden="true">
-                    <span class="sd-icon-share-dot sd-icon-share-dot--from" />
-                    <span class="sd-icon-share-dot sd-icon-share-dot--up" />
-                    <span class="sd-icon-share-dot sd-icon-share-dot--down" />
-                  </span>
+                  <ActionIcon kind="share" />
                 </button>
               )}
               {canRemove && (

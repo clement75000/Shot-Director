@@ -628,48 +628,18 @@ input:focus-visible {
   border-bottom: 3.5px solid transparent;
   border-right: 6px solid currentColor;
 }
-/* Share: three dots, one on the left joined to two on the right. Each line is placed by its
-   middle and turned about it (atan(6/12) = 26.57°), so no transform-origin is needed. */
-.sd-icon-share {
-  position: relative;
-  width: 18px;
-  height: 18px;
+/* Share: the line share sign (Icons.tsx), in the row buttons' colour. */
+.sd-btn--row .sd-action-icon {
+  margin-right: 0;
 }
-.sd-icon-share::before,
-.sd-icon-share::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  width: 14px;
-  height: 2px;
-  background: currentColor;
+.sd-btn--row .sd-action-icon * {
+  stroke: var(--sd-muted);
+  /* As heavy as the solid pencil and cross beside it. */
+  stroke-width: 2.2;
 }
-.sd-icon-share::before {
-  top: 5px;
-  transform: rotate(-26.57deg);
-}
-.sd-icon-share::after {
-  top: 11px;
-  transform: rotate(26.57deg);
-}
-.sd-icon-share-dot {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.sd-icon-share-dot--from {
-  top: 5.5px;
-  left: -0.5px;
-}
-.sd-icon-share-dot--up {
-  top: -0.5px;
-  left: 11.5px;
-}
-.sd-icon-share-dot--down {
-  top: 11.5px;
-  left: 11.5px;
+.sd-btn--row:hover .sd-action-icon *,
+.sd-btn--row-on .sd-action-icon * {
+  stroke: var(--sd-text);
 }
 .sd-empty {
   flex: 1 1 auto;
