@@ -1,7 +1,7 @@
 {
   "name": "@shot-director/panel",
   "license": "GPL-3.0-only",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The Shot Director toolbar panel (Coherent GT, MSFS 2020/2024).",
   "type": "module",
