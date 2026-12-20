@@ -113,7 +113,7 @@ export function TakeRow({
                     onEdit(entry);
                   }}
                 >
-                  <span class="sd-icon-edit" aria-hidden="true" />
+                  <ActionIcon kind="edit" />
                 </button>
               )}
               {canShare && (
@@ -139,7 +139,7 @@ export function TakeRow({
                     onRemove(entry);
                   }}
                 >
-                  <span class="sd-icon-remove" aria-hidden="true" />
+                  <ActionIcon kind="close" />
                 </button>
               )}
             </span>

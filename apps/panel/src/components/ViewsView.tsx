@@ -322,7 +322,7 @@ export function ViewsView({
                       setDraft({ type: v.type, index: v.index, name: v.name, role: v.role });
                     }}
                   >
-                    <span class="sd-icon-edit" aria-hidden="true" />
+                    <ActionIcon kind="edit" />
                   </button>
                   <button
                     type="button"
@@ -334,7 +334,7 @@ export function ViewsView({
                       remove(v);
                     }}
                   >
-                    <span class="sd-icon-remove" aria-hidden="true" />
+                    <ActionIcon kind="close" />
                   </button>
                 </div>
               </li>

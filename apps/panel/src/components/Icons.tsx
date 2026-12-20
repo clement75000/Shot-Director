@@ -205,7 +205,8 @@ export type ActionIconKind =
   | 'share'
   | 'measure'
   | 'refresh'
-  | 'reset';
+  | 'reset'
+  | 'edit';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -364,6 +365,14 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
         <>
           <polyline points="5,5.8 3.5,10.2 5.2,14.4 9.4,16.5 13.8,15.3 16.3,11.4 15.7,6.9 12.2,3.9" />
           <polyline points="4.5,1.8 5,5.8 9,5.3" />
+        </>
+      );
+    case 'edit':
+      // A pencil, leaning up to the right.
+      return (
+        <>
+          <polyline points="13,3.5 16.5,7 7,16.5 3,17 3.5,13 13,3.5" />
+          <line x1={11} y1={5.5} x2={14.5} y2={9} />
         </>
       );
     case 'forget':

@@ -602,35 +602,8 @@ input:focus-visible {
 .sd-take-actions .sd-btn--remove {
   margin-left: var(--sd-space-4);
 }
-/* A pencil, drawn: a body and a point, leaning up to the right. */
-.sd-icon-edit {
-  position: relative;
-  width: 22px;
-  height: 7px;
-  transform: rotate(-45deg);
-}
-.sd-icon-edit::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 7px;
-  width: 15px;
-  height: 7px;
-  border-radius: 0 1px 1px 0;
-  background: currentColor;
-}
-.sd-icon-edit::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  border-top: 3.5px solid transparent;
-  border-bottom: 3.5px solid transparent;
-  border-right: 6px solid currentColor;
-}
-/* Share: the line share sign (Icons.tsx), in the row buttons' colour. */
+/* A row's icons (Edit, Share, Remove, Dismiss): line icons (Icons.tsx) in the row buttons'
+   colour. */
 .sd-btn--row .sd-action-icon {
   margin-right: 0;
 }
@@ -741,28 +714,6 @@ input:focus-visible {
   color: var(--sd-muted);
   font-size: 13px;
 }
-.sd-icon-remove {
-  position: relative;
-  width: 14px;
-  height: 14px;
-}
-.sd-icon-remove::before,
-.sd-icon-remove::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: -1px;
-  width: 16px;
-  height: 2px;
-  background: currentColor;
-}
-.sd-icon-remove::before {
-  transform: rotate(45deg);
-}
-.sd-icon-remove::after {
-  transform: rotate(-45deg);
-}
-
 .sd-btn--primary {
   min-height: 44px;
   padding: 0 16px;

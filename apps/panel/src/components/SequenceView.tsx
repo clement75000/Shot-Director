@@ -206,7 +206,7 @@ export function SequenceView({
                       setSteps((current) => current.filter((x) => x.id !== s.id));
                     }}
                   >
-                    <span class="sd-icon-remove" aria-hidden="true" />
+                    <ActionIcon kind="close" />
                   </button>
                 </div>
               </li>
