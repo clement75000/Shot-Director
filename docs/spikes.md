@@ -189,17 +189,17 @@ and the zip contains `modules/shot-director.wasm`.
 
 | Spike                    | 2020                     | 2024           | Notes                                                                     |
 | ------------------------ | ------------------------ | -------------- | ------------------------------------------------------------------------- |
-| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     |                | Gate orbit to the end, Stop, replace; driven over client data             |
-| S2 CommBus               | ✓ 2026-12-14 (A32NX)     |                | Status under a second after opening; Play, Stop and notices within 0.15 s |
-| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     |                | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
+| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     | ✓ 2026-12-20   | Gate orbit to the end, Stop, replace; driven over client data             |
+| S2 CommBus               | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Status under a second after opening; Play, Stop and notices within 0.15 s |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
 | S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both       |
 | S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
 | S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007            |
 | S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop           |
 | S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take            |
 | S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim    |
-| S10 `.spb`               | ✓ 2026-12-14             |                | Built with SDK 2020; the toolbar button opened the panel all session      |
-| S11 one package          |                          |                |                                                                           |
+| S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session      |
+| S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user          |
 | S12 other camera add-ons |                          |                |                                                                           |
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:

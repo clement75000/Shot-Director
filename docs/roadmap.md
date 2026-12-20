@@ -33,21 +33,22 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Minimal panel: library (Fits now / All, with reasons), play/stop, hold time, share-code
   import, module and aircraft status; runs in Coherent GT.
 - ✅ Toolbar `.spb` built and packaged (S10).
-- 🟡 Spikes: 10 of 12 recorded for MSFS 2020 in [spikes.md](spikes.md); MSFS 2024 still to run.
+- 🟡 Spikes: 10 of 12 recorded for MSFS 2020 in [spikes.md](spikes.md); in MSFS 2024 the same
+  package runs (S11, 2026-12-20), the Camera API spikes are still to run.
 
 | Spike                    | What it checks                                                      | 2020 | 2024 | Note                                                         |
 | ------------------------ | ------------------------------------------------------------------- | ---- | ---- | ------------------------------------------------------------ |
-| S1 6DOF from WASM        | The module can place the camera with `CameraSetRelative6DOF`        | ✅   | ⬜   | Gate orbit on the A32NX, 2026-12-13; see the live test below |
-| S2 CommBus               | The panel and the module talk over the CommBus                      | ✅   | ⬜   | Status in under a second; Play, Stop, notices in 0.15 s      |
-| S3 panel lifecycle       | A take keeps playing when the panel is closed, reopened or undocked | ✅   | ⬜   | Closed, reopened, undocked during Walk-around, 2026-12-14    |
+| S1 6DOF from WASM        | The module can place the camera with `CameraSetRelative6DOF`        | ✅   | ✅   | Gate orbit on the A32NX, 2026-12-13; see the live test below |
+| S2 CommBus               | The panel and the module talk over the CommBus                      | ✅   | ✅   | Status in under a second; Play, Stop, notices in 0.15 s      |
+| S3 panel lifecycle       | A take keeps playing when the panel is closed, reopened or undocked | ✅   | ✅   | Closed, reopened, undocked during Walk-around, 2026-12-14    |
 | S4 eyepoint / size       | Cameras fit any aircraft from its eyepoint and size                 | ✅   | ⬜   | Eyepoint read live; shape estimated (CT, A32NX)              |
 | S5 FOV                   | Zoom can be set and stays applied during a 6DOF take                | ❌   | ⬜   | Nothing changes the zoom during a take; no FOV (ADR-0006)    |
 | S6 camera pose           | The free camera's pose can be read, to capture a view as a keyframe | ❌   | ⬜   | Drone pose unreadable; cockpit look readable (ADR-0007)      |
 | S7 hotkeys               | A bindable key can stop a take with the panel closed                | ❌   | ⬜   | No key reaches a take in 2020; the kill switch is Stop       |
 | S8 paste                 | A share code can be pasted into the panel                           | ✅   | ⬜   | Share → Copy, then paste into Import, 2026-12-13             |
 | S9 CI toolchain          | CI builds the WASM module with the SDK and clang 17                 | ✅   | ✅   | CI's module starts in 2020 since `-mcpu=mvp`, 2026-12-14     |
-| S10 `.spb`               | The toolbar button shows up and opens the panel                     | ✅   | ⬜   | Opened the panel throughout the 2026-12-14 runs              |
-| S11 one package          | The package built with the 2020 SDK also runs in 2024               | ⬜   | ⬜   | Needs S1–S3 in 2024                                          |
+| S10 `.spb`               | The toolbar button shows up and opens the panel                     | ✅   | ✅   | Opened the panel throughout the 2026-12-14 runs              |
+| S11 one package          | The package built with the 2020 SDK also runs in 2024               | –    | ✅   | Works in MSFS 2024, confirmed by the user, 2026-12-20        |
 | S12 other camera add-ons | Takes work alongside ChasePlane or CineCam                          | ⬜   | ⬜   | Postponed (2026-12-19)                                       |
 
 **Live test, 2026-12-13 (MSFS 2020, A32NX parked at the gate).** Takes were driven through the
@@ -62,7 +63,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 | Picking a view during a take     | ❌     | By hand: End, Insert, F10, Ctrl+1, keypad 8 and the hat do nothing (S7)          |
 | Takes play with the panel closed | ✅     | All of the above ran without the panel open (part of S3)                         |
 
-**Next:** MSFS 2024: S1–S3 (S11), S5 and S6 with its Camera API, S7 with its input events. S12
+**Next:** MSFS 2024: S5 and S6 with its Camera API, S7 with its input events. S12
 (ChasePlane or CineCam) is postponed.
 
 ## Phase 1: Play + Shape — 🟡 in progress
