@@ -42,6 +42,32 @@ description: `SD1.` followed by base64url (no padding) of the raw-deflate-compre
 - At most 2 MB once inflated.
 - Whitespace inside the code is ignored, so a code wrapped by a chat client still works.
 
+#### Decoding a share code outside the panel
+
+The codec is not encrypted, so any zlib can read a code. Remove whitespace from the code first.
+What comes out is the raw JSON: it is not checked against the schema or migrated. To do that,
+call `decodeShareCode` from `@shot-director/take-format`.
+
+In the browser, [CyberChef](https://gchq.github.io/CyberChef/) runs locally:
+
+1. Paste the code into **Input** and delete the `SD1.` prefix.
+2. Add **From Base64** with the alphabet **URL safe (A-Za-z0-9-\_)** and **Strict mode** off
+   (codes have no `=` padding).
+3. Add **Raw Inflate** (not Zlib Inflate: there is no zlib header).
+4. Optionally add **JSON Beautify**.
+
+From a terminal:
+
+```sh
+# Python
+python -c "import sys,base64,zlib;c=sys.argv[1].split('.',1)[1];print(zlib.decompress(base64.urlsafe_b64decode(c+'='*(-len(c)%4)),-15).decode())" "SD1.…"
+# Node
+node -e "console.log(require('zlib').inflateRawSync(Buffer.from(process.argv[1].slice(4),'base64url')).toString())" "SD1.…"
+```
+
+To encode, do the reverse: raw-deflate the minified JSON, encode it as base64url without padding,
+and put `SD1.` in front.
+
 ## Coordinates
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
