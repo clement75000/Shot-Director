@@ -1723,3 +1723,16 @@ input:focus-visible {
 .sd-roles--grid .sd-role:nth-child(3n) {
   margin-right: 0;
 }
+
+/* ---- an icon-only button in a row (Views: Show, Rename, Remove): a 44 px square, named by its
+   aria-label and title */
+.sd-btn--square {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.sd-btn--square .sd-action-icon {
+  margin-right: 0;
+}

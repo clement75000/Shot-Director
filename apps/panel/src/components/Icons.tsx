@@ -191,7 +191,13 @@ export type ActionIconKind =
   | 'pickAll'
   | 'pickNone'
   | 'copy'
-  | 'close';
+  | 'close'
+  | 'eye'
+  | 'tag'
+  | 'scan'
+  | 'stop'
+  | 'keep'
+  | 'skip';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -281,6 +287,40 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
         <>
           <line x1={5} y1={5} x2={15} y2={15} />
           <line x1={15} y1={5} x2={5} y2={15} />
+        </>
+      );
+    case 'eye':
+      // Show this view: the eye, as on Reveal.
+      return strokes('reveal');
+    case 'tag':
+      // Name a view: a label.
+      return (
+        <>
+          <polyline points="3,3 10.5,3 17.5,10 10,17.5 3,10.5 3,3" />
+          <circle class="sd-ti-fill" cx={7} cy={7} r={1.4} />
+        </>
+      );
+    case 'scan':
+      // A frame's corners, swept by a line.
+      return (
+        <>
+          <polyline points="3,7 3,3 7,3" />
+          <polyline points="13,3 17,3 17,7" />
+          <polyline points="17,13 17,17 13,17" />
+          <polyline points="7,17 3,17 3,13" />
+          <line x1={6} y1={10} x2={14} y2={10} />
+        </>
+      );
+    case 'stop':
+      return <rect class="sd-ti-fill" x={5} y={5} width={10} height={10} rx={1.5} />;
+    case 'keep':
+      return sectionStrokes('finish');
+    case 'skip':
+      // On to the next.
+      return (
+        <>
+          <polyline points="4,5 9,10 4,15" />
+          <polyline points="10,5 15,10 10,15" />
         </>
       );
     case 'forget':
