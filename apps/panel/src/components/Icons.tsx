@@ -198,7 +198,8 @@ export type ActionIconKind =
   | 'stop'
   | 'keep'
   | 'skip'
-  | 'play';
+  | 'play'
+  | 'add';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -326,6 +327,13 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
       );
     case 'play':
       return <polyline class="sd-ti-fill" points="5,3 16.5,10 5,17 5,3" />;
+    case 'add':
+      return (
+        <>
+          <line x1={10} y1={4} x2={10} y2={16} />
+          <line x1={4} y1={10} x2={16} y2={10} />
+        </>
+      );
     case 'forget':
       // A bin.
       return (
@@ -550,6 +558,24 @@ export function FilterIcon({ kind }: { readonly kind: FilterIconKind }) {
           <rect x={11.5} y={11.5} width={5.5} height={5.5} rx={1} />
         </>
       )}
+    </svg>
+  );
+}
+
+/** Which side of the aircraft a move keeps to: the aircraft from above, a dot on that side. */
+export function SideIcon({ side }: { readonly side: 'left' | 'right' }) {
+  return (
+    <svg
+      class="sd-seg-icon"
+      width={16}
+      height={16}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <line x1={10} y1={3} x2={10} y2={17} />
+      <polyline points="5,11 10,8 15,11" />
+      <circle class="sd-ti-fill" cx={side === 'left' ? 2.8 : 17.2} cy={13} r={2} />
     </svg>
   );
 }

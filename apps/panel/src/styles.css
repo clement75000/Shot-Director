@@ -275,6 +275,18 @@ input:focus-visible {
 .sd-seg--on .sd-seg-icon * {
   stroke: var(--sd-accent);
 }
+.sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-muted);
+  stroke: none;
+}
+.sd-seg:hover .sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-text);
+  stroke: none;
+}
+.sd-seg--on .sd-seg-icon .sd-ti-fill {
+  fill: var(--sd-accent);
+  stroke: none;
+}
 .sd-seg--on {
   border-bottom-color: var(--sd-accent);
   background: var(--sd-surface-2);

@@ -311,13 +311,14 @@ export function SequenceView({
                 <div class="sd-row-control">
                   <button
                     type="button"
-                    class="sd-btn sd-btn--secondary"
+                    class="sd-btn sd-btn--secondary sd-btn--square"
                     aria-label={`Add ${e.take.title}`}
+                    title={`Add ${e.take.title}`}
                     onClick={() => {
                       add(e.take.title, { kind: 'take', take: e.take });
                     }}
                   >
-                    Add
+                    <ActionIcon kind="add" />
                   </button>
                 </div>
               </li>
