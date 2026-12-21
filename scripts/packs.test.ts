@@ -14,6 +14,7 @@ const files = readdirSync(root, { withFileTypes: true })
       .map((f) => ({ folder: d.name, file: f, path: join(root, d.name, f) })),
   );
 const builtIn = new Set(BUILT_IN_TAKES.map((t) => t.id));
+const builtInTitles = new Set(BUILT_IN_TAKES.map((t) => t.title));
 
 describe('take packs', () => {
   it('has at least one pack', () => {
@@ -41,6 +42,13 @@ describe('take packs', () => {
         const ids = result.value.pack.takes.map((t) => t.id);
         expect(new Set(ids).size).toBe(ids.length);
         expect(ids.filter((id) => builtIn.has(id))).toEqual([]);
+      });
+
+      it('has titles no built-in take uses, so the library tells them apart', () => {
+        if (!result.ok || result.value.kind !== 'pack') throw new Error('not a pack');
+        const titles = result.value.pack.takes.map((t) => t.title);
+        expect(new Set(titles).size).toBe(titles.length);
+        expect(titles.filter((title) => builtInTitles.has(title))).toEqual([]);
       });
     });
   }

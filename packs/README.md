@@ -19,6 +19,6 @@ Installers (App-Installer) can offer them; players can also import them by hand.
 - **Licence:** CC0-1.0, like the built-in takes (the pack and every take in it).
 - **Format version:** the oldest released version that holds the pack's takes, so players on the
   current release can import it. Newer panels migrate it.
-- **Ids:** unique, and never the id of a built-in take.
+- **Ids and titles:** unique, and never those of a built-in take (the library would show two of one name).
 
 `scripts/packs.test.ts` checks every pack here (`pnpm test`).
