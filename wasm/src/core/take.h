@@ -1,4 +1,4 @@
-// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 4): the
+// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 5): the
 // panel validates files with that schema first; parseTake re-checks the limits that matter for
 // safety and refuses anything else it cannot play.
 #pragma once
@@ -42,15 +42,19 @@ struct Anchor {
     bool aboveGround = false;
 };
 
-/** Named points of interest (schema.ts, POINT_NAMES): engine1 to engine4, as indexes 0 to 3. */
-constexpr int kPointCount = 4;
+/** Named points of interest (schema.ts, POINT_NAMES): engine1 to engine4, then the gear. */
+constexpr int kEngineCount = 4;
+constexpr int kGearNose = 4;
+constexpr int kGearLeft = 5;
+constexpr int kGearRight = 6;
+constexpr int kPointCount = 7;
 extern const char* const kPointNames[kPointCount];
 /** The index of a point's name, or -1. */
 int pointIndex(const std::string& name);
 
 /** Where an aircraft's points of interest are, metres in the aircraft frame. */
 struct Points {
-    bool has[kPointCount] = {false, false, false, false};
+    bool has[kPointCount] = {};
     Vec3 at[kPointCount];
 };
 
@@ -103,7 +107,7 @@ struct Take {
     std::vector<Shot> shots;
 };
 
-/** Reads a take (format `shot-director/take`, versions 1 to 4). On failure, `error` says why. */
+/** Reads a take (format `shot-director/take`, versions 1 to 5). On failure, `error` says why. */
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
 /** Why the take does not fit what the aircraft is doing, or empty when it does. */

@@ -35,7 +35,8 @@ nothing should need a manual.
   noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. The player can measure the nose and tail
   with Shot Director's camera instead (Measure), kept per aircraft type. Named points of interest come
   from SimVars: the engines (format v3), so a shot near an engine finds it on any aircraft. The
-  gear waits for MSFS 2024, as 2020 returns zeros for its contact points. Fit profiles can be shared.
+  landing gear is one too (format v5), from the aircraft's files or estimated, as MSFS 2020 returns
+  zeros for its contact points. Fit profiles can be shared.
 - **Guards**, shown live in the editor:
   - the LOD ring (55 m by default; set per aircraft);
   - the ground floor (1.5 m);

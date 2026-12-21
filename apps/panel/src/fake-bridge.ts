@@ -1,6 +1,6 @@
 import { createRun, fitProfileKey, type Take } from '@shot-director/take-format';
 import type { Bridge } from './bridge.ts';
-import { enginePoints } from './model/shape.ts';
+import { aircraftPoints } from './model/shape.ts';
 import type { Command, EndReason, KeptProfile, Reply, Status } from './protocol.ts';
 
 /**
@@ -41,6 +41,7 @@ export const FAKE_AIRCRAFT = {
       [-5.75, -1.5, 3],
       [5.75, -1.5, 3],
     ],
+    gear: { nose: [0, -2.83, 8.26], left: [-4.27, -2.92, -3.96], right: [4.27, -2.92, -3.96] },
     views: { pilot: 5, instrument: 40, quickview: 8, externalQuickview: 8, fixed: 19 },
   },
   /** As the module reads the A310 (2026-12-15): its views are mapped in the built-in maps. */
@@ -199,7 +200,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
               wingspanM: status.aircraft.wingspanM,
               ...(status.aircraft.lengthM ? { lengthM: status.aircraft.lengthM } : {}),
               ...(status.aircraft.noseM === undefined ? {} : { noseM: status.aircraft.noseM }),
-              points: enginePoints(status.aircraft.engines),
+              points: aircraftPoints(status.aircraft),
             },
           });
           playing = {

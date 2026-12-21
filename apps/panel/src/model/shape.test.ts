@@ -38,6 +38,13 @@ describe('sizeFromStatus', () => {
       points: { engine1: [0, 0.1, 2.07] },
     });
     expect(sizeFromStatus(status(FAKE_AIRCRAFT.parked)).wingspanM).toBe(35.8);
+    expect(sizeFromStatus(status(FAKE_AIRCRAFT.a32nx)).points).toEqual({
+      engine1: [-5.75, -1.5, 3],
+      engine2: [5.75, -1.5, 3],
+      gearNose: [0, -2.83, 8.26],
+      gearLeft: [-4.27, -2.92, -3.96],
+      gearRight: [4.27, -2.92, -3.96],
+    });
   });
 });
 

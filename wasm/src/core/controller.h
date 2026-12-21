@@ -30,6 +30,7 @@ struct AircraftInfo {
     bool hasEyepoint = false;
     Vec3 eyepoint;              // EYEPOINT POSITION: camera positions are relative to it
     std::vector<Vec3> engines;  // STRUCT ENGINE POSITION:1…n: points of interest engine1…engine4
+    AircraftGear gear;          // points of interest gearNose, gearLeft and gearRight (aircraft.h)
     /**
      * `CAMERA VIEW TYPE AND INDEX MAX:1…5`: how many views of each type (pilot, instrument,
      * quickview, external quickview, fixed) the aircraft has; 0 when the simulator does not say.
