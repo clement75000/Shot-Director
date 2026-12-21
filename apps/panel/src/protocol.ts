@@ -122,6 +122,17 @@ export const statusSchema = z.object({
       /** Its engines (`[x, y, z]`, metres from the reference point), engine 1 first: up to four. */
       engines: z.optional(z.array(z.tuple([z.number(), z.number(), z.number()]))),
       /**
+       * Where its wheels touch the ground, gear down (same frame): from the aircraft's files, or
+       * estimated. No `nose` with a tail wheel; absent when unknown.
+       */
+      gear: z.optional(
+        z.object({
+          nose: z.optional(z.tuple([z.number(), z.number(), z.number()])),
+          left: z.tuple([z.number(), z.number(), z.number()]),
+          right: z.tuple([z.number(), z.number(), z.number()]),
+        }),
+      ),
+      /**
        * How many views of each type it has (`CAMERA VIEW TYPE AND INDEX MAX`), once the module
        * has read them. An upper bound: pilot views count from 1, and an index past the last one
        * shows the last one.

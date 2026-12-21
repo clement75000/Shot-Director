@@ -265,6 +265,64 @@ export function goldenCases(): GoldenCase[] {
       { aircraft: { ...CESSNA, points: { engine1: [0, 0.1, 2.07] } } },
     ),
     goldenCase(
+      'near the gear, on a single',
+      crafted(
+        'gear',
+        [
+          {
+            kind: 'path',
+            durationSec: 4,
+            near: 'gearNose',
+            keys: [
+              [-7, -1, 20],
+              [-7, -1, 9],
+            ],
+            look: { kind: 'target', point: [0, -2, 12] },
+          },
+          {
+            kind: 'path',
+            durationSec: 3,
+            near: 'gearRight',
+            keys: [
+              [8, -1.5, -8],
+              [6, -1.5, -4],
+            ],
+            look: { kind: 'target', point: [4.25, -2.2, -0.2] },
+          },
+          {
+            // The single's left wheel is not known: this one fits like any other shot.
+            kind: 'path',
+            durationSec: 3,
+            near: 'gearLeft',
+            keys: [
+              [-8, -1.5, -8],
+              [-6, -1.5, -4],
+            ],
+          },
+        ],
+        {
+          fit: {
+            wingspanM: 35.8,
+            lengthM: 37.6,
+            noseM: 17.5,
+            scaleBy: 'wingspan',
+            points: {
+              gearNose: [0, -2.9, 12.3],
+              gearLeft: [-4.25, -3, -0.2],
+              gearRight: [4.25, -3, -0.2],
+            },
+          },
+        },
+      ),
+      {
+        aircraft: {
+          ...CESSNA,
+          points: { gearNose: [0, -1.31, 1.34], gearRight: [1.28, -1.2, -0.46] },
+        },
+      },
+      MOTIONS.cruise,
+    ),
+    goldenCase(
       'views and moves mixed',
       crafted('mixed', [
         { kind: 'view', durationSec: 2, view: { type: 'pilot', index: 1 } },

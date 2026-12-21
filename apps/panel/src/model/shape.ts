@@ -1,5 +1,5 @@
 import {
-  POINT_NAMES,
+  ENGINE_POINTS,
   type AircraftSize,
   estimatedHeightAboveGroundM,
   shapeSize,
@@ -26,8 +26,8 @@ export const TYPICAL_TAXI_KT = 15;
 export function aircraftFromStatus(status: Status | null): AircraftSize | null {
   const aircraft = status?.aircraft;
   if (!aircraft) return null;
-  const { wingspanM, lengthM, noseM, engines } = aircraft;
-  const points = enginePoints(engines);
+  const { wingspanM, lengthM, noseM } = aircraft;
+  const points = aircraftPoints(aircraft);
   return {
     wingspanM,
     ...(lengthM === undefined ? {} : { lengthM }),
@@ -44,17 +44,21 @@ export function sizeFromStatus(status: Status | null): ShapeSize {
   return shapeSize(aircraftFromStatus(status));
 }
 
-/** The engines the module reports, as points of interest (`engine1` first). */
-export function enginePoints(
-  engines: readonly (readonly [number, number, number])[] | undefined,
-): Points | undefined {
-  if (!engines || engines.length === 0) return undefined;
-  return Object.fromEntries(
-    POINT_NAMES.flatMap((name, i) => {
-      const e = engines[i];
-      return e ? [[name, [e[0], e[1], e[2]]] as const] : [];
-    }),
-  );
+/** The engines (`engine1` first) and the gear the module reports, as points of interest. */
+export function aircraftPoints({
+  engines,
+  gear,
+}: Pick<NonNullable<Status['aircraft']>, 'engines' | 'gear'>): Points | undefined {
+  const entries = ENGINE_POINTS.flatMap((name, i) => {
+    const e = engines?.[i];
+    return e ? [[name, e] as const] : [];
+  });
+  if (entries.length === 0 && !gear) return undefined;
+  return {
+    ...Object.fromEntries(entries),
+    ...(gear?.nose ? { gearNose: gear.nose } : {}),
+    ...(gear ? { gearLeft: gear.left, gearRight: gear.right } : {}),
+  };
 }
 
 /**

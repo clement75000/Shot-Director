@@ -18,12 +18,25 @@ struct AircraftReadings {
     bool hasEyepoint = false;
     Vec3 eyepoint;                // EYEPOINT POSITION
     std::vector<Vec3> engines;    // STRUCT ENGINE POSITION:1…n
+    bool hasStance = false;       // the two below have been read
+    bool tailDragger = false;     // IS TAIL DRAGGER
+    double cgHeightM = 0;         // STATIC CG TO GROUND
 };
 
 struct AircraftShape {
     double lengthM = 0;  // 0: unknown
     bool hasNose = false;
     double noseM = 0;  // ahead of the reference point
+};
+
+/** Where the wheels touch the ground, gear down: metres from the reference point. */
+struct AircraftGear {
+    bool known = false;  // `left` and `right`
+    bool hasNose = false;
+    Vec3 nose;
+    Vec3 left;
+    Vec3 right;
+    bool estimated = false;
 };
 
 /** Length over wingspan of the usual aircraft of each engine type (MSFS's own aircraft). */
@@ -35,5 +48,13 @@ double lengthOverSpan(int engineType);
  * reference point. The shape waits for the eyepoint, read with the engines.
  */
 AircraftShape estimateShape(const AircraftReadings& readings);
+
+/**
+ * The landing gear, which MSFS 2020 doesn't give (its contact points read as zeros). For the
+ * simulator's own aircraft, told by their wingspan and first engine, it comes from their files
+ * (gear_table.generated.h). For others it is estimated from `shape`, the one takes fit. Unknown for
+ * what has no such gear (gliders, helicopters) or until the readings are in.
+ */
+AircraftGear findGear(const AircraftReadings& readings, const AircraftShape& shape);
 
 }  // namespace sd

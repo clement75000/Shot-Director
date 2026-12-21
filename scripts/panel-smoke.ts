@@ -388,6 +388,9 @@ async function run(cdp: Cdp): Promise<void> {
   if (target === 'browser') {
     await cdp.eval(js.click('Shape a take'));
     await sleep(300);
+    check((await cdp.eval(js.click('Gear'))) === true, 'Shape has the Gear template');
+    await sleep(300);
+    await screenshot(cdp, '9-gear');
     check(
       (await cdp.eval(js.click('Make a sequence of views and takes'))) === true,
       'Sequence opens from Shape',

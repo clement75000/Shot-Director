@@ -89,6 +89,16 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   around the flown aircraft's engine (`docs/take-format.md`, "Points of interest"). The status
   reports them, so Shape draws and shapes the Engine template on them.
 
+  So is the landing gear, down (`gearNose`, `gearLeft`, `gearRight`). The simulator doesn't give it,
+  but its aircraft's files do: `gear_table.generated.h`, written by
+  `packages/take-format/scripts/gear-table.ts` from their `flight_model.cfg` and `engines.cfg`. An
+  aircraft is matched by its wingspan and first engine (within 5 cm), which come from the same files,
+  not by its type: names are translated, and another developer's aircraft of the same type can
+  have another datum. For any other aircraft, `findGear` estimates the wheels from the shape takes
+  fit, `IS TAIL DRAGGER` and `STATIC CG TO GROUND`: across and along within about 5 % of the size for
+  the main gear, and up to a tenth of the length off for the nose wheel. An aircraft with a tail
+  wheel has no `gearNose`; gliders and helicopters have no gear points.
+
 - **Wall clock.** The `Frame` system event keeps coming while the simulator is paused. It drives
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
@@ -190,6 +200,8 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
                 "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]],
+                "gear": { "nose": [0, -2.83, 8.26], "left": [-4.27, -2.92, -3.96],
+                          "right": [4.27, -2.92, -3.96] },   // no nose with a tail wheel
                 "views": { "pilot": 6, "instrument": 42, "quickview": 8, "externalQuickview": 8,
                            "fixed": 13 } } | null,   // views: once the simulator gives them
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,

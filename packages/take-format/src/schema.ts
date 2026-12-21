@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 /**
- * The take file format, version 4 (docs/take-format.md is the public specification). Files are
+ * The take file format, version 5 (docs/take-format.md is the public specification). Files are
  * UTF-8 JSON: a single take (`.sdtake`), a pack of takes (`.sdpack`), fit profiles (`.sdfit`) or
  * view maps (`.sdviews`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
@@ -11,7 +11,7 @@ import * as z from 'zod/mini';
  */
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 /** Fit profiles (`.sdfit`): aircraft as players measured them. Versioned on their own. */
 export const FIT_FORMAT = 'shot-director/fit';
 export const FIT_FORMAT_VERSION = 1;
@@ -52,17 +52,27 @@ export const vec3Schema = z.tuple([metres, metres, metres]);
 
 export const easeSchema = z.enum(['linear', 'inOut', 'in', 'out']);
 
+/** The aircraft's engines, numbered as the simulator numbers them (on a twin, 1 is the left one). */
+export const ENGINE_POINTS = ['engine1', 'engine2', 'engine3', 'engine4'] as const;
 /**
- * Named points of interest: the aircraft's engines, numbered as the simulator numbers them (on a
- * twin, 1 is the left one). Shots can be placed near one (`near`), so they find it on any aircraft.
+ * Its landing gear, down (version 5): where the nose wheel and each main leg touch the ground. Left
+ * and right are the pilot's. An aircraft with a tail wheel has no `gearNose`.
  */
-export const POINT_NAMES = ['engine1', 'engine2', 'engine3', 'engine4'] as const;
+export const GEAR_POINTS = ['gearNose', 'gearLeft', 'gearRight'] as const;
+/**
+ * Named points of interest: the engines and the gear. Shots can be placed near one (`near`), so
+ * they find it on any aircraft.
+ */
+export const POINT_NAMES = [...ENGINE_POINTS, ...GEAR_POINTS] as const;
 export const pointNameSchema = z.enum(POINT_NAMES);
 export const pointsSchema = z.strictObject({
   engine1: z.optional(vec3Schema),
   engine2: z.optional(vec3Schema),
   engine3: z.optional(vec3Schema),
   engine4: z.optional(vec3Schema),
+  gearNose: z.optional(vec3Schema),
+  gearLeft: z.optional(vec3Schema),
+  gearRight: z.optional(vec3Schema),
 });
 
 /** Where the camera looks. Default: the aircraft's reference point. */

@@ -5,6 +5,7 @@ import {
   TAKE_FORMAT,
   type CameraViewType,
   type Look,
+  type PointName,
   type Shot,
   type Take,
   type ViewRole,
@@ -69,6 +70,30 @@ function on(size: ShapeSize): On {
       cm(middle + (z - A320_MIDDLE) * framing),
     ],
     d: (m) => cm(m * framing),
+  };
+}
+
+/** Where the A320's gear is in the frame the presets were drawn in. */
+const A320_GEAR = { gearNose: [0, -2.9, 12.3], gearLeft: [-4.25, -3, -0.2] } as const;
+
+/** A wheel of the aircraft: where a camera drawn about the A320's goes, and the point it is near. */
+function about(
+  size: ShapeSize,
+  name: keyof typeof A320_GEAR,
+): { readonly near: { near?: PointName }; readonly at: On['body'] } {
+  const { body } = on(size);
+  const flown = size.points?.[name];
+  if (!flown) return { near: {}, at: body };
+  const across = size.wingspanM / A320.wingspanM;
+  const along = size.lengthM / A320.lengthM;
+  const drawn = A320_GEAR[name];
+  return {
+    near: { near: name },
+    at: ([x, y, z]) => [
+      cm(flown[0] + (x - drawn[0]) * across),
+      cm(flown[1] + (y - drawn[1]) * across),
+      cm(flown[2] + (z - drawn[2]) * along),
+    ],
   };
 }
 
@@ -154,6 +179,8 @@ function wingView(size: ShapeSize): Shot {
 /** The built-in presets, built for this aircraft. */
 export function presetsFor(size: ShapeSize): Take[] {
   const { body, far, d } = on(size);
+  const noseGear = about(size, 'gearNose');
+  const mainGear = about(size, 'gearLeft');
   return [
     fromTemplate(size, 'walkAround', {
       id: 'walk-around',
@@ -262,8 +289,9 @@ export function presetsFor(size: ShapeSize): Take[] {
         {
           kind: 'path',
           durationSec: 12,
-          keys: [body([-7, -1, 20]), body([-6, -1.5, 15]), body([-7, -1, 9])],
-          look: target(body([0, -2, 11])),
+          ...noseGear.near,
+          keys: [noseGear.at([-7, -1, 20]), noseGear.at([-6, -1.5, 15]), noseGear.at([-7, -1, 9])],
+          look: target(noseGear.at([0, -2, 11])),
         },
       ],
     }),
@@ -511,8 +539,9 @@ export function presetsFor(size: ShapeSize): Take[] {
         {
           kind: 'path',
           durationSec: 10,
-          keys: [body([-7, -4.5, -9]), body([-6.5, -4.8, -5])],
-          look: target(body([-2, -2.5, 8])),
+          ...mainGear.near,
+          keys: [mainGear.at([-7, -4.5, -9]), mainGear.at([-6.5, -4.8, -5])],
+          look: target(mainGear.at([-2, -2.5, 8])),
         },
       ],
     }),

@@ -275,3 +275,45 @@ describe('takeIdFrom', () => {
     expect(takeSchema.shape.id.safeParse(long).success).toBe(true);
   });
 });
+
+describe('the Gear template', () => {
+  const gear = template('gear');
+  const CARAVAN = {
+    wingspanM: 15.88,
+    lengthM: 13,
+    noseM: 4.75,
+    points: {
+      gearLeft: [-1.83, -2.48, -0.85] as [number, number, number],
+      gearRight: [1.83, -2.48, -0.85] as [number, number, number],
+    },
+  };
+
+  it('closes in on the main gear of the chosen side from behind it', () => {
+    for (const [side, name, sign] of [
+      ['left', 'gearLeft', -1],
+      ['right', 'gearRight', 1],
+    ] as const) {
+      const values = { ...initialValues(gear, CARAVAN), side };
+      const shot = shapeTake(gear, values, CARAVAN, { id: 'g', title: 'G' }).shots[0];
+      if (shot?.kind !== 'path') throw new Error('no path');
+      expect(shot.near).toBe(name);
+      expect(shot.look).toEqual({ kind: 'target', point: [sign * 1.83, -1.86, -0.85] });
+      const [from, to] = shot.keys;
+      if (!from || !to) throw new Error('no keys');
+      expect(from[2]).toBeLessThan(to[2]);
+      expect(to[2]).toBeLessThan(-0.85);
+      expect(from[0] * sign).toBeGreaterThan(to[0] * sign);
+      expect(to[0] * sign).toBeGreaterThan(1.83);
+    }
+  });
+
+  it('looks where the gear usually is when it is not known', () => {
+    const values = initialValues(gear, DEFAULT_SHAPE_SIZE);
+    const take = shapeTake(gear, values, DEFAULT_SHAPE_SIZE, { id: 'g', title: 'G' });
+    const shot = take.shots[0];
+    expect(shot?.kind === 'path' && shot.near).toBe(undefined);
+    expect(
+      takeGuards(traceTake(take, { aircraft: DEFAULT_SHAPE_SIZE }), DEFAULT_SHAPE_SIZE),
+    ).toEqual([]);
+  });
+});

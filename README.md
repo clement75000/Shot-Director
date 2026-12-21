@@ -42,7 +42,7 @@ folder and keeps it up to date.
 
 | Path                   | What                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/take-format` | Take format v4: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; ready to publish to npm as `@shot-director/take-format`                     |
+| `packages/take-format` | Take format v5: schema, migrations, evaluator (the reference), share codes, presets, golden vectors; ready to publish to npm as `@shot-director/take-format`                     |
 | `apps/panel`           | The toolbar panel (Preact, bundled to ES2015 for the simulator's browser)                                                                                                        |
 | `wasm/`                | The module (C++17): plays takes every frame, CommBus + client data API                                                                                                           |
 | `package/`             | Package sources: the toolbar `.spb`, icon                                                                                                                                        |

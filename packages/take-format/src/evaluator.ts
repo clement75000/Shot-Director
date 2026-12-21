@@ -72,7 +72,7 @@ export interface AircraftSize {
   readonly lengthM?: number;
   /** How far the nose is ahead of the reference point. */
   readonly noseM?: number;
-  /** Its points of interest (the engines), as the module reads them. */
+  /** Its points of interest (the engines and the gear), as the module knows them. */
   readonly points?: Points | undefined;
 }
 

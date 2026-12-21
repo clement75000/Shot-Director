@@ -1,7 +1,9 @@
 import type { Vec3 } from './geometry.ts';
 import { V1_NOSE_FRACTION } from './document.ts';
 import type { AircraftSize } from './evaluator.ts';
+import { estimatedHeightAboveGroundM } from './preview.ts';
 import {
+  ENGINE_POINTS,
   FORMAT_VERSION,
   LIMITS,
   POINT_NAMES,
@@ -32,6 +34,7 @@ export const TEMPLATE_IDS = [
   'roadside',
   'walkAround',
   'engine',
+  'gear',
   'fixedCuts',
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
@@ -105,9 +108,9 @@ function roundPoints(points: Points | undefined): Points | undefined {
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
-/** An engine of the aircraft a shot is about, and where it is. */
-export interface EngineSpot {
-  /** Its point of interest, when the module knows the aircraft's engines. */
+/** An engine or a wheel of the aircraft a shot is about, and where it is. */
+export interface Spot {
+  /** Its point of interest, when the module knows where it is. */
   readonly name: PointName | null;
   readonly at: Vec3;
 }
@@ -120,8 +123,8 @@ const CENTRE_LINE_M = 0.5;
  * one on the centre line (a single's, in the nose). Without known engines, where an airliner's
  * would be: under the wing, a sixth of the span out.
  */
-export function engineOn(size: ShapeSize, side: number): EngineSpot {
-  const known = POINT_NAMES.flatMap((name) => {
+export function engineOn(size: ShapeSize, side: number): Spot {
+  const known = ENGINE_POINTS.flatMap((name) => {
     const at = size.points?.[name];
     return at ? [{ name, at }] : [];
   });
@@ -136,6 +139,24 @@ export function engineOn(size: ShapeSize, side: number): EngineSpot {
   return {
     name: null,
     at: [side * size.wingspanM * 0.16, -size.wingspanM * 0.04, middle(size) + size.lengthM * 0.1],
+  };
+}
+
+/**
+ * The main gear on `side` (-1 left, 1 right), where it touches the ground. Unknown, where an
+ * airliner's would be: just behind the reference point.
+ */
+export function mainGearOn(size: ShapeSize, side: number): Spot {
+  const name = side < 0 ? 'gearLeft' : 'gearRight';
+  const at = size.points?.[name];
+  if (at) return { name, at };
+  return {
+    name: null,
+    at: [
+      side * size.wingspanM * 0.115,
+      -estimatedHeightAboveGroundM(size.wingspanM),
+      -size.lengthM * 0.07,
+    ],
   };
 }
 
@@ -532,6 +553,46 @@ export const TEMPLATES: readonly Template[] = [
       ];
     },
     summary: (v) => `${fmt(v('distance'))} m before the engine, drawing back ${fmt(v('pull'))} m`,
+  },
+  {
+    id: 'gear',
+    title: 'Gear',
+    description:
+      'Low behind the main gear on that side, closing in on the wheels: touchdown, taxi or parked. It finds the gear on any aircraft.',
+    sliders: [
+      {
+        ...DISTANCE,
+        label: 'Start',
+        min: 2,
+        max: 30,
+        step: 0.5,
+        initial: (s) => clamp(Math.round(s.wingspanM * 0.4) / 2, 3, 14),
+      },
+      { id: 'pushIn', label: 'Push in', unit: '%', min: 0, max: 70, step: 5, initial: () => 50 },
+      // The runtime keeps cameras 1.5 m above the ground: lower only shows in flight.
+      { ...HEIGHT, min: 0, max: 10, step: 0.5, initial: () => 1.5 },
+      duration(10),
+    ],
+    when: {},
+    // Behind the wheels and out to the side, where the engines and the fuselage don't hide them.
+    shots: (v, side, s) => {
+      const gear = mainGearOn(s, side);
+      const [gx, gy, gz] = gear.at;
+      const d = v('distance');
+      const at = (k: number) => point(gx + side * k * 0.5, gy + v('height'), gz - k);
+      return [
+        {
+          kind: 'path',
+          durationSec: v('duration'),
+          ...(gear.name ? { near: gear.name } : {}),
+          keys: [at(d), at(d * (1 - v('pushIn') / 100))],
+          // The wheel and the leg above it, not the ground under them.
+          look: target([gx, gy * 0.75, gz]),
+        },
+      ];
+    },
+    summary: (v) =>
+      `${fmt(v('distance'))} m behind the main gear, closing in ${fmt(v('pushIn'))} %`,
   },
   {
     id: 'fixedCuts',

@@ -227,10 +227,17 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
             options.aircraft.lengthM = shape.lengthM;
             options.aircraft.hasNose = shape.hasNose;
             options.aircraft.noseM = shape.noseM;
-            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kPointCount); ++i) {
+            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kEngineCount); ++i) {
                 options.aircraft.points.has[i] = true;
                 options.aircraft.points.at[i] = context.aircraft.engines[i];
             }
+            const AircraftGear& gear = context.aircraft.gear;
+            Points& points = options.aircraft.points;
+            points.has[kGearNose] = gear.known && gear.hasNose;
+            points.at[kGearNose] = gear.nose;
+            points.has[kGearLeft] = points.has[kGearRight] = gear.known;
+            points.at[kGearLeft] = gear.left;
+            points.at[kGearRight] = gear.right;
         }
         director_.play(take, options, context.camera, context.wallSec);
         statusChanged = true;
@@ -264,11 +271,22 @@ std::string Controller::statusJson(const Context& context) const {
         if (context.aircraft.hasEyepoint) w.kv("eyeHeightM", context.aircraft.eyepoint.y);
         if (!context.aircraft.engines.empty()) {
             w.key("engines").beginArray();
-            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kPointCount); ++i) {
+            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kEngineCount); ++i) {
                 const Vec3& e = context.aircraft.engines[i];
                 w.beginArray().value(e.x).value(e.y).value(e.z).endArray();
             }
             w.endArray();
+        }
+        if (context.aircraft.gear.known) {
+            const AircraftGear& gear = context.aircraft.gear;
+            const auto point = [&w](const char* name, const Vec3& p) {
+                w.key(name).beginArray().value(p.x).value(p.y).value(p.z).endArray();
+            };
+            w.key("gear").beginObject();
+            if (gear.hasNose) point("nose", gear.nose);
+            point("left", gear.left);
+            point("right", gear.right);
+            w.endObject();
         }
         bool counted = false;
         for (int n : context.aircraft.viewCounts) counted = counted || n > 0;

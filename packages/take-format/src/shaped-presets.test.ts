@@ -74,13 +74,31 @@ const DA62: ShapeSize = {
   wingspanM: 14.55,
   lengthM: 9.19,
   noseM: 3.6,
-  points: { engine1: [-2.3, 0.2, 1.4], engine2: [2.3, 0.2, 1.4] },
+  points: {
+    engine1: [-2.3, 0.2, 1.4],
+    engine2: [2.3, 0.2, 1.4],
+    gearNose: [0, -1.09, 1.71],
+    gearLeft: [-1.49, -1.09, -0.34],
+    gearRight: [1.49, -1.09, -0.34],
+  },
+};
+/** The 747-8i, measured live, with its gear from its files. */
+const B747_GEAR: ShapeSize = {
+  wingspanM: 68.45,
+  lengthM: 72.7,
+  noseM: 30.3,
+  points: {
+    gearNose: [0, -4.75, 23.93],
+    gearLeft: [-5.18, -5.15, -5.79],
+    gearRight: [5.18, -5.15, -5.79],
+  },
 };
 const SIZES: readonly (readonly [string, ShapeSize])[] = [
   ['a Cessna', CESSNA],
   ['a DA62', DA62],
   ['an A320', A320],
   ['a 747', B747],
+  ['a 747 with its gear', B747_GEAR],
 ];
 
 describe('built-in takes for the aircraft flown', () => {
@@ -139,6 +157,21 @@ describe('built-in takes for the aircraft flown', () => {
       expect(x).toBeLessThanOrEqual(-(0.873 + 0.8) + 0.01);
       expect(y).toBeGreaterThanOrEqual(0.2 + 14.55 * 0.08 + 0.5 - 0.01);
     }
+  });
+
+  it('find the gear of each aircraft, and play as drawn without it', () => {
+    const shot = (size: ShapeSize, id: string) => {
+      const s = presetsFor(size).find((t) => t.id === id)?.shots[0];
+      if (s?.kind !== 'path' || s.look?.kind !== 'target') throw new Error(`no ${id}`);
+      return { near: s.near, look: s.look.point };
+    };
+    // Looking just above and behind the nose wheel, by as much as on the A320 for the size.
+    const nose = shot(B747_GEAR, 'nose-gear');
+    expect(nose.near).toBe('gearNose');
+    expect(nose.look[1]).toBeCloseTo(-4.75 + 0.9 * (68.45 / 35.8), 1);
+    expect(nose.look[2]).toBeCloseTo(23.93 - 1.3 * (72.7 / 37.6), 1);
+    expect(shot(B747_GEAR, 'main-gear').near).toBe('gearLeft');
+    expect(shot(A320, 'nose-gear')).toEqual({ near: undefined, look: [0, -2, 11] });
   });
 
   it('find the engine of each aircraft', () => {

@@ -1,4 +1,4 @@
-# Take format, version 4
+# Take format, version 5
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -72,7 +72,7 @@ and put `SD1.` in front.
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
 **x** right, **y** up, **z** forward. The frame follows the aircraft's position and heading but
-stays level: the camera does not roll or pitch with the aircraft (version 3 has only this
+stays level: the camera does not roll or pitch with the aircraft (version 5 has only this
 anchor).
 
 Angles are in degrees:
@@ -86,7 +86,7 @@ Angles are in degrees:
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 4,
+  "version": 5,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -147,7 +147,8 @@ Look targets do scale.
 
 ### Points of interest
 
-A take can say where its aircraft's engines are, in `fit.points` (version 3):
+A take can say where its aircraft's engines (version 3) and landing gear (version 5) are, in
+`fit.points`:
 
 ```json
 "fit": { "wingspanM": 35.8, "lengthM": 37.6, "noseM": 17.5, "scaleBy": "wingspan",
@@ -155,14 +156,17 @@ A take can say where its aircraft's engines are, in `fit.points` (version 3):
 ```
 
 The names are `engine1` to `engine4`, numbered as the simulator numbers engines (on a twin, 1 is
-the left one). A `path` shot can then be `near` one of them: its keys and its look target keep
+the left one), and `gearNose`, `gearLeft` and `gearRight`: where the nose wheel and each main leg touch
+the ground, gear down, left and right being the pilot's. An aircraft with a tail wheel has no
+`gearNose`. A `path` shot can then be `near` one of them: its keys and its look target keep
 their offset from that point, multiplied by the fit's ratios, so a camera before an A320's left
 engine is before the left engine of any twin, and before the propeller of a single. Without the
 point on either aircraft, or with `"scaleBy": "none"`, the shot fits like any other. The scaling
-above still lines up the nose, the tail and the wingtips; engines are what it can't place.
+above still lines up the nose, the tail and the wingtips; engines and wheels are what it can't place.
 
 Shot Director's module reads the flown aircraft's engines from the simulator
-(`STRUCT ENGINE POSITION`).
+(`STRUCT ENGINE POSITION`). The gear comes from the files of MSFS 2020's own aircraft, and is
+estimated for others (see `docs/architecture.md`).
 
 ## Shots
 
@@ -272,7 +276,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 4,
+  "version": 5,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -365,6 +369,7 @@ A change that an older reader would misread needs a new version and a migration.
 |         | `when.aircraft`, to bind a take to aircraft types.                                         |
 | 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
 | 4       | A view's `role`. Version 3 files read as they are.                                         |
+| 5       | The gear in `fit.points` and `near`. Version 4 files read as they are.                     |
 
 Fit profiles files (`shot-director/fit`) and view maps files (`shot-director/views`) are numbered
 on their own: version 1 is the first.
