@@ -10,7 +10,7 @@
 //
 // scripts/test-local.ps1 runs it. Exit code 0 when every check passes.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -122,10 +122,54 @@ async function until<T>(what: string, ms: number, check: () => Promise<T>): Prom
   }
 }
 
-async function openBrowser(): Promise<{ cdp: Cdp; edge: ChildProcess; profile: string }> {
+// Edge's profile is a temp folder named sd-edge-<pid>-<random>. It goes when the script exits, on an
+// error or Ctrl+C too. A killed run can't clean up after itself, so each run first removes the
+// profiles of runs that are no longer running.
+let edge: ChildProcess | null = null;
+let profile: string | null = null;
+
+function removeProfile(dir: string): boolean {
+  try {
+    // Edge can hold its profile a moment after it exits.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return prop(error, 'code') !== 'ESRCH';
+  }
+}
+
+function removeStaleProfiles(): void {
+  for (const name of readdirSync(tmpdir())) {
+    const pid = /^sd-edge-(\d+)-[^-]+$/.exec(name)?.[1];
+    if (pid !== undefined && !isRunning(Number(pid))) removeProfile(join(tmpdir(), name));
+  }
+}
+
+process.on('exit', () => {
+  edge?.kill();
+  if (profile !== null && !removeProfile(profile)) {
+    console.error(`Could not remove ${profile}: the next run will try again.`);
+  }
+});
+const signals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+for (const signal of signals) {
+  process.on(signal, () => process.exit(130));
+}
+
+async function openBrowser(): Promise<Cdp> {
   if (!existsSync(EDGE)) throw new Error(`Microsoft Edge not found at ${EDGE}.`);
-  const profile = mkdtempSync(join(tmpdir(), 'sd-edge-'));
-  const edge = spawn(
+  removeStaleProfiles();
+  profile = mkdtempSync(join(tmpdir(), `sd-edge-${String(process.pid)}-`));
+  edge = spawn(
     EDGE,
     [
       '--headless=new',
@@ -141,7 +185,7 @@ async function openBrowser(): Promise<{ cdp: Cdp; edge: ChildProcess; profile: s
     const page = items(pages).find((p) => text(prop(p, 'url')).startsWith(url));
     return text(prop(page, 'webSocketDebuggerUrl'));
   });
-  return { cdp: await Cdp.connect(wsUrl), edge, profile };
+  return Cdp.connect(wsUrl);
 }
 
 async function openSim(): Promise<Cdp> {
@@ -439,25 +483,14 @@ async function run(cdp: Cdp): Promise<void> {
   check(errors.length === 0, 'no console errors', errors.join(' | '));
 }
 
-let browser: { cdp: Cdp; edge: ChildProcess; profile: string } | null = null;
 let cdp: Cdp | null = null;
 try {
-  if (target === 'browser') {
-    browser = await openBrowser();
-    cdp = browser.cdp;
-  } else {
-    cdp = await openSim();
-  }
+  cdp = target === 'browser' ? await openBrowser() : await openSim();
   await run(cdp);
 } catch (error) {
   check(false, 'the run', error instanceof Error ? error.message : String(error));
 } finally {
   cdp?.close();
-  if (browser) {
-    browser.edge.kill();
-    await sleep(500);
-    rmSync(browser.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  }
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(
