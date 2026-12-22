@@ -5,6 +5,14 @@ workflow publishes the section whose heading matches the tag.
 
 ## [Unreleased]
 
+### Added
+
+- The landing gear is a point of interest (take format v5: `gearNose`, `gearLeft`, `gearRight`), so a
+  shot near a wheel finds it on any aircraft: from the files of MSFS 2020's own aircraft, estimated
+  for others. Version 4 files read as they are; takes shared from this version need it to be read.
+- Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
+  Main gear takes now follow the flown aircraft's wheels.
+
 ## [0.1.1] - 2026-12-20
 
 ### Added

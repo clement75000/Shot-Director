@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "gear_table.generated.h"
+
 namespace sd {
 
 namespace {
@@ -22,6 +24,34 @@ constexpr double kCentrelineM = 0.5;
  * 10.5 m behind the nose, the CJ4's and the 787's are in the cabin, 11.7 m and 33.2 m behind it.
  */
 constexpr double kNoseOverLength = 0.42;
+
+/** How close the wingspan and each axis of the first engine must be to a known aircraft's. */
+constexpr double kGearMatchM = 0.05;
+
+// Where the wheels usually are, from the files of MSFS 2020's aircraft (gear-table.ts). The main
+// legs stand just behind the centre of gravity, so near the reference point, on a nose wheel
+// (0.02–0.11 of the length), and just ahead of it on a tail wheel (0–0.15).
+constexpr double kMainOutOfSpan = 0.115;      // 0.076–0.16
+constexpr double kMainAftJet = 0.09;          // 0.08–0.11, the F/A-18 0.17
+constexpr double kMainAftPropeller = 0.05;    // 0.021–0.066
+constexpr double kMainAheadTailDragger = 0.06;
+constexpr double kNoseWheelBehindNose = 0.15;  // 0.09–0.26 of the length
+/** The reference point stands a little higher than the centre of gravity (1.0–1.2 times). */
+constexpr double kWheelsBelowOverCgHeight = 1.07;
+
+AircraftGear symmetric(const Vec3& right) {
+    AircraftGear gear;
+    gear.known = true;
+    gear.right = right;
+    gear.left = Vec3{-right.x, right.y, right.z};
+    return gear;
+}
+
+bool sameAircraft(const KnownGear& k, const AircraftReadings& r) {
+    const Vec3& e = r.engines[0];
+    return std::fabs(k.wingspanM - r.wingspanM) < kGearMatchM && std::fabs(k.engine1.x - e.x) < kGearMatchM &&
+           std::fabs(k.engine1.y - e.y) < kGearMatchM && std::fabs(k.engine1.z - e.z) < kGearMatchM;
+}
 
 }  // namespace
 
@@ -55,6 +85,37 @@ AircraftShape estimateShape(const AircraftReadings& r) {
     shape.hasNose = true;
     shape.noseM = propellerNose ? nose : kNoseOverLength * shape.lengthM;
     return shape;
+}
+
+AircraftGear findGear(const AircraftReadings& r, const AircraftShape& shape) {
+    if (!(r.wingspanM > 0) || r.engines.empty()) return AircraftGear{};
+    const KnownGear* known = nullptr;
+    for (const KnownGear& k : kKnownGear) {
+        if (!sameAircraft(k, r)) continue;
+        // The XCub and the NXCub differ only by their third wheel: IS TAIL DRAGGER tells them apart.
+        if (!known || (r.hasStance && k.hasNose != r.tailDragger)) known = &k;
+    }
+    if (known) {
+        AircraftGear gear = symmetric(known->right);
+        gear.hasNose = known->hasNose;
+        gear.nose = known->nose;
+        return gear;
+    }
+
+    const bool jet = r.engineType == static_cast<int>(EngineType::Jet);
+    const bool propeller = r.engineType == static_cast<int>(EngineType::Piston) ||
+                           r.engineType == static_cast<int>(EngineType::Turboprop);
+    if (!(jet || propeller) || !r.hasStance || !(r.cgHeightM > 0) || !(shape.lengthM > 0) || !shape.hasNose)
+        return AircraftGear{};
+    const double y = -kWheelsBelowOverCgHeight * r.cgHeightM;
+    const double z = r.tailDragger ? kMainAheadTailDragger : -(jet ? kMainAftJet : kMainAftPropeller);
+    AircraftGear gear = symmetric(Vec3{kMainOutOfSpan * r.wingspanM, y, z * shape.lengthM});
+    gear.estimated = true;
+    if (!r.tailDragger) {
+        gear.hasNose = true;
+        gear.nose = Vec3{0, y, shape.noseM - kNoseWheelBehindNose * shape.lengthM};
+    }
+    return gear;
 }
 
 }  // namespace sd

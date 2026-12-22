@@ -49,7 +49,7 @@ struct AircraftSize {
     double lengthM = 0;    // 0: unknown
     bool hasNose = false;
     double noseM = 0;  // ahead of the reference point
-    Points points;     // its engines, as the module reads them
+    Points points;     // its engines and gear, as the module knows them
 };
 
 /** The aircraft flown now: fuselage, wing band and tailplane, as boxes (evaluator.ts, Outline). */

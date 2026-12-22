@@ -70,6 +70,16 @@ function strokes(kind: TemplateIconKind): JSX.Element {
           <line x1={8.3} y1={11} x2={3.5} y2={13.8} />
         </>
       );
+    case 'gear':
+      return (
+        <>
+          <line x1={10} y1={2} x2={10} y2={13.5} />
+          <line x1={10} y1={8} x2={15} y2={2} />
+          <circle cx={6} cy={14.5} r={3} />
+          <circle cx={14} cy={14.5} r={3} />
+          <line x1={6} y1={14.5} x2={14} y2={14.5} />
+        </>
+      );
     case 'fixedCuts':
       return (
         <>

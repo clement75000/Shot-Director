@@ -8,7 +8,7 @@ namespace sd {
 
 namespace {
 
-// Limits of format version 4 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 5 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
 constexpr double kShotMinSec = 0.5;
 constexpr size_t kMaxAircraft = 16;
@@ -175,7 +175,8 @@ struct Reader {
 
 }  // namespace
 
-const char* const kPointNames[kPointCount] = {"engine1", "engine2", "engine3", "engine4"};
+const char* const kPointNames[kPointCount] = {"engine1",  "engine2",  "engine3",  "engine4",
+                                                "gearNose", "gearLeft", "gearRight"};
 
 int pointIndex(const std::string& name) {
     for (int i = 0; i < kPointCount; ++i) {
@@ -207,7 +208,7 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
     const double v = version ? version->asNumber() : 0;
-    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0) return r.fail("take.version", "unsupported version");
+    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0 && v != 5.0) return r.fail("take.version", "unsupported version");
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");

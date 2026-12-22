@@ -67,6 +67,14 @@ describe('parseDocument', () => {
     expect(documentTakes(result.value)[0]).toEqual(first);
   });
 
+  it('migrates version 4 as it is, and reads the gear of version 5', () => {
+    const v4 = { ...first, version: 4 };
+    expect(parseDocumentValue(v4)).toEqual({ ok: true, value: { kind: 'take', take: first } });
+    const points = { gearNose: [0, -2.9, 12.3], gearLeft: [-4.25, -3, -0.2] };
+    const v5 = { ...first, fit: { ...first.fit, points } };
+    expect(parseDocumentValue(v5)).toEqual({ ok: true, value: { kind: 'take', take: v5 } });
+  });
+
   it('says what is wrong in plain words', () => {
     expect(parseDocument('{nope')).toEqual({ ok: false, error: 'This file is not valid JSON.' });
     expect(parseDocument('{"hello":1}')).toEqual({

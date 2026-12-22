@@ -754,9 +754,9 @@ void testFormatVersions() {
     noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
     CHECK(!parseTake(parse(noNose.c_str()), take, error));
     CHECK(error.find("take.fit.noseM") != std::string::npos);
-    std::string v5 = v2;
-    v5.replace(v5.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":5)");
-    CHECK(!parseTake(parse(v5.c_str()), take, error));
+    std::string v6 = v2;
+    v6.replace(v6.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":6)");
+    CHECK(!parseTake(parse(v6.c_str()), take, error));
 
     // Version 3: points of interest.
     const char* v3 =
@@ -776,6 +776,16 @@ void testFormatVersions() {
     badPoint.replace(badPoint.find(R"([1,2,3])"), std::strlen(R"([1,2,3])"), R"([1,2])");
     CHECK(!parseTake(parse(badPoint.c_str()), take, error));
     CHECK(error.find("take.fit.points.engine4") != std::string::npos);
+
+    // Version 5: the gear is among them.
+    const char* v5 =
+        R"({"format":"shot-director/take","version":5,"id":"g","title":"G","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"wingspan",)"
+        R"("points":{"gearNose":[0,-2.9,12.3],"gearRight":[4.25,-3,-0.2]}},)"
+        R"("shots":[{"kind":"path","durationSec":4,"near":"gearRight","keys":[[8,-1,-8],[6,-1,-4]]}]})";
+    CHECK(parseTake(parse(v5), take, error));
+    CHECK(take.fit.points.has[kGearNose] && !take.fit.points.has[kGearLeft] && take.fit.points.has[kGearRight]);
+    CHECK(take.shots[0].near == kGearRight);
 
     // Version 4: a view says what it shows; the module plays the type and index.
     const char* v4 =
@@ -954,6 +964,19 @@ void testControllerFit() {
     CHECK(sv.get("aircraft")->get("engines")->items().size() == 2);
     CHECK_NEAR(sv.get("aircraft")->get("engines")->items()[0].items()[0].asNumber(), -5.75, 1e-9);
 
+    // So does the gear, once it is known.
+    CHECK(!sv.get("aircraft")->get("gear"));
+    CHECK(!d.run()->options().aircraft.points.has[kGearLeft]);
+    ctx.aircraft.gear.known = true;
+    ctx.aircraft.gear.left = Vec3{-4.27, -2.92, -3.96};
+    ctx.aircraft.gear.right = Vec3{4.27, -2.92, -3.96};
+    CHECK(c.handle(play.c_str(), play.size(), ctx, changed) == R"({"id":4,"ok":true})");
+    CHECK(!d.run()->options().aircraft.points.has[kGearNose]);  // a tail wheel
+    CHECK_NEAR(d.run()->options().aircraft.points.at[kGearLeft].x, -4.27, 1e-12);
+    sv = parse(c.statusJson(ctx));
+    CHECK(!sv.get("aircraft")->get("gear")->get("nose"));
+    CHECK_NEAR(sv.get("aircraft")->get("gear")->get("right")->items()[2].asNumber(), -3.96, 1e-9);
+
     // A measuring play lowers the ground floor while parked (checked through the run's options).
     std::string probe = playCommand(take, 5);
     probe.insert(probe.size() - 1, R"(,"measure":true)");
@@ -1064,6 +1087,60 @@ void testAircraftShape() {
     CHECK_NEAR(f.z, 1, 1e-3);
 }
 
+void testAircraftGear() {
+    g_test = "aircraft: the gear, from the aircraft's files or estimated";
+    AircraftReadings r;
+    CHECK(!findGear(r, AircraftShape{}).known);
+
+    // The TBM 930's engine as read live (3.63 m ahead): its wheels come from its files.
+    r.wingspanM = 12.16;
+    r.engineType = static_cast<int>(EngineType::Turboprop);
+    r.hasEyepoint = true;
+    r.engines = {Vec3{0, 0.24, 3.63}};
+    AircraftGear gear = findGear(r, estimateShape(r));
+    CHECK(gear.known && !gear.estimated && gear.hasNose);
+    CHECK_NEAR(gear.nose.z, 2.65, 1e-9);
+    CHECK_NEAR(gear.right.x, 1.95, 1e-9);
+    CHECK_NEAR(gear.left.x, -1.95, 1e-9);
+
+    // The XCub and the NXCub read the same but for their third wheel.
+    AircraftReadings cub;
+    cub.wingspanM = 10.45;
+    cub.engineType = static_cast<int>(EngineType::Piston);
+    cub.engines = {Vec3{0, -0.06, 2.01}};
+    cub.hasStance = true;
+    cub.tailDragger = true;
+    CHECK(!findGear(cub, AircraftShape{}).hasNose);
+    CHECK_NEAR(findGear(cub, AircraftShape{}).right.z, 0.59, 1e-9);
+    cub.tailDragger = false;
+    CHECK(findGear(cub, AircraftShape{}).hasNose);
+
+    // Another aircraft waits for how it stands, then is estimated from its shape
+    // (here the 787-8's, whose files can't be read).
+    AircraftReadings other;
+    other.wingspanM = 60.14;
+    other.engineType = static_cast<int>(EngineType::Jet);
+    other.engines = {Vec3{-9.6, -1.5, 4}, Vec3{9.6, -1.5, 4}};
+    AircraftShape shape;
+    shape.lengthM = 55;
+    shape.hasNose = true;
+    shape.noseM = 27.7;
+    CHECK(!findGear(other, shape).known);
+    other.hasStance = true;
+    other.cgHeightM = 5;
+    gear = findGear(other, shape);
+    CHECK(gear.known && gear.estimated && gear.hasNose);
+    CHECK_NEAR(gear.right.y, -5.35, 1e-9);
+    CHECK_NEAR(gear.right.z, -4.95, 1e-9);
+    CHECK_NEAR(gear.nose.z, 27.7 - 8.25, 1e-9);
+    other.tailDragger = true;
+    CHECK(!findGear(other, shape).hasNose && findGear(other, shape).right.z > 0);
+
+    // A glider or a helicopter has no such gear.
+    other.engineType = static_cast<int>(EngineType::None);
+    CHECK(!findGear(other, shape).known);
+}
+
 }  // namespace
 
 int main() {
@@ -1072,6 +1149,7 @@ int main() {
     testFormatVersions();
     testAircraftBinding();
     testAircraftShape();
+    testAircraftGear();
     testDirectorFinishes();
     testDirectorStops();
     testDirectorViewPicked();

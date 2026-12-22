@@ -52,8 +52,9 @@ enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_SHAPE,
     CDD_AREA,
     DEF_VIEW_COUNTS,
+    DEF_STANCE,
 };
-enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS };
+enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS, REQ_STANCE };
 enum Event : SIMCONNECT_CLIENT_EVENT_ID { EVT_FRAME = 1, EVT_SIM_START, EVT_SIM_STOP };
 enum ClientData : SIMCONNECT_CLIENT_DATA_ID { CD_COMMAND = 1, CD_STATUS };
 
@@ -86,6 +87,11 @@ struct ShapeData {
 /** `CAMERA VIEW TYPE AND INDEX MAX:1…5`: views of each type. */
 struct ViewCountData {
     double counts[5];
+};
+/** How the aircraft stands on its wheels, to estimate where they are (core/aircraft.h). */
+struct StanceData {
+    double tailDragger;
+    double cgHeightFt;
 };
 struct CameraWrite {
     double state;
@@ -227,6 +233,7 @@ struct Module {
     unsigned long frames = 0;
     AircraftReadings readings;
     std::string loggedShape;
+    std::string loggedGear;
     // Camera log: each view written and each change of the view read, on the module's clock, to
     // see what the simulator shows during a cut (a mode change shows another view first).
     CameraReading loggedCamera{-1, -1, -1};
@@ -310,6 +317,11 @@ struct Module {
             check(SimConnect_AddToDataDefinition(sim, DEF_VIEW_COUNTS, name, "number", SIMCONNECT_DATATYPE_FLOAT64),
                   name);
         }
+        check(SimConnect_AddToDataDefinition(sim, DEF_STANCE, "IS TAIL DRAGGER", "bool", SIMCONNECT_DATATYPE_FLOAT64),
+              "IS TAIL DRAGGER");
+        check(SimConnect_AddToDataDefinition(sim, DEF_STANCE, "STATIC CG TO GROUND", "feet",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "STATIC CG TO GROUND");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA STATE", "number"), "CAMERA STATE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA VIEW TYPE AND INDEX:0", "number"),
               "CAMERA VIEW TYPE");
@@ -327,6 +339,9 @@ struct Module {
         check(SimConnect_RequestDataOnSimObject(sim, REQ_VIEW_COUNTS, DEF_VIEW_COUNTS, SIMCONNECT_OBJECT_ID_USER,
                                                 SIMCONNECT_PERIOD_SECOND),
               "request view counts");
+        check(SimConnect_RequestDataOnSimObject(sim, REQ_STANCE, DEF_STANCE, SIMCONNECT_OBJECT_ID_USER,
+                                                SIMCONNECT_PERIOD_SECOND),
+              "request stance");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_FRAME, "Frame"), "subscribe Frame");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_START, "SimStart"), "subscribe SimStart");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_STOP, "SimStop"), "subscribe SimStop");
@@ -458,10 +473,21 @@ struct Module {
         updateShape();
     }
 
+    void onStanceData(const StanceData& d) {
+        readings.hasStance = true;
+        readings.tailDragger = d.tailDragger > 0.5;
+        readings.cgHeightM = d.cgHeightFt * kFeetToMetres;
+        updateShape();
+    }
+
     /** Estimates the shape again from the readings, and logs it when it changes. */
     void updateShape() {
         context.aircraft.shape = estimateShape(readings);
         const FittedShape fitted = controller.fittedShape(context.aircraft);
+        // From the shape takes fit, so a measured nose places the nose wheel too.
+        const AircraftGear gear = findGear(readings, fitted.shape);
+        context.aircraft.gear = gear;
+        logGear(gear);
         char line[320];
         std::snprintf(line, sizeof line,
                       "aircraft: wingspan %.2f m, engine type %d, %d engines, eyepoint (%.2f, %.2f, %.2f) -> "
@@ -473,6 +499,21 @@ struct Module {
             loggedShape = line;
             logLine("INFO", "%s", line);
         }
+    }
+
+    /** Logs the gear when it changes, with the engine that tells a known aircraft. */
+    void logGear(const AircraftGear& gear) {
+        const Vec3 e = readings.engines.empty() ? Vec3{} : readings.engines[0];
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "gear: engine 1 (%.2f, %.2f, %.2f), tail dragger %d, CG height %.2f m -> %s, "
+                      "nose %d (%.2f, %.2f), right (%.2f, %.2f, %.2f)",
+                      e.x, e.y, e.z, readings.tailDragger ? 1 : 0, readings.cgHeightM,
+                      !gear.known ? "unknown" : gear.estimated ? "estimated" : "from its files", gear.hasNose ? 1 : 0,
+                      gear.nose.y, gear.nose.z, gear.right.x, gear.right.y, gear.right.z);
+        if (loggedGear == line) return;
+        loggedGear = line;
+        logLine("INFO", "%s", line);
     }
 
     void onTick(float frameRate) {
@@ -502,6 +543,11 @@ struct Module {
                                 static_cast<unsigned long>(data->dwSize - header),
                                 static_cast<unsigned long>(sizeof(ShapeData)));
                     }
+                } else if (obj->dwRequestID == REQ_STANCE) {
+                    const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
+                                                              reinterpret_cast<const char*>(obj));
+                    if (data->dwSize >= header + sizeof(StanceData))
+                        onStanceData(*reinterpret_cast<const StanceData*>(&obj->dwData));
                 } else if (obj->dwRequestID == REQ_VIEW_COUNTS) {
                     const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
                                                               reinterpret_cast<const char*>(obj));
