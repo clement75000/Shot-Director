@@ -33,6 +33,13 @@ The work folder is `%APPDATA%\Microsoft Flight Simulator\Packages\shot-director\
 At most 4,000,000 bytes are read at a time: import again for the rest. A file that starts with a
 UTF-8 byte-order mark is read too.
 
+### The takes in the package
+
+The installed package (`Community/shot-director`) has a `takes` folder, for other apps that want to
+list or play Shot Director's takes: `built-in.sdpack` holds every built-in take, drawn on an A320,
+and the packs of this repository are beside it. The panel doesn't read them: changing them changes
+nothing there.
+
 ### Share codes
 
 A share code is a whole file in one line, for pasting into Discord, a forum or a video

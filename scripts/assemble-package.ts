@@ -33,6 +33,7 @@ import {
   wasmExportNames,
   wasmTargetFeatures,
 } from './lib/package-files.ts';
+import { publishedTakes } from './lib/published-takes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...parts: string[]): string => join(ROOT, ...parts);
@@ -135,6 +136,11 @@ if (existsSync(WASM)) {
 } else {
   fail(`${relative(ROOT, WASM)} is missing: run wasm/build-wasm.sh, or pass --allow-missing-wasm.`);
 }
+
+// The takes as files, for other apps on this computer (docs/take-format.md).
+mkdirSync(join(STAGE, 'takes'));
+for (const [name, text] of publishedTakes(at('packs')))
+  writeFileSync(join(STAGE, 'takes', name), text);
 
 cpSync(at('LICENSE'), join(STAGE, 'LICENSE'));
 cpSync(at('THIRD-PARTY-NOTICES.md'), join(STAGE, 'THIRD-PARTY-NOTICES.md'));
