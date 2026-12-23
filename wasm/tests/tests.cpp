@@ -82,6 +82,8 @@ Pose poseOf(const JsonValue& v) {
     p.altitudeAboveGround = v.get("altitudeAboveGround")->asNumber();
     p.heading = v.get("heading")->asNumber();
     p.groundSpeedKt = v.get("groundSpeedKt")->asNumber();
+    if (const JsonValue* pitch = v.get("pitch")) p.pitch = pitch->asNumber();
+    if (const JsonValue* bank = v.get("bank")) p.bank = bank->asNumber();
     return p;
 }
 
@@ -1141,6 +1143,28 @@ void testAircraftGear() {
     CHECK(!findGear(other, shape).known);
 }
 
+void testFixedAttitude() {
+    g_test = "evaluator: a fixed camera stays where it was put when the aircraft is nose up or banked";
+    // Level, the aircraft's axes are the level ones.
+    const Vec3 same = levelToBody(kParked, Vec3{3, -2, -30});
+    CHECK(std::abs(same.x - 3) < 1e-9 && std::abs(same.y + 2) < 1e-9 && std::abs(same.z + 30) < 1e-9);
+    // 10 degrees nose up, 30 m behind and 2.5 m under the reference point (a tailwheel aircraft
+    // rolling past a roadside camera): in its own axes the camera is above its belly line.
+    Pose noseUp = kParked;
+    noseUp.pitch = 10;
+    const Vec3 b = levelToBody(noseUp, Vec3{0, -2.5, -30});
+    CHECK(std::abs(b.y - 2.75) < 0.01 && std::abs(b.z + 29.98) < 0.01);
+    // Turned back the way the simulator does (pitch, then bank), it is where it was put.
+    noseUp.bank = 20;
+    const Vec3 v{-14, -3, -40};
+    const Vec3 c = levelToBody(noseUp, v);
+    const double rad = 3.14159265358979323846 / 180;
+    const double t = noseUp.pitch * rad, k = noseUp.bank * rad;
+    const double x1 = c.x * std::cos(k) + c.y * std::sin(k), y1 = -c.x * std::sin(k) + c.y * std::cos(k);
+    const Vec3 back{x1, y1 * std::cos(t) + c.z * std::sin(t), -y1 * std::sin(t) + c.z * std::cos(t)};
+    CHECK(std::abs(back.x - v.x) < 1e-9 && std::abs(back.y - v.y) < 1e-9 && std::abs(back.z - v.z) < 1e-9);
+}
+
 }  // namespace
 
 int main() {
@@ -1156,6 +1180,7 @@ int main() {
     testDirectorNotShown();
     testDirectorOutOfRing();
     testDirectorTooClose();
+    testFixedAttitude();
     testDirectorViews();
     testDirectorModeChange();
     testDirectorReplace();

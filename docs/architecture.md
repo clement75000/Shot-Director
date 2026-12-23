@@ -124,6 +124,9 @@ live (its ADR-0024):
 - A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
   aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
   roadside started past it on the A32NX and ended at once).
+- The simulator reads the camera's position in the aircraft's own axes, pitch and bank included. A
+  fixed camera's position is turned into them every frame, so it stays where it was put behind a
+  nose-up aircraft; orbits and paths ride with the aircraft.
 - When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
   take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
   way before its time.

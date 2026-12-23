@@ -57,6 +57,17 @@ Vec3 toAircraft(const Pose& pose, const WorldPoint& p) {
     };
 }
 
+// The simulator reads a 6DOF camera in the aircraft's axes, pitch and bank included, while a world
+// point is worked out level, along the heading. Nose up 10 degrees, a camera the aircraft has
+// rolled 30 m past would otherwise sit 5 m too low: under the ground, for a tailwheel aircraft.
+Vec3 levelToBody(const Pose& pose, const Vec3& v) {
+    const double t = pose.pitch * kRad;
+    const double b = pose.bank * kRad;
+    const double y = v.y * std::cos(t) - v.z * std::sin(t);  // undo the pitch
+    const double z = v.y * std::sin(t) + v.z * std::cos(t);
+    return Vec3{v.x * std::cos(b) - y * std::sin(b), v.x * std::sin(b) + y * std::cos(b), z};  // the bank
+}
+
 void lookAt(const Vec3& from, const Vec3& to, double& pitch, double& heading) {
     const double dx = to.x - from.x;
     const double dy = to.y - from.y;
@@ -220,6 +231,7 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
     const double floor = -pose.altitudeAboveGround + options_.minAboveGroundM;
     out.kind = Frame::Kind::Camera;
     out.position = Vec3{raw.x, std::max(raw.y + ground, floor), raw.z};
+    if (shot.kind == ShotKind::Fixed) out.position = levelToBody(pose, out.position);
     if (shot.look.kind == LookKind::Direction) {
         out.pitch = shot.look.pitch;
         out.heading = shot.look.heading;

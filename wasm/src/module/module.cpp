@@ -72,6 +72,8 @@ struct FrameData {
     double viewType;
     double viewIndex;
     double wingspanFt;
+    double pitchDeg;
+    double bankDeg;
 };
 struct TitleData {
     char title[256];
@@ -290,6 +292,8 @@ struct Module {
             {"CAMERA VIEW TYPE AND INDEX:0", "number"},
             {"CAMERA VIEW TYPE AND INDEX:1", "number"},
             {"WING SPAN", "feet"},
+            {"PLANE PITCH DEGREES", "degrees"},
+            {"PLANE BANK DEGREES", "degrees"},
         };
         for (const auto& v : vars) {
             check(SimConnect_AddToDataDefinition(sim, DEF_FRAME, v[0], v[1], SIMCONNECT_DATATYPE_FLOAT64), v[0]);
@@ -443,7 +447,8 @@ struct Module {
             logLine("CAMERA", "t=%.3f read %d/%d/%d (frame %lu)", context.wallSec, loggedCamera.state,
                     loggedCamera.viewType, loggedCamera.viewIndex, frames);
         }
-        const Pose pose{d.latitude, d.longitude, d.altitude, d.altitudeAboveGround, d.heading, d.groundSpeedKt};
+        const Pose pose{d.latitude,        d.longitude,      d.altitude,  d.altitudeAboveGround,
+                        d.heading,         d.groundSpeedKt,  -d.pitchDeg, -d.bankDeg};
         const bool wasPlaying = director.playing();
         director.onFrame(d.simTime, context.wallSec, pose, context.camera, commands);
         carryOut();

@@ -12,7 +12,16 @@ import {
   takeMismatch,
   type Frame,
 } from './evaluator.ts';
-import { length3, lookAt, spline, toAircraft, toWorld, wrap180, type Pose } from './geometry.ts';
+import {
+  length3,
+  levelToBody,
+  lookAt,
+  spline,
+  toAircraft,
+  toWorld,
+  wrap180,
+  type Pose,
+} from './geometry.ts';
 import { PRESETS, PRESET_BY_ID } from './presets.ts';
 import { FORMAT_VERSION, TAKE_FORMAT, type Take } from './schema.ts';
 
@@ -60,6 +69,18 @@ describe('geometry', () => {
     expect(p[0]).toBeCloseTo(12, 6);
     expect(p[1]).toBeCloseTo(5, 6);
     expect(p[2]).toBeCloseTo(-30, 6);
+  });
+
+  it('turns a level point into the axes of a pitched and banked aircraft', () => {
+    expect(levelToBody(parked, [3, -2, -30])).toEqual([3, -2, -30]);
+    // Nose up, what is behind and level is above the aircraft's own axis.
+    const behind = levelToBody({ ...parked, pitch: 10 }, [0, 0, -30]);
+    expect(behind[1]).toBeCloseTo(30 * Math.sin((10 * Math.PI) / 180), 6);
+    expect(behind[2]).toBeCloseTo(-30 * Math.cos((10 * Math.PI) / 180), 6);
+    // Right wing down, what is to the right and level is above the wing.
+    const right = levelToBody({ ...parked, bank: 90 }, [10, 0, 0]);
+    expect(right[0]).toBeCloseTo(0, 6);
+    expect(right[1]).toBeCloseTo(10, 6);
   });
 
   it('looks up at a point above and to the right', () => {
@@ -268,6 +289,20 @@ describe('createRun', () => {
       kind: 'passed',
       shot: 0,
     });
+  });
+
+  it('keeps a fixed camera above the ground behind a nose-up aircraft (XCub take-off roll)', () => {
+    const run = createRun(preset('taxi-roadside'), {});
+    const rolling = { ...parked, groundSpeedKt: 15, pitch: 10 };
+    run.frame(0, rolling);
+    const by = toWorld(rolling, [0, 0, 60]); // the camera is now 20 m behind
+    const { position } = camera(
+      run.frame(5.5, { ...rolling, latitude: by.latitude, longitude: by.longitude }),
+    );
+    // Where the simulator puts it: up in the world, from the aircraft's own up and forward axes.
+    const t = (10 * Math.PI) / 180;
+    const height = position[1] * Math.cos(t) + position[2] * Math.sin(t);
+    expect(height + parked.altitudeAboveGround).toBeCloseTo(1.6, 3);
   });
 
   it('loses the aircraft, rather than seeing it pass, when it never came by', () => {
