@@ -40,6 +40,9 @@ interface Motion {
   readonly turnDegPerSec: number;
   readonly agl: number;
   readonly climbMps: number;
+  /** Degrees, nose up and right wing down: level when absent. */
+  readonly pitch?: number;
+  readonly bank?: number;
 }
 
 const START = { latitude: 37.6188, longitude: -122.375, altitude: 4, heading: 284 } as const;
@@ -48,6 +51,7 @@ const MOTIONS = {
   parked: { groundSpeedKt: 0, turnDegPerSec: 0, agl: 3.1, climbMps: 0 },
   taxi: { groundSpeedKt: 15, turnDegPerSec: 2, agl: 3.1, climbMps: 0 },
   takeoff: { groundSpeedKt: 120, turnDegPerSec: 0, agl: 3.1, climbMps: 0 },
+  tailwheel: { groundSpeedKt: 20, turnDegPerSec: 0, agl: 2.5, climbMps: 0, pitch: 10, bank: -4 },
   cruise: { groundSpeedKt: 280, turnDegPerSec: 1.5, agl: 3000, climbMps: 5 },
 } as const satisfies Readonly<Record<string, Motion>>;
 
@@ -91,6 +95,8 @@ function poseStream(
         altitudeAboveGround: round(motion.agl + motion.climbMps * t),
         heading: round(heading),
         groundSpeedKt: motion.groundSpeedKt,
+        ...(motion.pitch === undefined ? {} : { pitch: motion.pitch }),
+        ...(motion.bank === undefined ? {} : { bank: motion.bank }),
       },
     });
   }
@@ -214,6 +220,19 @@ export function goldenCases(): GoldenCase[] {
       ),
       { aircraft: B747, minAboveGroundM: 2 },
       MOTIONS.taxi,
+    ),
+    goldenCase(
+      'nose up and banked: fixed cameras stay put, the rest rides along',
+      crafted('attitude', [
+        {
+          kind: 'fixed',
+          durationSec: 6,
+          anchor: { aheadSec: 2, side: 14, up: 2.2, aboveGround: true },
+        },
+        { kind: 'orbit', durationSec: 2, radius: 30, height: 4, fromDeg: 150, toDeg: 180 },
+      ]),
+      { aircraft: CESSNA },
+      MOTIONS.tailwheel,
     ),
     goldenCase(
       'near the engines, on a single',

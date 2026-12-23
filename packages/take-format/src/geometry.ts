@@ -29,6 +29,10 @@ export interface Pose extends WorldPoint {
   readonly heading: number;
   /** Knots. */
   readonly groundSpeedKt: number;
+  /** Degrees, nose up. Level when absent. */
+  readonly pitch?: number;
+  /** Degrees, right wing down. Level when absent. */
+  readonly bank?: number;
 }
 
 export const wrap180 = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 180;
@@ -47,7 +51,7 @@ export function toWorld(pose: Pose, [x, y, z]: Vec3): WorldPoint {
   };
 }
 
-/** A fixed world point → the aircraft frame (heading only: the camera stays level). */
+/** A fixed world point → the aircraft frame, level (heading only): see `levelToBody`. */
 export function toAircraft(pose: Pose, p: WorldPoint): Vec3 {
   const north = (p.latitude - pose.latitude) * RAD * EARTH_RADIUS_M;
   const east =
@@ -58,6 +62,19 @@ export function toAircraft(pose: Pose, p: WorldPoint): Vec3 {
     p.altitude - pose.altitude,
     east * Math.sin(h) + north * Math.cos(h),
   ];
+}
+
+/**
+ * A point in the level aircraft frame (heading only) → the aircraft's own axes, pitch and bank
+ * included, which is how the simulator reads a 6DOF camera. Nose up 10°, a camera the aircraft has
+ * rolled 30 m past would otherwise sit 5 m too low: under the ground, for a tailwheel aircraft.
+ */
+export function levelToBody(pose: Pose, [x, y, z]: Vec3): Vec3 {
+  const t = (pose.pitch ?? 0) * RAD;
+  const b = (pose.bank ?? 0) * RAD;
+  const up = y * Math.cos(t) - z * Math.sin(t); // undo the pitch
+  const forward = y * Math.sin(t) + z * Math.cos(t);
+  return [x * Math.cos(b) - up * Math.sin(b), x * Math.sin(b) + up * Math.cos(b), forward]; // the bank
 }
 
 /** Look angles from `from` towards `to`. */

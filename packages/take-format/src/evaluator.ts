@@ -5,6 +5,7 @@ import {
   lerp,
   lookAt,
   spline,
+  levelToBody,
   toAircraft,
   toWorld,
   type Pose,
@@ -400,7 +401,9 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const ground =
         shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
       const floor = -pose.altitudeAboveGround + minAbove;
-      const position: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
+      const level: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
+      // Orbits and paths ride with the aircraft; a fixed camera stays put as it pitches and banks.
+      const position = shot.kind === 'fixed' ? levelToBody(pose, level) : level;
       const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
       if (look.kind === 'direction') {
         return { kind: 'camera', shot: index, position, pitch: look.pitch, heading: look.heading };

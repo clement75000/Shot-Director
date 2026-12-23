@@ -35,6 +35,8 @@ struct Pose {
     double altitudeAboveGround = 0;  // metres
     double heading = 0;    // degrees true
     double groundSpeedKt = 0;
+    double pitch = 0;      // degrees, nose up
+    double bank = 0;       // degrees, right wing down
 };
 
 struct WorldPoint {
@@ -94,6 +96,7 @@ struct Frame {
 double wrap180(double deg);
 WorldPoint toWorld(const Pose& pose, const Vec3& p);
 Vec3 toAircraft(const Pose& pose, const WorldPoint& p);
+Vec3 levelToBody(const Pose& pose, const Vec3& v);
 void lookAt(const Vec3& from, const Vec3& to, double& pitch, double& heading);
 Vec3 spline(const std::vector<Vec3>& keys, double u);
 
