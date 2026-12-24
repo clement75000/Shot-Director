@@ -1,4 +1,4 @@
-import { createRun, fitProfileKey, type Take } from '@shot-director/take-format';
+import { createRun, fitProfileKey, type Airport, type Take } from '@shot-director/take-format';
 import type { Bridge } from './bridge.ts';
 import { aircraftPoints } from './model/shape.ts';
 import type { Command, EndReason, KeptProfile, Reply, Status } from './protocol.ts';
@@ -18,15 +18,59 @@ export interface FakeBridge extends Bridge {
   readonly files: Map<string, string>;
   /** The measurements kept (fit profiles), oldest first. */
   readonly profiles: KeptProfile[];
+  /** The airport around: none when `null`. */
+  setAirport(airport: Airport | null): void;
 }
 
 /** The eyepoint every fake aircraft has, so a shared measurement fits it when its type matches. */
 export const FAKE_EYEPOINT: readonly [number, number, number] = [0, 1.33, 15.83];
 
+/** Two of Schiphol's runways, as the module reads them (2026-12-24). */
+export const FAKE_AIRPORT: Airport = {
+  icao: 'EHAM',
+  name: 'Schiphol',
+  altitude: -3.708,
+  runways: [
+    {
+      latitude: 52.317521,
+      longitude: 4.771579,
+      heading: 86.797,
+      lengthM: 3460.11,
+      widthM: 45,
+      primary: { name: '09', thresholdM: 98.07 },
+      secondary: { name: '27', thresholdM: 0 },
+    },
+    {
+      latitude: 52.316596,
+      longitude: 4.738684,
+      heading: 183.217,
+      lengthM: 3297.79,
+      widthM: 46.96,
+      primary: { name: '18C', thresholdM: 0 },
+      secondary: { name: '36C', thresholdM: 449.29 },
+    },
+  ],
+};
+
 export const FAKE_AIRCRAFT = {
   parked: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 0, wingspanM: 35.8 },
-  taxi: { title: 'FlyByWire A320neo', onGround: true, groundSpeedKt: 14, wingspanM: 35.8 },
-  flying: { title: 'FlyByWire A320neo', onGround: false, groundSpeedKt: 260, wingspanM: 35.8 },
+  /** Lining up on runway 27. */
+  taxi: {
+    title: 'FlyByWire A320neo',
+    onGround: true,
+    groundSpeedKt: 14,
+    wingspanM: 35.8,
+    position: { latitude: 52.3184, longitude: 4.796, altitude: -0.6 },
+  },
+  /** On final for runway 18C, 2 km out. */
+  flying: {
+    title: 'FlyByWire A320neo',
+    onGround: false,
+    groundSpeedKt: 260,
+    wingspanM: 35.8,
+    position: { latitude: 52.3494, longitude: 4.7417, altitude: 105 },
+    headingDeg: 183,
+  },
   /** As the module reads the FlyByWire A32NX parked (2026-12-13), before it is measured. */
   a32nx: {
     title: 'FlyByWire A320neo',
@@ -104,6 +148,14 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
   let playing: { take: Take; startedAt: number; durationSec: number; scale: number } | null = null;
   let id = 0;
   let seq = 0;
+  let airport: Airport | null = FAKE_AIRPORT;
+  /** Questions the simulator answers later: pending the first time, as with the real module. */
+  const asked = new Set<string>();
+  const pending = (question: string): boolean => {
+    if (asked.has(question)) return false;
+    asked.add(question);
+    return true;
+  };
   const files = new Map<string, string>();
   const profiles: KeptProfile[] = [];
   /** The aircraft as the module estimates it, before any measurement. */
@@ -278,6 +330,17 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
         }
         case 'profiles':
           return Promise.resolve({ ...reply(true), profiles: [...profiles] });
+        case 'airport':
+          if (!status.aircraft) return Promise.resolve(reply(false, 'Load a flight first.'));
+          return Promise.resolve(
+            pending('airport') ? { ...reply(true), pending: true } : { ...reply(true), airport },
+          );
+        case 'ground':
+          return Promise.resolve(
+            pending(JSON.stringify(command.points))
+              ? { ...reply(true), pending: true }
+              : { ...reply(true), ground: command.points.map(() => -3.71) },
+          );
         case 'inbox': {
           const inbox = [...files.entries()]
             .filter(([path]) => /^Inbox\/[^/]+\.(sdtake|sdpack|sdfit|sdviews)$/i.test(path))
@@ -305,6 +368,10 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
       status = { ...status, sim: { connected } };
       if (!connected) end('error');
       publish();
+    },
+    setAirport(next) {
+      airport = next;
+      asked.clear();
     },
     pickView() {
       end('viewPicked');

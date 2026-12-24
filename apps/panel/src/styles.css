@@ -628,6 +628,38 @@ input:focus-visible {
   display: inline-flex;
 }
 
+/* ---- airport spots */
+.sd-spots-open {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-bottom: var(--sd-space-2);
+  text-align: left;
+}
+.sd-spots-open-text {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.sd-spots-airport {
+  display: flex;
+  align-items: center;
+  margin: 0 0 var(--sd-space-1);
+}
+.sd-spots-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sd-spots-note {
+  margin: 0 0 var(--sd-space-3);
+}
+/* A runway's name is short: its card doesn't fold it away. */
+.sd-spots .sd-card-title {
+  white-space: nowrap;
+}
+
 /* ---- import */
 .sd-import {
   flex: 0 0 auto;

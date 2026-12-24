@@ -1,7 +1,7 @@
 import { PRESET_BY_ID, fitFile, serializeDocument } from '@shot-director/take-format';
 import { render } from 'preact';
 import { App } from '../components/App.tsx';
-import { FAKE_AIRCRAFT, createFakeBridge } from '../fake-bridge.ts';
+import { FAKE_AIRCRAFT, FAKE_AIRPORT, createFakeBridge } from '../fake-bridge.ts';
 import { browserStore } from '../storage.ts';
 
 /**
@@ -71,6 +71,18 @@ function Controls() {
       'Pick a view',
       () => {
         bridge.pickView();
+      },
+    ],
+    [
+      'No airport',
+      () => {
+        bridge.setAirport(null);
+      },
+    ],
+    [
+      'Schiphol',
+      () => {
+        bridge.setAirport(FAKE_AIRPORT);
       },
     ],
     // The work folder (Settings, Import Inbox files): what a player would drop in Inbox.

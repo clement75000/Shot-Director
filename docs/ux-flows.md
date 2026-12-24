@@ -10,6 +10,7 @@ already does.
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
 │ [Fits now 4][All 15] ▯▯Cut [−] 6 s [+]│  ← hold time only when a take listed holds
+│ [Airport spots  Cameras beside… ›]  │
 │ ON THE GROUND                       │
 │ ▶ Gate orbit  (Playing)        0:20 │  ← lengths in one column at the right
 │   A slow full turn around…          │
@@ -328,6 +329,33 @@ tail. So a measurement can be shared like a take:
   measured" when it is the aircraft flown now; "for when you fly it" otherwise; and when it is
   the same type but measured with another eyepoint (another version of the aircraft), that it
   doesn't apply and the player should measure their own.
+
+## Airport spots ✓
+
+```
+│ [←] Airport spots                   │
+│ Schiphol (EHAM)                     │
+│ A spot plays while you are within   │
+│ 400 m of it. Beyond 55 m the        │
+│ simulator draws a simpler aircraft. │
+│ ┌ Runway 09 / 27 ─────────────── ⌄ ┐│
+│ │ ▷ 09 threshold                   ││  ← greyed, with the reason
+│ │   Too far: 3.4 km from the camera││
+│ │ ▶ 09 departure end          82 m ││
+│ │ ▶ 27 threshold (Playing)   131 m ││
+│ └──────────────────────────────────┘│
+│ ┌ Runway 18C / 36C ─── 3.6 km away ›│
+```
+
+1. **Airport spots**, above the library's list, opens the page. It finds the airport around by itself:
+   nothing to place, name or save.
+2. One card per runway: first and open, the one the aircraft is on or lined up with; the others folded, with their distance. The order is
+   the one from when the airport was found, so rows don't move under the hand; the distances do change.
+3. Three spots for each way a runway is used: **threshold** (landings come over it), **touchdown** and
+   **departure end** (take-offs climb past). All look at the aircraft from 3 m above the ground.
+4. ▶ plays a spot like any take. It ends when the aircraft leaves the range, and the view comes back.
+5. When there is nothing to list, the page says why: no simulator, no flight, or no airport within 10 km.
+   A spot whose ground could not be measured stays greyed, and is tried again every 10 s.
 
 ## Direct (Phase 4)
 

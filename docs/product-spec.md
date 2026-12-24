@@ -19,8 +19,10 @@ nothing should need a manual.
 - **Take**: one camera move, made of shots (see [take-format.md](take-format.md)). Version 1 has
   orbit, path, fixed-in-the-world and the aircraft's own views. Later versions add more anchors:
   - _aircraft-rigid_, where the camera rolls with the aircraft (wing cam, cockpit shake);
-  - _world_, at a lat/lon/alt, for airport spots such as a tower cam or a threshold cam, shared
-    per ICAO.
+  - _world_, at a lat/lon/alt.
+- **Airport spot**: a camera beside a runway, worked out from the simulator's airport data for whatever
+  airport is around: over the threshold, at the touchdown and past the departure end, for each way a
+  runway is used. Nothing to place or share.
 - **Look**: at a point of the aircraft (optionally leading it along the track), or in a fixed
   direction. Later: follow the path tangent and roll. No FOV keys: MSFS 2020 can't
   set the zoom (spike S5, ADR-0006).

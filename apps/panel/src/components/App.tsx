@@ -54,6 +54,7 @@ import { SettingsView, type FolderList } from './SettingsView.tsx';
 import { ShapeView } from './ShapeView.tsx';
 import { StatusHeader } from './StatusHeader.tsx';
 import { SequenceView } from './SequenceView.tsx';
+import { SpotsView } from './SpotsView.tsx';
 import { TakeList } from './TakeList.tsx';
 import { ViewsView } from './ViewsView.tsx';
 import { ActionIcon } from './Icons.tsx';
@@ -84,6 +85,7 @@ type Screen =
   | { readonly kind: 'views' }
   | { readonly kind: 'sequence'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'exchange' }
+  | { readonly kind: 'spots' }
   | { readonly kind: 'pack' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
@@ -389,6 +391,17 @@ export function App({ bridge, store, now = Date.now }: Props) {
             setScreen({ kind: 'library' });
           }}
         />
+      ) : screen.kind === 'spots' ? (
+        <SpotsView
+          bridge={bridge}
+          status={silent ? null : status}
+          ringM={ringM}
+          startingId={startingId}
+          onPlay={playTake}
+          onClose={() => {
+            goTo({ kind: 'library' });
+          }}
+        />
       ) : screen.kind === 'pack' ? (
         <PackView
           entries={entries.filter((e) => e.source !== 'preset')}
@@ -500,6 +513,19 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onOnlyPlayable={setOnlyPlayable}
             onHold={setHoldSec}
           />
+          <button
+            type="button"
+            class="sd-btn sd-btn--secondary sd-spots-open"
+            aria-label="Airport spots"
+            onClick={() => {
+              goTo({ kind: 'spots' });
+            }}
+          >
+            <ActionIcon kind="runway" />
+            <span class="sd-spots-open-text">Airport spots</span>
+            <span class="sd-card-summary">Cameras beside the runways</span>
+            <span class="sd-chevron" aria-hidden="true" />
+          </button>
           <TakeList
             entries={listedEntries}
             status={status}

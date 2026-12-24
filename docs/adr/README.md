@@ -13,3 +13,4 @@ and its consequences. A spike that fails gets an ADR for the fallback it takes.
 | [0006](0006-no-fov-in-msfs-2020.md)              | No field of view in takes: MSFS 2020 can't set the zoom (spike S5)                      |
 | [0007](0007-keyframes-from-our-own-camera.md)    | Keyframes come from Shot Director's own camera, not the drone (spike S6)                |
 | [0008](0008-rigid-by-default-level-by-choice.md) | Cameras ride with the aircraft unless a take asks for level; world cameras: own range   |
+| [0009](0009-spots-measure-the-ground.md)         | Airport spots measure the ground: the airport data's altitudes are wrong (spike S16)    |

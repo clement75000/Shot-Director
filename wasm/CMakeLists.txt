@@ -18,6 +18,7 @@ add_library(sd_core STATIC
   src/core/director.cpp
   src/core/controller.cpp
   src/core/aircraft.cpp
+  src/core/airport.cpp
   src/core/files.cpp
   src/core/fit_profiles.cpp
 )

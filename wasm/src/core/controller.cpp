@@ -1,6 +1,7 @@
 #include "controller.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace sd {
 
@@ -21,6 +22,14 @@ std::string reply(int id, bool ok, const std::string& error) {
     w.beginObject().kv("id", id).kv("ok", ok);
     if (!ok) w.kv("error", error);
     w.endObject();
+    return out;
+}
+
+/** The simulator has been asked: the panel sends the same command again in a moment. */
+std::string pendingReply(int id) {
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).kv("pending", true).endObject();
     return out;
 }
 
@@ -167,6 +176,58 @@ std::string Controller::listFolder(int id) {
     return out;
 }
 
+std::string Controller::airport(int id, const Context& context) {
+    if (!context.simConnected || !context.aircraft.known) return reply(id, false, "Load a flight first.");
+    const AirportFinder::State state = airports_.look(context.aircraft.position, context.wallSec);
+    if (state == AirportFinder::State::Pending) return pendingReply(id);
+    if (state == AirportFinder::State::Failed) return reply(id, false, "The simulator did not give its airports.");
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).key("airport");
+    if (state == AirportFinder::State::None) {
+        w.null().endObject();
+        return out;
+    }
+    const Airport& a = airports_.airport();
+    w.beginObject().kv("icao", a.icao).kv("name", a.name).kv("altitude", a.altitude).key("runways").beginArray();
+    for (const Runway& r : a.runways) {
+        const auto end = [&w](const char* key, const RunwayEnd& e) {
+            w.key(key).beginObject().kv("name", e.name).kv("thresholdM", e.thresholdM).endObject();
+        };
+        w.beginObject().key("latitude").coordinate(r.latitude).key("longitude").coordinate(r.longitude);
+        w.kv("heading", r.heading).kv("lengthM", r.lengthM).kv("widthM", r.widthM);
+        end("primary", r.primary);
+        end("secondary", r.secondary);
+        w.endObject();
+    }
+    w.endArray().endObject().endObject();
+    return out;
+}
+
+std::string Controller::groundHeights(int id, const JsonValue& cmd, const Context& context) {
+    if (!context.simConnected || !context.aircraft.known) return reply(id, false, "Load a flight first.");
+    const JsonValue* list = cmd.get("points");
+    if (!list || !list->isArray() || list->items().empty() || list->items().size() > kMaxGroundPoints) {
+        return reply(id, false, "Give 1 to " + std::to_string(kMaxGroundPoints) + " places.");
+    }
+    std::vector<GroundPoint> points;
+    for (const JsonValue& p : list->items()) {
+        const std::vector<JsonValue>& c = p.items();
+        if (c.size() != 2 || !c[0].isNumber() || !c[1].isNumber() || std::fabs(c[0].asNumber()) > 90 ||
+            std::fabs(c[1].asNumber()) > 180) {
+            return reply(id, false, "Each place is a latitude and a longitude, in degrees.");
+        }
+        points.push_back(GroundPoint{c[0].asNumber(), c[1].asNumber()});
+    }
+    if (!ground_.measure(points, context.wallSec)) return pendingReply(id);
+    std::string out;
+    JsonWriter w(out);
+    w.beginObject().kv("id", id).kv("ok", true).key("ground").beginArray();
+    for (const double metres : ground_.heights()) w.value(metres);  // null where the simulator gave none
+    w.endArray().endObject();
+    return out;
+}
+
 std::string Controller::handle(const char* json, size_t length, const Context& context, bool& statusChanged) {
     statusChanged = false;
     // CommBus payloads are C strings: stop at the first NUL.
@@ -249,6 +310,8 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
     if (op == "folder") return listFolder(id);
     if (op == "fit") return fit(id, cmd, context, statusChanged);
     if (op == "profiles") return listProfiles(id);
+    if (op == "airport") return airport(id, context);
+    if (op == "ground") return groundHeights(id, cmd, context);
     return reply(id, false, "Unknown command: " + op);
 }
 
@@ -265,6 +328,15 @@ std::string Controller::statusJson(const Context& context) const {
             .kv("model", aircraftModel(context.aircraft.model))
             .kv("onGround", context.aircraft.onGround)
             .kv("groundSpeedKt", context.aircraft.groundSpeedKt)
+            .key("position")
+            .beginObject()
+            .key("latitude")
+            .coordinate(context.aircraft.position.latitude)
+            .key("longitude")
+            .coordinate(context.aircraft.position.longitude)
+            .kv("altitude", context.aircraft.position.altitude)
+            .endObject()
+            .kv("headingDeg", context.aircraft.heading)
             .kv("wingspanM", context.aircraft.wingspanM)
             .kv("lengthM", fitted.shape.lengthM);
         if (fitted.shape.hasNose) w.kv("noseM", fitted.shape.noseM);

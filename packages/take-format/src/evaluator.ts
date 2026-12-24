@@ -235,7 +235,7 @@ export function takeMismatch(
 }
 
 /** A distance for the player: `850 m`, `2.4 km`. */
-const distanceText = (metres: number): string =>
+export const distanceText = (metres: number): string =>
   metres < 999.5 ? `${metres.toFixed(0)} m` : `${(metres / 1000).toFixed(1)} km`;
 
 const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [

@@ -212,25 +212,35 @@ runways.
 
 **Fallback.** The panel's own airport listener.
 
+## S16: the ground's height at a runway
+
+**Steps.** Compare the altitude and slope of the airport data with `GROUND ALTITUDE` along runways, read
+under the aircraft. Then read it from a small object put there instead.
+
+**Pass.** The camera's height above the ground is known to about a metre.
+
+**Fallback.** Cameras well above the ground, or no spots.
+
 ## Results
 
-| Spike                    | 2020                     | 2024           | Notes                                                                     |
-| ------------------------ | ------------------------ | -------------- | ------------------------------------------------------------------------- |
-| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     | ✓ 2026-12-20   | Gate orbit to the end, Stop, replace; driven over client data             |
-| S2 CommBus               | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Status under a second after opening; Play, Stop and notices within 0.15 s |
-| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
-| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both       |
-| S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
-| S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007            |
-| S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop           |
-| S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take            |
-| S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim    |
-| S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session      |
-| S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user          |
-| S12 other camera add-ons |                          |                |                                                                           |
-| S13 camera angles        | ✓ 2026-12-24 (XCub)      |                | Position and angles are in the aircraft's axes; bank has the other sign   |
-| S14 far cameras          | partly, 2026-12-24       |                | Holds to 2 km; a light aircraft is a dot by 500 m; judder in fast passes  |
-| S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level |
+| Spike                    | 2020                     | 2024           | Notes                                                                         |
+| ------------------------ | ------------------------ | -------------- | ----------------------------------------------------------------------------- |
+| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     | ✓ 2026-12-20   | Gate orbit to the end, Stop, replace; driven over client data                 |
+| S2 CommBus               | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Status under a second after opening; Play, Stop and notices within 0.15 s     |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Closed, reopened and undocked during Walk-around; Stop from the undocked      |
+| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both           |
+| S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)          |
+| S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007                |
+| S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop               |
+| S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take                |
+| S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim        |
+| S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session          |
+| S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user              |
+| S12 other camera add-ons |                          |                |                                                                               |
+| S13 camera angles        | ✓ 2026-12-24 (XCub)      |                | Position and angles are in the aircraft's axes; bank has the other sign       |
+| S14 far cameras          | partly, 2026-12-24       |                | Holds to 2 km; a light aircraft is a dot by 500 m; judder in fast passes      |
+| S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level     |
+| S16 ground height        | ✓ 2026-12-24             |                | Runway altitudes are wrong by up to 52 m; an unseen object reads it. ADR-0009 |
 
 **S13 in MSFS 2020, 2026-12-24 (XCub at Amsterdam, frozen 10° nose up in a 25° right bank).** Judged
 on screenshots:
@@ -266,6 +276,18 @@ on screenshots:
   nearest threshold is 435 m to 1.8 km away, where S14 shows a dot.
 - Moving the aircraft (`Initial Position`) clears the module's aircraft for about a second: a take
   sent at once is refused with "Load a flight first."
+
+**S16 in MSFS 2020, 2026-12-24.** The airport data can't place a camera; an object can:
+
+- `SLOPE` is in degrees and rises along the primary heading (Aspen: 1.145°, 49 m over 2,440 m).
+- `ALTITUDE` has no fixed meaning. It is the primary end's at Aspen and the middle's at Courchevel. At
+  Madrid one end's ground is 17 m above it, at one of Seattle's runways 32 to 52 m below. The
+  airport's `START` records repeat it, the same at both ends.
+- `SimConnect_AICreateSimulatedObject` with the stock `VfxSpawner` (an empty model) on the ground, then
+  `GROUND ALTITUDE` from it: within 2 cm of the aircraft's own reading at 5 places in Madrid. 16 objects
+  were made and read in 0.08 s, and gave the same heights (to 0.2 m) with the aircraft 0.5, 3, 8 and
+  15 km away.
+- Where the terrain is not loaded yet, just after the aircraft is moved, the height reads 0.
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
 

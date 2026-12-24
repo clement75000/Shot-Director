@@ -271,7 +271,8 @@ metres above mean sea level (−500…30 000). `rangeM` (20–1000 m) is how far
 - once the aircraft has been in range and leaves it, the shot is over and the take ends;
 - a take that starts with a world shot is refused while the aircraft is out of range.
 
-The player can't know the ground's height there, so nothing keeps this camera above it.
+Only the ground under the aircraft is known while a take plays, so nothing keeps this camera above it.
+The panel's Airport spots measure it beforehand (ADR-0009).
 
 ### `view`
 
