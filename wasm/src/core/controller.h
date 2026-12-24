@@ -25,6 +25,7 @@ struct AircraftInfo {
     std::string model;  // ATC MODEL: the aircraft type, e.g. A20N
     bool onGround = true;
     double groundSpeedKt = 0;
+    WorldPoint position;   // read with the two above
     double wingspanM = 0;  // 0: the aircraft does not say
     AircraftShape shape;   // estimated (aircraft.h)
     bool hasEyepoint = false;

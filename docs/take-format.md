@@ -1,4 +1,4 @@
-# Take format, version 5
+# Take format, version 6
 
 This is the public contract for Shot Director files. Other tools can read and write these files:
 Remote Cockpit will, and so can anything else that follows this page. The reference
@@ -78,22 +78,35 @@ and put `SD1.` in front.
 ## Coordinates
 
 Positions are **metres in the aircraft frame**, measured from the aircraft's reference point:
-**x** right, **y** up, **z** forward. The frame follows the aircraft's position and heading but
-stays level: the camera does not roll or pitch with the aircraft (version 5 has only this
-anchor).
+**x** right, **y** up, **z** forward. How the camera is attached to the aircraft depends on the
+shot:
+
+| Shot                                 | Camera                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| `orbit`, `path`                      | **Rigid**: in the aircraft's own axes. It pitches and banks along, so the |
+|                                      | aircraft stays still in the picture and the horizon tilts.                |
+| `orbit`, `path` with `"level": true` | **Level** (version 6): follows the position and heading only. x and z are |
+|                                      | horizontal, y is vertical, and the horizon stays straight.                |
+| `path` with `fromGround`             | Level, with heights from the ground.                                      |
+| `fixed`, `world`                     | Stays put in the world, with a straight horizon.                          |
+
+Look targets are points of the aircraft in every case: a level camera follows its nose as it
+pitches up. (With `fromGround`, a target's height is measured from the ground, so it is a level
+point.) On an aircraft that is level itself, rigid and level are the same.
 
 Angles are in degrees:
 
 - Orbit angles: 0° is ahead of the nose, 90° the right wing, 180° behind.
 - Look directions: pitch is positive up, and heading is relative to the aircraft's heading,
-  positive to the right.
+  positive to the right. For a `world` shot, heading is in degrees **true**. Like positions, they
+  are in the aircraft's own axes for a rigid shot, and from the horizon otherwise.
 
 ## Take
 
 ```jsonc
 {
   "format": "shot-director/take",
-  "version": 5,
+  "version": 6,
   "id": "gate-orbit", // [a-z0-9][a-z0-9-]*, ≤ 64
   "title": "Gate orbit", // 1–60, trimmed
   "description": "…", // optional, ≤ 280
@@ -148,7 +161,8 @@ These parts don't scale:
 
 - **heights of `fromGround` paths**: eye height stays eye height;
 - **heights of `aboveGround` anchors**;
-- **look directions**.
+- **look directions**;
+- **the place of a `world` shot**.
 
 Look targets do scale.
 
@@ -193,7 +207,8 @@ Every shot has `durationSec` (0.5–600). Camera shots also take:
 ```
 
 A circular arc around the aircraft. `radius` is 0–2000 m. `fromDeg` and `toDeg` are −1080…1080,
-so several turns are allowed.
+so several turns are allowed. `"level": true` keeps the horizon straight (see "Coordinates"); leave
+it out otherwise, as `false` is refused.
 
 ### `path`
 
@@ -212,7 +227,8 @@ so several turns are allowed.
 A smooth Catmull-Rom spline through 2–64 keys that move with the aircraft, timed evenly. With
 `fromGround`, the y of the keys and of the look target is measured from the ground under the
 aircraft, which is what a walk-around needs. With `"near": "engine1"` (version 3), the keys and
-the look target fit around that engine (see "Points of interest").
+the look target fit around that engine (see "Points of interest"). A path takes `"level": true` like
+an orbit.
 
 ### `fixed`
 
@@ -233,6 +249,28 @@ when the shot starts:
 
 The shot ends early once the aircraft is further away than the player's LOD distance (55 m by
 default), because beyond it the simulator shows a coarser model.
+
+### `world`
+
+```json
+{
+  "kind": "world",
+  "durationSec": 60,
+  "at": { "latitude": 52.31665, "longitude": 4.79638, "altitude": -0.5 },
+  "rangeM": 400,
+  "look": { "kind": "target", "point": [0, 0, 0] }
+}
+```
+
+A camera at a place in the world (version 6), such as the side of a runway. `at` is in degrees and
+metres above mean sea level (−500…30 000). `rangeM` (20–1000 m) is how far the aircraft may be:
+
+- the shot plays while the aircraft is within it, whatever the player's LOD distance. Beyond that
+  distance the simulator shows a coarser model;
+- once the aircraft has been in range and leaves it, the shot is over and the take ends;
+- a take that starts with a world shot is refused while the aircraft is out of range.
+
+The player can't know the ground's height there, so nothing keeps this camera above it.
 
 ### `view`
 
@@ -273,7 +311,8 @@ camera standing in, placed from the aircraft's size. A view without a role is pl
 
 These are not part of the file, but every player applies them:
 
-- The camera never goes below **1.5 m above the ground**.
+- The camera never goes below **1.5 m above the ground** under the aircraft (a `world` camera stays
+  where its take puts it).
 - The heading sent to the simulator stays within −180…180, and pitch within ±89.
 - A take ends when the player picks another view; that view is kept.
 - **Stop** gives back the view from before the take.
@@ -283,7 +322,7 @@ These are not part of the file, but every player applies them:
 ```jsonc
 {
   "format": "shot-director/pack",
-  "version": 5,
+  "version": 6,
   "title": "Airline video pack",
   "author": "…",
   "description": "…",
@@ -377,6 +416,7 @@ A change that an older reader would misread needs a new version and a migration.
 | 3       | `fit.points` (the engines) and a path's `near`. Version 2 files read as they are.          |
 | 4       | A view's `role`. Version 3 files read as they are.                                         |
 | 5       | The gear in `fit.points` and `near`. Version 4 files read as they are.                     |
+| 6       | `level` on orbits and paths, and the `world` shot. Version 5 files read as they are.       |
 
 Fit profiles files (`shot-director/fit`) and view maps files (`shot-director/views`) are numbered
 on their own: version 1 is the first.
@@ -385,4 +425,6 @@ on their own: version 1 is the first.
 
 `wasm/tests/golden/vectors.json` is generated by `pnpm golden` from the TypeScript evaluator. It
 holds every preset and some edge cases, each with an aircraft pose stream and the expected camera
-frames. Any implementation can check itself against it, with a tolerance of 0.001 m or degrees.
+frames. A frame's position, `pitch`, `heading` and `bank` are in the aircraft's own axes, turned by
+heading, then pitch, then bank (right side down). Any implementation can check itself against it,
+with a tolerance of 0.001 m or degrees.

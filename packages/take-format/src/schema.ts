@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 /**
- * The take file format, version 5 (docs/take-format.md is the public specification). Files are
+ * The take file format, version 6 (docs/take-format.md is the public specification). Files are
  * UTF-8 JSON: a single take (`.sdtake`), a pack of takes (`.sdpack`), fit profiles (`.sdfit`) or
  * view maps (`.sdviews`). Every limit below is part
  * of the contract: the WASM runtime (`wasm/src/core/take.cpp`) checks the same ones.
@@ -11,7 +11,7 @@ import * as z from 'zod/mini';
  */
 export const TAKE_FORMAT = 'shot-director/take';
 export const PACK_FORMAT = 'shot-director/pack';
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 /** Fit profiles (`.sdfit`): aircraft as players measured them. Versioned on their own. */
 export const FIT_FORMAT = 'shot-director/fit';
 export const FIT_FORMAT_VERSION = 1;
@@ -33,6 +33,12 @@ export const LIMITS = {
   shotMaxSec: 600,
   /** Any coordinate, radius or anchor distance, in metres. */
   maxCoordinateM: 2000,
+  /** How far a `world` camera may keep the aircraft, in metres. */
+  worldRangeMinM: 20,
+  worldRangeMaxM: 1000,
+  /** A `world` camera's altitude, metres above mean sea level. */
+  worldAltitudeMinM: -500,
+  worldAltitudeMaxM: 30_000,
   holdMinSec: 2,
   holdMaxSec: 30,
   /** Aircraft a take can be bound to, and the length of each type code. */
@@ -85,7 +91,7 @@ export const lookSchema = z.discriminatedUnion('kind', [
     leadSec: z.optional(between(0, 30)),
   }),
   z.strictObject({
-    /** A fixed direction relative to the aircraft's heading (degrees). */
+    /** A fixed direction (degrees): heading from the aircraft's, or true for a `world` shot. */
     kind: z.literal('direction'),
     pitch: between(-89, 89),
     heading: between(-180, 180),
@@ -99,6 +105,13 @@ const shotBase = {
   ease: z.optional(easeSchema),
   look: z.optional(lookSchema),
 };
+
+/**
+ * How a moving camera is attached (version 6). Absent: to the aircraft's own axes, so it pitches and
+ * banks along and the aircraft stays still in the picture. `true`: it follows the position and
+ * heading only, and the horizon stays straight.
+ */
+const levelSchema = z.optional(z.literal(true));
 
 export const cameraViewTypeSchema = z.enum([
   'pilot',
@@ -139,6 +152,7 @@ export const shotSchema = z.discriminatedUnion('kind', [
     height: metres,
     fromDeg: between(-1080, 1080),
     toDeg: between(-1080, 1080),
+    level: levelSchema,
   }),
   z.strictObject({
     /** A smooth spline (Catmull-Rom) through keys that move with the aircraft, evenly timed. */
@@ -147,6 +161,7 @@ export const shotSchema = z.discriminatedUnion('kind', [
     keys: z.array(vec3Schema).check(z.minLength(2), z.maxLength(LIMITS.keysPerPath)),
     /** Heights (keys and target) are taken from the ground under the aircraft (a walk-around). */
     fromGround: z.optional(z.boolean()),
+    level: levelSchema,
     /**
      * The keys and the look target are about this point of interest: on another aircraft they
      * keep their offset from it (scaled like the rest of the take), when both aircraft have it.
@@ -168,6 +183,21 @@ export const shotSchema = z.discriminatedUnion('kind', [
       up: metres,
       aboveGround: z.boolean(),
     }),
+  }),
+  z.strictObject({
+    /**
+     * A camera at a place in the world (version 6): beside a runway, for instance. It plays while the
+     * aircraft is within `rangeM` of it, and ends once the aircraft has left.
+     */
+    kind: z.literal('world'),
+    ...shotBase,
+    at: z.strictObject({
+      latitude: between(-90, 90),
+      longitude: between(-180, 180),
+      /** Metres above mean sea level. */
+      altitude: between(LIMITS.worldAltitudeMinM, LIMITS.worldAltitudeMaxM),
+    }),
+    rangeM: between(LIMITS.worldRangeMinM, LIMITS.worldRangeMaxM),
   }),
   z.strictObject({
     /** One of the aircraft's own views (seat, instrument, fixed camera…), held for the shot. */

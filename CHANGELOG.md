@@ -7,6 +7,10 @@ workflow publishes the section whose heading matches the tag.
 
 ### Added
 
+- Take format v6: an orbit or a path can ask for `level`, a straight horizon while the aircraft
+  pitches and banks, and a `world` shot puts a camera at a place in the world, with a range of its
+  own. The panel doesn't offer them yet; takes that use them play. Version 5 files read as they are;
+  takes saved or shared from this version need it to be read.
 - The landing gear is a point of interest (take format v5: `gearNose`, `gearLeft`, `gearRight`), so a
   shot near a wheel finds it on any aircraft: from the files of MSFS 2020's own aircraft, estimated
   for others. Version 4 files read as they are; takes shared from this version need it to be read.
@@ -14,6 +18,12 @@ workflow publishes the section whose heading matches the tag.
   such as Sim Pilot to list.
 - Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
   Main gear takes now follow the flown aircraft's wheels.
+
+### Fixed
+
+- Fixed cameras such as Taxi roadside keep a straight horizon when the aircraft is nose up or banked.
+- Walk-around stays at eye height around a parked tailwheel aircraft, instead of going under the
+  ground behind it.
 
 ## [0.1.1] - 2026-12-20
 

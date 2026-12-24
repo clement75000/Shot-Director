@@ -13,7 +13,8 @@ import type { Take } from './schema.ts';
  * Where a take puts the camera, worked out ahead of time for the panel's vector previews and its
  * guards. It runs the reference evaluator against an aircraft flying straight and level, so what
  * the preview draws is what the module will do (fixed cameras included: the aircraft moves past
- * them at the preview's ground speed).
+ * them at the preview's ground speed). World shots are left out: where the aircraft will be from
+ * them isn't known ahead of time.
  */
 export interface PreviewOptions {
   /** The aircraft flown now (the take adapts to it). */
@@ -104,12 +105,13 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
     // The last sample sits just before the end: at the end itself the take is over.
     const t = Math.min(i * step, durationSec - 1e-6);
     const frame = run.frame(t, straightPose(t, speed, aboveGround));
-    if (!frame || frame.kind === 'tooClose' || frame.kind === 'passed') {
+    const world = frame !== null && take.shots[frame.shot]?.kind === 'world';
+    if (!world && (!frame || frame.kind === 'tooClose' || frame.kind === 'passed')) {
       endsAtSec = t;
       endsBecause = frame ? frame.kind : 'ring';
       break;
     }
-    if (frame.kind === 'camera') {
+    if (frame.kind === 'camera' && !world) {
       const points = byShot.get(frame.shot) ?? [];
       points.push(frame.position);
       byShot.set(frame.shot, points);

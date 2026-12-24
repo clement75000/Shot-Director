@@ -71,8 +71,41 @@ describe('parseDocument', () => {
     const v4 = { ...first, version: 4 };
     expect(parseDocumentValue(v4)).toEqual({ ok: true, value: { kind: 'take', take: first } });
     const points = { gearNose: [0, -2.9, 12.3], gearLeft: [-4.25, -3, -0.2] };
-    const v5 = { ...first, fit: { ...first.fit, points } };
-    expect(parseDocumentValue(v5)).toEqual({ ok: true, value: { kind: 'take', take: v5 } });
+    const v5 = { ...first, version: 5, fit: { ...first.fit, points } };
+    expect(parseDocumentValue(v5)).toEqual({
+      ok: true,
+      value: { kind: 'take', take: { ...v5, version: 6 } },
+    });
+  });
+
+  it('reads the level cameras and world cameras of version 6', () => {
+    const world = {
+      kind: 'world',
+      durationSec: 30,
+      at: { latitude: 52.3, longitude: 4.77, altitude: -3 },
+      rangeM: 400,
+    };
+    const v6 = {
+      ...first,
+      shots: [
+        {
+          kind: 'orbit',
+          durationSec: 9,
+          radius: 30,
+          height: 4,
+          fromDeg: 0,
+          toDeg: 90,
+          level: true,
+        },
+        world,
+      ],
+    };
+    expect(parseDocumentValue(v6)).toEqual({ ok: true, value: { kind: 'take', take: v6 } });
+    const refused = (shot: object) => parseDocumentValue({ ...first, shots: [shot] }).ok;
+    expect(refused({ ...world, rangeM: 1500 })).toBe(false);
+    expect(refused({ ...world, rangeM: 5 })).toBe(false);
+    expect(refused({ ...world, at: { ...world.at, latitude: 91 } })).toBe(false);
+    expect(refused({ ...world, level: true })).toBe(false);
   });
 
   it('says what is wrong in plain words', () => {

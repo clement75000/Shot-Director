@@ -25,7 +25,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Monorepo, CI (lint, typecheck, tests, golden vectors, native C++ tests with sanitizers and
   clang 17), the WASM build, the `dev-build` prerelease, the Release and installer-notify
   workflows.
-- ✅ Take format with migrations (now v5: `fit.noseM`, points of interest, view roles, the gear), `.sdtake` / `.sdpack`, `SD1.` share
+- ✅ Take format with migrations (now v6: `fit.noseM`, points of interest, view roles, the gear, level and world cameras), `.sdtake` / `.sdpack`, `SD1.` share
   codes, 20 built-in takes (CC0).
 - ✅ WASM module: 6DOF moves and the aircraft's own views every frame, Stop gives the view back,
   client data API for external apps. (Picking a view would end the take, but MSFS 2020 ignores

@@ -207,5 +207,7 @@ export function endMessage(reason: EndReason, message?: string): string | null {
       return 'Ended early: the aircraft went past the LOD ring. You can set the ring in Shape.';
     case 'tooClose':
       return 'Ended early: the aircraft came up to the camera, which would have gone inside it.';
+    case 'outOfRange':
+      return 'Ended early: the aircraft was too far from the camera.';
   }
 }

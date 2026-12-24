@@ -124,15 +124,21 @@ live (its ADR-0024):
 - A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
   aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
   roadside started past it on the A32NX and ended at once).
-- The simulator reads the camera's position in the aircraft's own axes, pitch and bank included. A
-  fixed camera's position is turned into them every frame, so it stays where it was put behind a
-  nose-up aircraft; orbits and paths ride with the aircraft.
+- The simulator reads the camera's position and angles in the aircraft's own axes, pitch and bank
+  included (spike S13). Orbits and paths ride with the aircraft unless the take asks for `level`.
+  Level, fixed, world and walk-around cameras are worked out level, then turned into those axes every
+  frame, so they keep a straight horizon and stay where they were put behind a nose-up aircraft
+  (ADR-0008). The simulator's bank is positive to the left, so the module sends the evaluator's
+  negated.
+- A world camera plays while the aircraft is within its own range. When the aircraft leaves it, the
+  take ends as `finished`; when it starts outside, `outOfRange`. A take whose first shot is out of
+  range is refused before the camera moves.
 - When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
   take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
   way before its time.
 - When a fixed camera loses the aircraft at the LOD ring otherwise (it starts out there, or the
   aircraft turns away before reaching it), the take ends and the view comes back (`outOfRing`).
-- When the aircraft comes up to a fixed camera (within 1 m of its fuselage, wings or tailplane,
+- When the aircraft comes up to a fixed or world camera (within 1 m of its fuselage, wings or tailplane,
   as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
   2020: turning while taxiing brought the roadside camera under the engine.
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
@@ -210,7 +216,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
               "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose|outOfRange" } | null
 }
 ```
 
