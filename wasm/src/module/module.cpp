@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 
 #include <cerrno>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -53,8 +54,9 @@ enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     CDD_AREA,
     DEF_VIEW_COUNTS,
     DEF_STANCE,
+    DEF_PROBE_AIRPORT,
 };
-enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS, REQ_STANCE };
+enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS, REQ_STANCE, REQ_PROBE_LIST, REQ_PROBE_AIRPORT };
 enum Event : SIMCONNECT_CLIENT_EVENT_ID { EVT_FRAME = 1, EVT_SIM_START, EVT_SIM_STOP };
 enum ClientData : SIMCONNECT_CLIENT_DATA_ID { CD_COMMAND = 1, CD_STATUS };
 
@@ -366,6 +368,13 @@ struct Module {
         check(SimConnect_CallDispatch(sim, &Module::dispatchThunk, this), "SimConnect_CallDispatch");
         context.simConnected = true;
         logLine("INFO", "SimConnect ready");
+        // SPIKE S15 (never merged): airport data from a WASM module.
+        const char* fields[] = {"OPEN AIRPORT", "LATITUDE", "LONGITUDE", "ALTITUDE", "TOWER_LATITUDE",
+                                "TOWER_LONGITUDE", "TOWER_ALTITUDE", "ICAO", "N_RUNWAYS", "OPEN RUNWAY", "LATITUDE",
+                                "LONGITUDE", "ALTITUDE", "HEADING", "LENGTH", "WIDTH", "SLOPE", "PRIMARY_NUMBER",
+                                "PRIMARY_DESIGNATOR", "SECONDARY_NUMBER", "SECONDARY_DESIGNATOR", "CLOSE RUNWAY",
+                                "CLOSE AIRPORT"};
+        for (const char* f : fields) check(SimConnect_AddToFacilityDefinition(sim, DEF_PROBE_AIRPORT, f), f);
     }
 
     /** Every simulator frame while a take plays; once a second otherwise. */
@@ -433,6 +442,8 @@ struct Module {
         ++frames;
         context.aircraft.known = true;
         context.aircraft.onGround = d.onGround > 0.5;
+        probeLat = d.latitude;
+        probeLon = d.longitude;
         context.aircraft.groundSpeedKt = d.groundSpeedKt;
         context.aircraft.wingspanM = d.wingspanFt > 0 ? d.wingspanFt * kFeetToMetres : 0;
         if (readings.wingspanM != context.aircraft.wingspanM) {
@@ -456,6 +467,60 @@ struct Module {
             const EndRecord* end = director.lastEnd();
             logLine("INFO", "take ended: %s", end ? endReasonName(end->reason) : "?");
             pushStatus(true);
+        }
+    }
+
+    // SPIKE S15: asks for the airports around, then the nearest one's data, every 30 s.
+    double probeLat = 0, probeLon = 0, probeNext = 5, probeBest = 1e18;
+    char probeIcao[8] = {}, probeRegion[8] = {};
+    void probeTick() {
+        if (!sim || !context.aircraft.known || context.wallSec < probeNext) return;
+        probeNext = context.wallSec + 30;
+        probeBest = 1e18;
+        check(SimConnect_RequestFacilitiesList_EX1(sim, SIMCONNECT_FACILITY_LIST_TYPE_AIRPORT, REQ_PROBE_LIST),
+              "RequestFacilitiesList_EX1");
+    }
+    void probeList(const SIMCONNECT_RECV_AIRPORT_LIST* l) {
+        for (DWORD i = 0; i < l->dwArraySize; ++i) {
+            const auto& a = l->rgData[i];
+            const double dy = a.Latitude - probeLat;
+            const double dx = (a.Longitude - probeLon) * std::cos(probeLat * 3.14159265358979 / 180);
+            if (dx * dx + dy * dy < probeBest) {
+                probeBest = dx * dx + dy * dy;
+                std::snprintf(probeIcao, sizeof probeIcao, "%.6s", a.Ident);
+                std::snprintf(probeRegion, sizeof probeRegion, "%.3s", a.Region);
+            }
+        }
+        logLine("PROBE", "list %lu/%lu: %lu airports, %lu bytes, nearest %s (%s) %.2f km",
+                static_cast<unsigned long>(l->dwEntryNumber + 1), static_cast<unsigned long>(l->dwOutOf),
+                static_cast<unsigned long>(l->dwArraySize), static_cast<unsigned long>(l->dwSize), probeIcao,
+                probeRegion, std::sqrt(probeBest) * 111.19);
+        if (l->dwEntryNumber + 1 >= l->dwOutOf && probeIcao[0] != 0)
+            check(SimConnect_RequestFacilityData(sim, DEF_PROBE_AIRPORT, REQ_PROBE_AIRPORT, probeIcao, ""),
+                  "RequestFacilityData");
+    }
+    void probeData(const SIMCONNECT_RECV_FACILITY_DATA* d) {
+        const char* p = reinterpret_cast<const char*>(&d->Data);
+        const unsigned long size = static_cast<unsigned long>(d->dwSize - (p - reinterpret_cast<const char*>(d)));
+        if (d->Type == SIMCONNECT_FACILITY_DATA_AIRPORT) {
+            double v[6];
+            char icao[9] = {};
+            int n = 0;
+            std::memcpy(v, p, sizeof v);
+            std::memcpy(icao, p + 48, 8);
+            std::memcpy(&n, p + 56, 4);
+            logLine("PROBE", "airport %s (%lu bytes): %.6f %.6f %.2f tower %.6f %.6f %.2f, %d runways", icao, size,
+                    v[0], v[1], v[2], v[3], v[4], v[5], n);
+        } else if (d->Type == SIMCONNECT_FACILITY_DATA_RUNWAY) {
+            double v[3];
+            float f[4];
+            int n[4];
+            std::memcpy(v, p, sizeof v);
+            std::memcpy(f, p + 24, sizeof f);
+            std::memcpy(n, p + 40, sizeof n);
+            logLine("PROBE", "runway (%lu bytes): %.6f %.6f %.2f heading %.2f length %.1f width %.1f slope %.3f, "
+                    "%d/%d and %d/%d", size, v[0], v[1], v[2], static_cast<double>(f[0]), static_cast<double>(f[1]),
+                    static_cast<double>(f[2]), static_cast<double>(f[3]), n[0], n[1], n[2], n[3]);
         }
     }
 
@@ -527,6 +592,7 @@ struct Module {
         context.wallSec += dt > 0.25 ? 0.25 : dt;
         director.onTick(context.wallSec, commands);
         if (!commands.empty()) carryOut();
+        probeTick();
         pushStatus(false);
     }
 
@@ -578,6 +644,15 @@ struct Module {
                 }
                 break;
             }
+            case SIMCONNECT_RECV_ID_AIRPORT_LIST:
+                probeList(reinterpret_cast<SIMCONNECT_RECV_AIRPORT_LIST*>(data));
+                break;
+            case SIMCONNECT_RECV_ID_FACILITY_DATA:
+                probeData(reinterpret_cast<SIMCONNECT_RECV_FACILITY_DATA*>(data));
+                break;
+            case SIMCONNECT_RECV_ID_FACILITY_DATA_END:
+                logLine("PROBE", "airport data end");
+                break;
             case SIMCONNECT_RECV_ID_CLIENT_DATA: {
                 auto* cd = reinterpret_cast<SIMCONNECT_RECV_CLIENT_DATA*>(data);
                 if (cd->dwRequestID == REQ_COMMAND_AREA) {
