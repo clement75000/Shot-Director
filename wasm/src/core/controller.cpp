@@ -200,7 +200,8 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         Take take;
         if (!takeValue || !parseTake(*takeValue, take, error)) return reply(id, false, "Invalid take: " + error);
         const std::string mismatch =
-            takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt, context.aircraft.model);
+            takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt, context.aircraft.model,
+                         &context.aircraft.position);
         if (!mismatch.empty()) return reply(id, false, mismatch);
         // Our camera is placed from the eyepoint: until this aircraft's is read, it would be the
         // last aircraft's (or a guess), metres off along this one.

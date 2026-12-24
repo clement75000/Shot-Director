@@ -31,6 +31,18 @@ Vec3 fitted(const Vec3& p, const FitTransform& f, bool keepY) {
 
 double ratio(double flown, double made) { return clamp(flown / made, kFitScaleMin, kFitScaleMax); }
 
+/** Whether a shot is worked out level and keeps a straight horizon (evaluator.ts, isLevel). */
+bool isLevel(const Shot& shot) {
+    switch (shot.kind) {
+        case ShotKind::Fixed:
+        case ShotKind::World: return true;
+        case ShotKind::Orbit: return shot.level;
+        case ShotKind::Path: return shot.level || shot.fromGround;
+        case ShotKind::View: return false;
+    }
+    return false;
+}
+
 }  // namespace
 
 double wrap180(double deg) { return std::fmod(std::fmod(deg + 180, 360) + 360, 360) - 180; }
@@ -48,7 +60,8 @@ WorldPoint toWorld(const Pose& pose, const Vec3& p) {
 
 Vec3 toAircraft(const Pose& pose, const WorldPoint& p) {
     const double north = (p.latitude - pose.latitude) * kRad * kEarthRadiusM;
-    const double east = (p.longitude - pose.longitude) * kRad * kEarthRadiusM * std::cos(pose.latitude * kRad);
+    const double east = 
+        wrap180(p.longitude - pose.longitude) * kRad * kEarthRadiusM * std::cos(pose.latitude * kRad);
     const double h = pose.heading * kRad;
     return Vec3{
         east * std::cos(h) - north * std::sin(h),
@@ -66,6 +79,43 @@ Vec3 levelToBody(const Pose& pose, const Vec3& v) {
     const double y = v.y * std::cos(t) - v.z * std::sin(t);  // undo the pitch
     const double z = v.y * std::sin(t) + v.z * std::cos(t);
     return Vec3{v.x * std::cos(b) - y * std::sin(b), v.x * std::sin(b) + y * std::cos(b), z};  // the bank
+}
+
+Vec3 bodyToLevel(const Pose& pose, const Vec3& v) {
+    const double t = pose.pitch * kRad;
+    const double b = pose.bank * kRad;
+    const double up = -v.x * std::sin(b) + v.y * std::cos(b);  // undo the bank
+    return Vec3{v.x * std::cos(b) + v.y * std::sin(b), up * std::cos(t) + v.z * std::sin(t),
+                -up * std::sin(t) + v.z * std::cos(t)};
+}
+
+void levelAttitude(const Pose& pose, double levelPitch, double levelHeading, double& pitch, double& bank,
+                   double& heading) {
+    const double p = levelPitch * kRad;
+    const double h = levelHeading * kRad;
+    // The camera's forward and right axes, level, then in the aircraft's axes.
+    const Vec3 f = levelToBody(pose, Vec3{std::sin(h) * std::cos(p), std::sin(p), std::cos(h) * std::cos(p)});
+    const Vec3 r = levelToBody(pose, Vec3{std::cos(h), 0, -std::sin(h)});
+    const double bodyPitch = std::atan2(f.y, std::hypot(f.x, f.z));
+    const double bodyHeading = std::atan2(f.x, f.z);
+    // The right and up axes of a camera with that pitch and heading but no bank.
+    const double sinH = std::sin(bodyHeading);
+    const double cosH = std::cos(bodyHeading);
+    const double alongRight = r.x * cosH - r.z * sinH;
+    const double alongUp =
+        -r.x * sinH * std::sin(bodyPitch) + r.y * std::cos(bodyPitch) - r.z * cosH * std::sin(bodyPitch);
+    pitch = bodyPitch / kRad;
+    bank = std::atan2(-alongUp, alongRight) / kRad;
+    heading = wrap180(bodyHeading / kRad);
+}
+
+double distanceBetween(const WorldPoint& a, const WorldPoint& b) {
+    Pose from;
+    from.latitude = a.latitude;
+    from.longitude = a.longitude;
+    from.altitude = a.altitude;
+    const Vec3 d = toAircraft(from, b);
+    return std::hypot(d.x, d.y, d.z);
 }
 
 void lookAt(const Vec3& from, const Vec3& to, double& pitch, double& heading) {
@@ -211,6 +261,9 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
         case ShotKind::Fixed:
             raw = anchorValid_[index] ? toAircraft(pose, anchors_[index]) : Vec3{};
             break;
+        case ShotKind::World:
+            raw = toAircraft(pose, shot.at);
+            break;
         case ShotKind::View:
             break;
     }
@@ -221,25 +274,45 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             out.kind = Frame::Kind::Passed;
             return out;
         }
-        if (insideOutline(raw, outline_)) {
-            out.kind = Frame::Kind::TooClose;
-            return out;
-        }
         if (raw.z < 0) passed_[index] = 1;
     }
-    const double ground = (shot.kind == ShotKind::Path && shot.fromGround) ? -pose.altitudeAboveGround : 0;
-    const double floor = -pose.altitudeAboveGround + options_.minAboveGroundM;
-    out.kind = Frame::Kind::Camera;
-    out.position = Vec3{raw.x, std::max(raw.y + ground, floor), raw.z};
-    if (shot.kind == ShotKind::Fixed) out.position = levelToBody(pose, out.position);
-    if (shot.look.kind == LookKind::Direction) {
-        out.pitch = shot.look.pitch;
-        out.heading = shot.look.heading;
+    if (shot.kind == ShotKind::World) {
+        if (std::hypot(raw.x, raw.y, raw.z) > shot.rangeM) {
+            out.kind = passed_[index] ? Frame::Kind::Passed : Frame::Kind::OutOfRange;
+            return out;
+        }
+        passed_[index] = 1;
+    }
+    if ((shot.kind == ShotKind::Fixed || shot.kind == ShotKind::World) &&
+        insideOutline(levelToBody(pose, raw), outline_)) {
+        out.kind = Frame::Kind::TooClose;
         return out;
     }
-    const Vec3 t = map(shot, shot.look.point, false);
-    const double lead = shot.look.leadSec * pose.groundSpeedKt * kKt;
-    lookAt(out.position, Vec3{t.x, t.y + ground, t.z + lead}, out.pitch, out.heading);
+    const bool fromGround = shot.kind == ShotKind::Path && shot.fromGround;
+    const double ground = fromGround ? -pose.altitudeAboveGround : 0;
+    out.kind = Frame::Kind::Camera;
+    out.position = Vec3{raw.x, raw.y + ground, raw.z};
+    // The ground is only known under the aircraft: a world camera is where its take says.
+    if (shot.kind != ShotKind::World) {
+        out.position.y = std::max(out.position.y, -pose.altitudeAboveGround + options_.minAboveGroundM);
+    }
+    const bool level = isLevel(shot);
+    if (shot.look.kind == LookKind::Direction) {
+        out.pitch = shot.look.pitch;
+        out.heading =
+            shot.kind == ShotKind::World ? wrap180(shot.look.heading - pose.heading) : shot.look.heading;
+    } else {
+        Vec3 t = map(shot, shot.look.point, false);
+        // A point of the aircraft pitches and banks with it; a height from the ground does not.
+        if (level && !fromGround) t = bodyToLevel(pose, t);
+        const double lead = shot.look.leadSec * pose.groundSpeedKt * kKt;
+        lookAt(out.position, Vec3{t.x, t.y + ground, t.z + lead}, out.pitch, out.heading);
+    }
+    if (level) {
+        // The simulator reads the camera in the aircraft's own axes.
+        out.position = levelToBody(pose, out.position);
+        levelAttitude(pose, out.pitch, out.heading, out.pitch, out.bank, out.heading);
+    }
     return out;
 }
 

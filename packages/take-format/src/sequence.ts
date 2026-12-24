@@ -89,6 +89,9 @@ export function refitShots(take: Take, to: AircraftSize, holdSec: number): Shot[
           keys: shot.keys.map((k) => point(map(k, shot.fromGround === true))),
           ...look(shot.look),
         };
+      case 'world':
+        // Its place is a place in the world, whatever the aircraft.
+        return { ...shot, durationSec: held(shot.durationSec), ...look(shot.look) };
       case 'fixed': {
         const { ahead, side, up, aboveGround } = shot.anchor;
         return {
@@ -126,6 +129,7 @@ export function refitShots(take: Take, to: AircraftSize, holdSec: number): Shot[
           durationSec: held(shot.durationSec),
           ...(shot.ease === undefined ? {} : { ease: shot.ease }),
           keys,
+          ...(shot.level === undefined ? {} : { level: shot.level }),
           ...look(shot.look ?? { kind: 'target', point: [0, 0, 0] }),
         };
       }
@@ -133,7 +137,7 @@ export function refitShots(take: Take, to: AircraftSize, holdSec: number): Shot[
   });
 }
 
-/** Where a camera move starts or ends (aircraft frame), for a blend; `null` for views and fixed cameras. */
+/** Where a camera move starts or ends (aircraft frame), for a blend; `null` for views and cameras that stay put. */
 function endPoint(shot: Shot, end: 'start' | 'end'): Vec3 | null {
   switch (shot.kind) {
     case 'path': {
@@ -146,12 +150,20 @@ function endPoint(shot: Shot, end: 'start' | 'end'): Vec3 | null {
       return [shot.radius * Math.sin(a), shot.height, shot.radius * Math.cos(a)];
     }
     case 'fixed':
+    case 'world':
     case 'view':
       return null;
   }
 }
 
-/** A glide from the end of one move to the start of the next, looking where the next one looks. */
+/** Whether a camera move keeps its horizon straight. */
+const keepsLevel = (shot: Shot): boolean =>
+  (shot.kind === 'orbit' || shot.kind === 'path') && shot.level === true;
+
+/**
+ * A glide from the end of one move to the start of the next, looking where the next one looks. It is
+ * level when both moves are; otherwise it rides with the aircraft.
+ */
 export function blendShot(from: Shot, to: Shot, durationSec: number): Shot | null {
   const a = endPoint(from, 'end');
   const b = endPoint(to, 'start');
@@ -162,6 +174,7 @@ export function blendShot(from: Shot, to: Shot, durationSec: number): Shot | nul
     durationSec: clamp(durationSec, LIMITS.shotMinSec, LIMITS.shotMaxSec),
     ease: 'inOut',
     keys: [point(a), point(b)],
+    ...(keepsLevel(from) && keepsLevel(to) ? { level: true } : {}),
     ...(look === undefined ? {} : { look }),
   };
 }

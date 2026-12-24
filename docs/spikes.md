@@ -185,6 +185,33 @@ and the zip contains `modules/shot-director.wasm`.
 
 **Fallback.** Detect the other add-on, warn in the panel, and document it.
 
+## S13: the camera's angles in a bank
+
+**Steps.** Freeze the aircraft nose up and banked. Hold a camera whose level position and aim are
+turned into the aircraft's axes, from behind, the side and the front.
+
+**Pass.** The horizon is straight and the aircraft stays in the middle.
+
+**Fallback.** Level the position only, and document the tilted horizon.
+
+## S14: a camera far from the aircraft
+
+**Steps.** Hold cameras 30 m to 2 km out, then leave one at a world point beside a runway while
+the aircraft passes at 70 and 140 kt.
+
+**Pass.** The camera holds, the aircraft can be made out, and the background stays still.
+
+**Fallback.** A shorter range, or no far cameras.
+
+## S15: airport data in the module
+
+**Steps.** From the module, ask SimConnect for the airports around and the nearest one's tower and
+runways.
+
+**Pass.** The module still loads, and the data matches the airport.
+
+**Fallback.** The panel's own airport listener.
+
 ## Results
 
 | Spike                    | 2020                     | 2024           | Notes                                                                     |
@@ -201,6 +228,44 @@ and the zip contains `modules/shot-director.wasm`.
 | S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session      |
 | S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user          |
 | S12 other camera add-ons |                          |                |                                                                           |
+| S13 camera angles        | ✓ 2026-12-24 (XCub)      |                | Position and angles are in the aircraft's axes; bank has the other sign   |
+| S14 far cameras          | partly, 2026-12-24       |                | Holds to 2 km; a light aircraft is a dot by 500 m; judder in fast passes  |
+| S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level |
+
+**S13 in MSFS 2020, 2026-12-24 (XCub at Amsterdam, frozen 10° nose up in a 25° right bank).** Judged
+on screenshots:
+
+- `SimConnect_CameraSetRelative6DOF` reads the angles in the aircraft's axes, like the position.
+  Sent as given, the horizon leans with the aircraft.
+- Turned into those axes as heading, then pitch, then bank, a level aim gives a straight horizon
+  from behind, the side and the front quarter. The bank argument is positive to the **left**: a
+  right bank is sent negative.
+- Parked on its tailwheel (10° nose up), a camera 12 m behind at 1.7 m above the ground, placed the
+  way `fromGround` paths are now, was **under the runway**. Levelled, it was where it should be.
+
+**S14 in MSFS 2020, 2026-12-24 (XCub, 10.5 m span, 1920 × 1080).**
+
+- The camera holds at every distance tried, 30 m to 2 km.
+- The aircraft can be made out to 100–200 m, is a few pixels at 300 m and a dot by 500 m. A bigger
+  aircraft was not tried.
+- In a pass, the ground near a camera left at a world point jumps from frame to frame: 9 to 12 px
+  RMS (of 1280) with the module's own `fixed` shot, 7 to 12 px from an external client, and 0.01 px
+  with the aircraft still. The simulator ran at about 27 frames a second. The camera is placed
+  from the aircraft's last known position, so uneven frames move it; roadside takes already do this.
+  The jumps were measured on grass close by, with peaks over 40 px: take them as an order of size.
+
+**S15 in MSFS 2020, 2026-12-24.** A module that calls `SimConnect_RequestFacilitiesList_EX1`,
+`SimConnect_AddToFacilityDefinition` and `SimConnect_RequestFacilityData` loads and gets answers:
+
+- At Amsterdam: 310 airports around, in one message, then all six runways with their centre,
+  length, width and slope. At the main menu the list is empty, with `dwOutOf` 0.
+- Runway headings are **true** (Page 15 reads 170°). Displaced thresholds come in metres
+  (`PRIMARY_THRESHOLD`, `SECONDARY_THRESHOLD`).
+- **Towers are no use as cameras.** Of 16 airports, 5 have none (Nice, Seattle and Los Angeles among
+  them, given as 0, 0). The altitude is the ground's, in metres, not the cab's. At the other 11 the
+  nearest threshold is 435 m to 1.8 km away, where S14 shows a dot.
+- Moving the aircraft (`Initial Position`) clears the module's aircraft for about a second: a take
+  sent at once is refused with "Load a flight first."
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
 

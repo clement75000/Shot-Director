@@ -78,6 +78,9 @@ const MIGRATIONS: Readonly<Record<number, (doc: Json) => Json>> = {
   3: eachTake((take) => take, 4),
   // Version 5 only adds points of interest (the gear): a version 4 file reads as it is.
   4: eachTake((take) => take, 5),
+  // Version 6 only adds an optional field (`level`) and a shot kind (`world`): a version 5 file
+  // reads as it is.
+  5: eachTake((take) => take, 6),
 };
 
 const headerSchema = z.looseObject({

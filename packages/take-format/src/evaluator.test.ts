@@ -13,7 +13,11 @@ import {
   type Frame,
 } from './evaluator.ts';
 import {
+  RAD,
+  bodyToLevel,
+  distanceBetween,
   length3,
+  levelAttitude,
   levelToBody,
   lookAt,
   spline,
@@ -21,6 +25,7 @@ import {
   toWorld,
   wrap180,
   type Pose,
+  type Vec3,
 } from './geometry.ts';
 import { PRESETS, PRESET_BY_ID } from './presets.ts';
 import { FORMAT_VERSION, TAKE_FORMAT, type Take } from './schema.ts';
@@ -49,6 +54,34 @@ const camera = (frame: Frame | null) => {
   if (frame?.kind !== 'camera')
     throw new Error(`expected a camera frame, got ${JSON.stringify(frame)}`);
   return frame;
+};
+
+/**
+ * Where a camera points once the simulator has turned it from the aircraft's axes (heading, pitch,
+ * then bank: spike S13): its forward and right axes in the level frame.
+ */
+const seen = (
+  pose: Pose,
+  a: { readonly pitch: number; readonly bank: number; readonly heading: number },
+): { readonly forward: Vec3; readonly right: Vec3 } => {
+  const [p, b, h] = [a.pitch * RAD, a.bank * RAD, a.heading * RAD];
+  const forward: Vec3 = [Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)];
+  const right: Vec3 = [Math.cos(h), 0, -Math.sin(h)];
+  const up: Vec3 = [-Math.sin(h) * Math.sin(p), Math.cos(p), -Math.cos(h) * Math.sin(p)];
+  const lower = (k: 0 | 1 | 2): number => right[k] * Math.cos(b) - up[k] * Math.sin(b);
+  return {
+    forward: bodyToLevel(pose, forward),
+    right: bodyToLevel(pose, [lower(0), lower(1), lower(2)]),
+  };
+};
+
+/** How far off its aim a frame's camera points, in degrees, towards a level point. */
+const offAim = (pose: Pose, frame: ReturnType<typeof camera>, to: Vec3): number => {
+  const from = bodyToLevel(pose, frame.position);
+  const want: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const { forward } = seen(pose, frame);
+  const dot = want[0] * forward[0] + want[1] * forward[1] + want[2] * forward[2];
+  return Math.acos(Math.min(1, dot / length3(want))) / RAD;
 };
 
 const preset = (id: string): Take => {
@@ -81,6 +114,37 @@ describe('geometry', () => {
     const right = levelToBody({ ...parked, bank: 90 }, [10, 0, 0]);
     expect(right[0]).toBeCloseTo(0, 6);
     expect(right[1]).toBeCloseTo(10, 6);
+  });
+
+  it('turns a point back out of the aircraft’s axes', () => {
+    const pose = { ...parked, pitch: 14, bank: -32 };
+    const back = bodyToLevel(pose, levelToBody(pose, [12, -5, -30]));
+    expect(back[0]).toBeCloseTo(12, 9);
+    expect(back[1]).toBeCloseTo(-5, 9);
+    expect(back[2]).toBeCloseTo(-30, 9);
+  });
+
+  it('gives a camera a straight horizon beside a pitched and banked aircraft', () => {
+    const banked = { ...parked, bank: 25 };
+    const behind = levelAttitude(banked, 0, 0);
+    expect(behind.pitch).toBeCloseTo(0, 9);
+    expect(behind.heading).toBeCloseTo(0, 9);
+    expect(behind.bank).toBeCloseTo(-25, 9); // rolled back against the aircraft's bank
+    for (const pitch of [-60, -10, 0, 35])
+      for (const heading of [-170, -90, 0, 45, 135]) {
+        const pose = { ...parked, pitch: 12, bank: 40 };
+        const { forward, right } = seen(pose, levelAttitude(pose, pitch, heading));
+        expect(right[1]).toBeCloseTo(0, 9);
+        expect(forward[0]).toBeCloseTo(Math.sin(heading * RAD) * Math.cos(pitch * RAD), 9);
+        expect(forward[1]).toBeCloseTo(Math.sin(pitch * RAD), 9);
+        expect(forward[2]).toBeCloseTo(Math.cos(heading * RAD) * Math.cos(pitch * RAD), 9);
+      }
+  });
+
+  it('measures between two places, across the date line too', () => {
+    const at = { latitude: 0, longitude: 179.9995, altitude: 0 };
+    expect(distanceBetween(at, { ...at, longitude: -179.9995 })).toBeCloseTo(111.19, 1);
+    expect(distanceBetween(at, { ...at, altitude: 30 })).toBeCloseTo(30, 6);
   });
 
   it('looks up at a point above and to the right', () => {
@@ -303,6 +367,109 @@ describe('createRun', () => {
     const t = (10 * Math.PI) / 180;
     const height = position[1] * Math.cos(t) + position[2] * Math.sin(t);
     expect(height + parked.altitudeAboveGround).toBeCloseTo(1.6, 3);
+  });
+
+  it('keeps a level orbit level in a climbing turn, on the same point of the aircraft', () => {
+    const turning = { ...parked, altitudeAboveGround: 800, pitch: 12, bank: 30 };
+    const orbit = {
+      kind: 'orbit',
+      durationSec: 10,
+      radius: 40,
+      height: 6,
+      fromDeg: 90,
+      toDeg: 270,
+      look: { kind: 'target', point: [0, 2, 12] },
+    } satisfies Take['shots'][number];
+    const nose = bodyToLevel(turning, [0, 2, 12]);
+    const level = createRun(take([{ ...orbit, level: true }]));
+    const rigid = createRun(take([orbit]));
+    for (const t of [0, 3, 6, 9]) {
+      const frame = camera(level.frame(t, turning));
+      // 6 m above the aircraft in the world, not along its tilted up axis.
+      expect(bodyToLevel(turning, frame.position)[1]).toBeCloseTo(6, 9);
+      expect(seen(turning, frame).right[1]).toBeCloseTo(0, 9);
+      expect(offAim(turning, frame, nose)).toBeLessThan(1e-4);
+      // The rigid one is what it is on a level aircraft: it rides along.
+      const ridden = camera(rigid.frame(t, turning));
+      expect(ridden).toEqual(camera(rigid.frame(t, { ...turning, pitch: 0, bank: 0 })));
+      expect(ridden.bank).toBe(0);
+    }
+  });
+
+  it('keeps a walk-around at eye height behind a parked tailwheel aircraft', () => {
+    const tail = { ...parked, altitudeAboveGround: 1.8, pitch: 11 };
+    const run = createRun(
+      take([
+        {
+          kind: 'path',
+          durationSec: 4,
+          fromGround: true,
+          keys: [
+            [0, 1.7, -12],
+            [4, 1.7, -12],
+          ],
+        },
+      ]),
+    );
+    const frame = camera(run.frame(1, tail));
+    expect(bodyToLevel(tail, frame.position)[1] + tail.altitudeAboveGround).toBeCloseTo(1.7, 9);
+    expect(seen(tail, frame).right[1]).toBeCloseTo(0, 9);
+  });
+
+  describe('a world camera', () => {
+    const at = toWorld(parked, [20, 0, 50]);
+    const world = (rangeM: number, look?: Extract<Take['shots'][0], { kind: 'world' }>['look']) =>
+      take([
+        { kind: 'world', durationSec: 60, at, rangeM, ...(look === undefined ? {} : { look }) },
+      ]);
+    /** The aircraft `z` metres on, turned and tilted. */
+    const on = (z: number, extra: Partial<Pose> = {}): Pose => {
+      const { latitude, longitude } = toWorld(parked, [0, 0, z]);
+      return { ...parked, latitude, longitude, ...extra };
+    };
+
+    it('stays where it is while the aircraft moves, and keeps it in sight', () => {
+      const run = createRun(world(400));
+      for (const pose of [on(0), on(120, { heading: 130, pitch: 8, bank: 20 })]) {
+        const frame = camera(run.frame(1, pose));
+        const place = toWorld(pose, bodyToLevel(pose, frame.position));
+        expect(distanceBetween(place, at)).toBeLessThan(1e-3);
+        expect(seen(pose, frame).right[1]).toBeCloseTo(0, 9);
+        expect(offAim(pose, frame, [0, 0, 0])).toBeLessThan(1e-4);
+      }
+    });
+
+    it('has a range of its own, not the LOD ring, and ends when the aircraft leaves it', () => {
+      const run = createRun(world(150), { maxDistanceM: 55 });
+      expect(run.frame(0, on(-60))?.kind).toBe('camera');
+      expect(run.frame(10, on(190))?.kind).toBe('camera');
+      expect(run.frame(20, on(210))).toEqual({ kind: 'passed', shot: 0 });
+    });
+
+    it('says so when it starts with the aircraft out of range', () => {
+      expect(createRun(world(100)).frame(0, on(-200))).toEqual({ kind: 'outOfRange', shot: 0 });
+      const parkedAt = (z: number) => ({ onGround: true, groundSpeedKt: 0, position: on(z) });
+      expect(takeMismatch(world(100), parkedAt(0))).toBeNull();
+      expect(takeMismatch(world(100), parkedAt(-300))).toBe('Too far: 351 m from the camera.');
+      expect(takeMismatch(world(100), parkedAt(-2400))).toBe('Too far: 2.5 km from the camera.');
+      // Unknown position: the module decides.
+      expect(takeMismatch(world(100), { onGround: true, groundSpeedKt: 0 })).toBeNull();
+    });
+
+    it('takes a direction as a true heading', () => {
+      const run = createRun(world(400, { kind: 'direction', pitch: 5, heading: 120 }));
+      expect(camera(run.frame(0, on(0))).heading).toBeCloseTo(30, 9); // the aircraft points 90
+      expect(camera(run.frame(1, on(5, { heading: 300 }))).heading).toBeCloseTo(180 - 360, 9);
+    });
+
+    it('ends when the aircraft reaches it, by the aircraft’s own shape', () => {
+      const run = createRun(world(400));
+      const { latitude, longitude } = toWorld(parked, [20, 0, 45]);
+      expect(run.frame(0, { ...parked, latitude, longitude })).toEqual({
+        kind: 'tooClose',
+        shot: 0,
+      });
+    });
   });
 
   it('loses the aircraft, rather than seeing it pass, when it never came by', () => {

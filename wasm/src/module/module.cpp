@@ -434,6 +434,7 @@ struct Module {
         context.aircraft.known = true;
         context.aircraft.onGround = d.onGround > 0.5;
         context.aircraft.groundSpeedKt = d.groundSpeedKt;
+        context.aircraft.position = WorldPoint{d.latitude, d.longitude, d.altitude};
         context.aircraft.wingspanM = d.wingspanFt > 0 ? d.wingspanFt * kFeetToMetres : 0;
         if (readings.wingspanM != context.aircraft.wingspanM) {
             readings.wingspanM = context.aircraft.wingspanM;

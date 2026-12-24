@@ -53,6 +53,18 @@ describe('traceTake', () => {
     expect(trace.durationSec).toBe(12);
   });
 
+  it('leaves world cameras out, and goes on with the shots after them', () => {
+    const world = {
+      kind: 'world',
+      durationSec: 5,
+      at: { latitude: 52.3, longitude: 4.77, altitude: 0 },
+      rangeM: 400,
+    } as const;
+    const trace = traceTake({ ...orbit(30), shots: [world, ...orbit(30).shots] });
+    expect(trace.shots.map((s) => s.shot)).toEqual([1]);
+    expect(trace.endsAtSec).toBeNull();
+  });
+
   it('has no target for a fixed look direction', () => {
     const take: Take = {
       ...orbit(20),

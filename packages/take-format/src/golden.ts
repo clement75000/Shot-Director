@@ -5,7 +5,7 @@ import {
   type Frame,
   type RunOptions,
 } from './evaluator.ts';
-import { EARTH_RADIUS_M, KT, RAD, type Pose } from './geometry.ts';
+import { EARTH_RADIUS_M, KT, RAD, toWorld, type Pose, type Vec3 } from './geometry.ts';
 import { PRESETS } from './presets.ts';
 import { FORMAT_VERSION, TAKE_FORMAT, type Take } from './schema.ts';
 
@@ -52,6 +52,14 @@ const MOTIONS = {
   taxi: { groundSpeedKt: 15, turnDegPerSec: 2, agl: 3.1, climbMps: 0 },
   takeoff: { groundSpeedKt: 120, turnDegPerSec: 0, agl: 3.1, climbMps: 0 },
   tailwheel: { groundSpeedKt: 20, turnDegPerSec: 0, agl: 2.5, climbMps: 0, pitch: 10, bank: -4 },
+  climbingTurn: {
+    groundSpeedKt: 120,
+    turnDegPerSec: 4,
+    agl: 600,
+    climbMps: 6,
+    pitch: 12,
+    bank: 25,
+  },
   cruise: { groundSpeedKt: 280, turnDegPerSec: 1.5, agl: 3000, climbMps: 5 },
 } as const satisfies Readonly<Record<string, Motion>>;
 
@@ -118,6 +126,7 @@ const roundFrame = (frame: Frame | null): Frame | null => {
     shot: frame.shot,
     position: [round(x), round(y), round(z)],
     pitch: round(frame.pitch),
+    bank: round(frame.bank),
     heading: round(frame.heading),
   };
 };
@@ -148,6 +157,20 @@ const crafted = (id: string, shots: Take['shots'], extra: Partial<Take> = {}): T
   shots,
   ...extra,
 });
+
+/** A place `[right, up, ahead]` metres from where a motion starts, as a world shot gives it. */
+function placeFrom(
+  motion: Motion,
+  at: Vec3,
+): { latitude: number; longitude: number; altitude: number } {
+  const start = { ...START, altitude: START.altitude + motion.agl };
+  const p = toWorld({ ...start, altitudeAboveGround: motion.agl, groundSpeedKt: 0 }, at);
+  return {
+    latitude: Math.round(p.latitude * 1e8) / 1e8,
+    longitude: Math.round(p.longitude * 1e8) / 1e8,
+    altitude: round(p.altitude),
+  };
+}
 
 const CESSNA: AircraftSize = { wingspanM: 11, lengthM: 8.3, noseM: 2.4 };
 /** A light aircraft whose length is not known: it follows the wingspans along too. */
@@ -233,6 +256,111 @@ export function goldenCases(): GoldenCase[] {
       ]),
       { aircraft: CESSNA },
       MOTIONS.tailwheel,
+    ),
+    goldenCase(
+      'level: a straight horizon in a climbing turn, then riding along',
+      crafted('level', [
+        {
+          kind: 'orbit',
+          durationSec: 5,
+          radius: 40,
+          height: 6,
+          fromDeg: 200,
+          toDeg: 400,
+          level: true,
+          look: { kind: 'target', point: [0, 1, 12] },
+        },
+        {
+          kind: 'path',
+          durationSec: 4,
+          level: true,
+          keys: [
+            [-25, 4, -30],
+            [-20, 8, 10],
+            [10, 6, 35],
+          ],
+          look: { kind: 'target', point: [2, 0, 4], leadSec: 0.2 },
+        },
+        {
+          kind: 'path',
+          durationSec: 3,
+          level: true,
+          keys: [
+            [0, 5, -40],
+            [5, 7, -45],
+          ],
+          look: { kind: 'direction', pitch: -8, heading: 20 },
+        },
+        { kind: 'orbit', durationSec: 3, radius: 40, height: 6, fromDeg: 180, toDeg: 260 },
+      ]),
+      { aircraft: B747 },
+      MOTIONS.climbingTurn,
+    ),
+    goldenCase(
+      'walk-around on a tailwheel aircraft: from the ground, not from its axis',
+      crafted('tailwheel-walk', [
+        {
+          kind: 'path',
+          durationSec: 6,
+          fromGround: true,
+          keys: [
+            [-6, 1.7, -14],
+            [0, 1.7, -18],
+            [6, 1.7, -14],
+          ],
+          look: { kind: 'target', point: [0, 2, 0] },
+        },
+      ]),
+      { aircraft: CESSNA },
+      { ...MOTIONS.tailwheel, groundSpeedKt: 0 },
+    ),
+    goldenCase(
+      'world: the aircraft goes by and leaves the range',
+      crafted('world', [
+        {
+          kind: 'world',
+          durationSec: 10,
+          at: placeFrom(MOTIONS.tailwheel, [22, 0.5, 25]),
+          rangeM: 60,
+          look: { kind: 'target', point: [0, 0.5, 4] },
+        },
+      ]),
+      { aircraft: CESSNA },
+      MOTIONS.tailwheel,
+    ),
+    goldenCase(
+      'world: a true heading, whatever the aircraft does',
+      crafted('world-direction', [
+        {
+          kind: 'world',
+          durationSec: 5,
+          at: placeFrom(MOTIONS.climbingTurn, [-60, 20, 300]),
+          rangeM: 1000,
+          look: { kind: 'direction', pitch: 5, heading: 120 },
+        },
+      ]),
+      {},
+      MOTIONS.climbingTurn,
+    ),
+    goldenCase(
+      'world: out of range after another shot, and reached by the aircraft',
+      crafted('world-far', [
+        { kind: 'orbit', durationSec: 2, radius: 40, height: 6, fromDeg: 0, toDeg: 30 },
+        {
+          kind: 'world',
+          durationSec: 4,
+          at: placeFrom(MOTIONS.taxi, [2, 0, 50]),
+          rangeM: 100,
+        },
+        {
+          kind: 'world',
+          durationSec: 3,
+          at: placeFrom(MOTIONS.taxi, [0, 2, 900]),
+          rangeM: 200,
+        },
+      ]),
+      {},
+      MOTIONS.taxi,
     ),
     goldenCase(
       'near the engines, on a single',

@@ -71,6 +71,46 @@ describe('refitShots', () => {
   });
 });
 
+describe('level and world shots', () => {
+  const orbit = {
+    kind: 'orbit',
+    durationSec: 6,
+    radius: 30,
+    height: 4,
+    fromDeg: 0,
+    toDeg: 90,
+  } as const;
+  const world = {
+    kind: 'world',
+    durationSec: 6,
+    at: { latitude: 48.7, longitude: 2.36, altitude: 90 },
+    rangeM: 400,
+    look: { kind: 'target', point: [0, 0, 10] },
+  } satisfies Take['shots'][number];
+  const made = (shots: Take['shots']): Take => ({ ...preset('gate-orbit'), shots });
+
+  it('keeps an orbit level when it becomes a path', () => {
+    const [level] = refitShots(made([{ ...orbit, level: true }]), C172, 6);
+    expect(level).toMatchObject({ kind: 'path', level: true });
+    const [rigid] = refitShots(made([orbit]), C172, 6);
+    expect(rigid).not.toHaveProperty('level');
+  });
+
+  it('keeps a world camera in its place, aimed at the same part of the aircraft', () => {
+    const [shot] = refitShots(made([world]), C172, 6);
+    expect(shot).toMatchObject({ kind: 'world', at: world.at, rangeM: 400 });
+    expect(shot?.kind === 'world' && shot.look).not.toEqual(world.look);
+  });
+
+  it('blends level only between level moves, and never to a world camera', () => {
+    const level = { ...orbit, level: true } as const;
+    expect(blendShot(level, level, 2)).toMatchObject({ level: true });
+    expect(blendShot(level, orbit, 2)).not.toHaveProperty('level');
+    expect(blendShot(orbit, level, 2)).not.toHaveProperty('level');
+    expect(blendShot(orbit, world, 2)).toBeNull();
+  });
+});
+
 describe('blendShot', () => {
   it('glides from the end of one move to the start of the next', () => {
     const [from] = preset('gate-orbit').shots;

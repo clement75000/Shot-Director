@@ -1,13 +1,17 @@
 import {
   KT,
   RAD,
+  bodyToLevel,
+  distanceBetween,
   length3,
+  levelAttitude,
   lerp,
   lookAt,
   spline,
   levelToBody,
   toAircraft,
   toWorld,
+  wrap180,
   type Pose,
   type Vec3,
   type WorldPoint,
@@ -106,7 +110,10 @@ export type Frame =
       readonly shot: number;
       /** Aircraft frame, metres, from the reference point (not the eyepoint). */
       readonly position: Vec3;
+      /** In the aircraft's own axes, like the position: heading, then pitch, then bank. */
       readonly pitch: number;
+      /** Degrees, right side down: 0 unless the shot keeps its horizon straight. */
+      readonly bank: number;
       readonly heading: number;
     }
   | {
@@ -115,13 +122,16 @@ export type Frame =
       /** The view to show (its role, if any, was resolved before the take was played). */
       readonly view: Pick<Extract<Shot, { kind: 'view' }>['view'], 'type' | 'index'>;
     }
-  /** A fixed camera that the aircraft reaches (6DOF has no collision): the take ends here. */
+  /** A fixed or world camera that the aircraft reaches (6DOF has no collision): the take ends here. */
   | { readonly kind: 'tooClose'; readonly shot: number }
   /**
-   * A fixed camera the aircraft has gone past, now out at the LOD ring: the shot is over, so the
-   * take ends as if finished. (`null` before its time is up means it lost the aircraft otherwise.)
+   * A fixed camera the aircraft has gone past, now out at the LOD ring, or a world camera whose range
+   * the aircraft has left: the shot is over, so the take ends as if finished. (`null` before its time
+   * is up means a fixed camera lost the aircraft otherwise.)
    */
-  | { readonly kind: 'passed'; readonly shot: number };
+  | { readonly kind: 'passed'; readonly shot: number }
+  /** A world camera that starts with the aircraft out of its range: the take ends here. */
+  | { readonly kind: 'outOfRange'; readonly shot: number };
 
 export interface Run {
   readonly take: Take;
@@ -203,6 +213,8 @@ export function takeMismatch(
     readonly groundSpeedKt: number;
     /** `ATC MODEL`; empty or absent when unknown. */
     readonly model?: string | undefined;
+    /** Where it is; absent when unknown. */
+    readonly position?: WorldPoint | undefined;
   },
 ): string | null {
   const { onGround, minGroundSpeedKt, maxGroundSpeedKt, aircraft: models } = take.when;
@@ -214,8 +226,17 @@ export function takeMismatch(
     return `Above ${String(minGroundSpeedKt)} kt only.`;
   if (maxGroundSpeedKt !== undefined && aircraft.groundSpeedKt > maxGroundSpeedKt)
     return onGround === true && maxGroundSpeedKt <= 2 ? 'Stopped only.' : 'Taxi speed only.';
+  const first = take.shots[0];
+  if (first?.kind === 'world' && aircraft.position) {
+    const metres = distanceBetween(aircraft.position, first.at);
+    if (metres > first.rangeM) return `Too far: ${distanceText(metres)} from the camera.`;
+  }
   return null;
 }
+
+/** A distance for the player: `850 m`, `2.4 km`. */
+const distanceText = (metres: number): string =>
+  metres < 999.5 ? `${metres.toFixed(0)} m` : `${(metres / 1000).toFixed(1)} km`;
 
 const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
   x * f.x,
@@ -270,6 +291,8 @@ function shotPosition(
       return map(spline(shot.keys, u), shot.fromGround === true);
     case 'fixed':
       return anchor ? toAircraft(pose, anchor) : [0, 0, 0];
+    case 'world':
+      return toAircraft(pose, shot.at);
   }
 }
 
@@ -329,7 +352,7 @@ export function aircraftOutline(
   };
 }
 
-/** Whether `p` (aircraft frame) is within the margin of the outline. */
+/** Whether `p` (the aircraft's own axes) is within the margin of the outline. */
 export function insideOutline([x, y, z]: Vec3, o: Outline): boolean {
   const m = OUTLINE_MARGIN_M;
   if (Math.abs(y) >= o.halfHeightM + m) return false;
@@ -348,6 +371,23 @@ export function insideOutline([x, y, z]: Vec3, o: Outline): boolean {
 }
 
 /**
+ * Whether a shot is worked out level (the aircraft's heading only) and keeps a straight horizon:
+ * cameras that stay put, the ones placed from the ground, and those that ask for it. The others ride
+ * with the aircraft, in its own axes.
+ */
+const isLevel = (shot: CameraShot): boolean => {
+  switch (shot.kind) {
+    case 'fixed':
+    case 'world':
+      return true;
+    case 'orbit':
+      return shot.level === true;
+    case 'path':
+      return shot.level === true || shot.fromGround === true;
+  }
+};
+
+/**
  * Plays a take: call `frame` on every simulator frame with the time since the start. Each fixed
  * shot's world anchor is laid out from the pose of the first frame that shot sees.
  */
@@ -360,7 +400,10 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const anchors = new Map<number, WorldPoint | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
-  /** The fixed shots that had the camera behind the aircraft, inside the ring: it went by. */
+  /**
+   * The fixed shots that had the camera behind the aircraft, inside the ring (it went by), and the
+   * world shots that had the aircraft in their range.
+   */
   const passed = new Set<number>();
   return {
     take,
@@ -395,27 +438,47 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
           // It rolled or flew past the camera, as the shot meant.
           return passed.has(index) ? { kind: 'passed', shot: index } : null;
         }
-        if (insideOutline(raw, outline)) return { kind: 'tooClose', shot: index };
         if (raw[2] < 0) passed.add(index);
       }
-      const ground =
-        shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
-      const floor = -pose.altitudeAboveGround + minAbove;
-      const level: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
-      // Orbits and paths ride with the aircraft; a fixed camera stays put as it pitches and banks.
-      const position = shot.kind === 'fixed' ? levelToBody(pose, level) : level;
-      const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
-      if (look.kind === 'direction') {
-        return { kind: 'camera', shot: index, position, pitch: look.pitch, heading: look.heading };
+      if (shot.kind === 'world') {
+        if (length3(raw) > shot.rangeM) {
+          return { kind: passed.has(index) ? 'passed' : 'outOfRange', shot: index };
+        }
+        passed.add(index);
       }
-      const t = map(look.point);
-      const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
-      return {
-        kind: 'camera',
-        shot: index,
-        position,
-        ...lookAt(position, [t[0], t[1] + ground, t[2] + lead]),
-      };
+      if (
+        (shot.kind === 'fixed' || shot.kind === 'world') &&
+        insideOutline(levelToBody(pose, raw), outline)
+      ) {
+        return { kind: 'tooClose', shot: index };
+      }
+      const fromGround = shot.kind === 'path' && shot.fromGround === true;
+      const ground = fromGround ? -pose.altitudeAboveGround : 0;
+      // The ground is only known under the aircraft: a world camera is where its take says.
+      const floor = shot.kind === 'world' ? -Infinity : -pose.altitudeAboveGround + minAbove;
+      const position: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
+      const level = isLevel(shot);
+      const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
+      let aim: { readonly pitch: number; readonly heading: number };
+      if (look.kind === 'direction') {
+        const { pitch, heading } = look;
+        aim = { pitch, heading: shot.kind === 'world' ? wrap180(heading - pose.heading) : heading };
+      } else {
+        const fit = map(look.point);
+        // A point of the aircraft pitches and banks with it; a height from the ground does not.
+        const t = level && !fromGround ? bodyToLevel(pose, fit) : fit;
+        const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
+        aim = lookAt(position, [t[0], t[1] + ground, t[2] + lead]);
+      }
+      // The simulator reads the camera in the aircraft's own axes, so a level one is turned into them.
+      return level
+        ? {
+            kind: 'camera',
+            shot: index,
+            position: levelToBody(pose, position),
+            ...levelAttitude(pose, aim.pitch, aim.heading),
+          }
+        : { kind: 'camera', shot: index, position, ...aim, bank: 0 };
     },
   };
 }

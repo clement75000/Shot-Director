@@ -38,14 +38,16 @@ struct SimCommand {
     enum class Kind { Place6dof, WriteView };
     Kind kind = Kind::Place6dof;
     // Place6dof: relative to the pilot's eyepoint (SimConnect_CameraSetRelative6DOF)
+    // Its bank is positive with the LEFT side down (spike S13), unlike Frame::bank.
     double x = 0, y = 0, z = 0, pitch = 0, bank = 0, heading = 0;
     // WriteView
     CameraReading view;
 };
 
 // OutOfRing: a fixed camera lost the aircraft at the LOD ring before the take's time was up.
-// TooClose: the aircraft reached a fixed camera, which would have gone inside it.
-enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing, TooClose };
+// TooClose: the aircraft reached a fixed or world camera, which would have gone inside it.
+// OutOfRange: a world camera started with the aircraft out of its range.
+enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing, TooClose, OutOfRange };
 const char* endReasonName(EndReason reason);
 
 struct EndRecord {

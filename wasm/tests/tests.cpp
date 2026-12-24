@@ -162,6 +162,10 @@ void testGolden() {
                 CHECK(f.kind == Frame::Kind::Passed);
                 continue;
             }
+            if (expected->get("kind")->asString() == "outOfRange") {
+                CHECK(f.kind == Frame::Kind::OutOfRange);
+                continue;
+            }
             if (expected->get("kind")->asString() == "view") {
                 CHECK(f.kind == Frame::Kind::View);
                 const JsonValue* view = expected->get("view");
@@ -175,6 +179,7 @@ void testGolden() {
             CHECK_NEAR(f.position.y, p.y, tol);
             CHECK_NEAR(f.position.z, p.z, tol);
             CHECK_NEAR(f.pitch, expected->get("pitch")->asNumber(), tol);
+            CHECK_NEAR(wrap180(f.bank - expected->get("bank")->asNumber()), 0.0, tol);
             CHECK_NEAR(wrap180(f.heading - expected->get("heading")->asNumber()), 0.0, tol);
         }
     }
@@ -756,9 +761,9 @@ void testFormatVersions() {
     noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
     CHECK(!parseTake(parse(noNose.c_str()), take, error));
     CHECK(error.find("take.fit.noseM") != std::string::npos);
-    std::string v6 = v2;
-    v6.replace(v6.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":6)");
-    CHECK(!parseTake(parse(v6.c_str()), take, error));
+    std::string v7 = v2;
+    v7.replace(v7.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":7)");
+    CHECK(!parseTake(parse(v7.c_str()), take, error));
 
     // Version 3: points of interest.
     const char* v3 =
@@ -1163,6 +1168,88 @@ void testFixedAttitude() {
     const double x1 = c.x * std::cos(k) + c.y * std::sin(k), y1 = -c.x * std::sin(k) + c.y * std::cos(k);
     const Vec3 back{x1, y1 * std::cos(t) + c.z * std::sin(t), -y1 * std::sin(t) + c.z * std::cos(t)};
     CHECK(std::abs(back.x - v.x) < 1e-9 && std::abs(back.y - v.y) < 1e-9 && std::abs(back.z - v.z) < 1e-9);
+    const Vec3 same2 = bodyToLevel(noseUp, c);
+    CHECK(std::abs(same2.x - v.x) < 1e-9 && std::abs(same2.y - v.y) < 1e-9 && std::abs(same2.z - v.z) < 1e-9);
+}
+
+void testLevelCamera() {
+    g_test = "a level camera is sent with the bank the simulator needs";
+    // Right wing down 25 degrees, straight and level otherwise: seen from behind, the simulator
+    // needs 25 to the right, which is positive for it (spike S13: it was sent -(-25)).
+    Pose banked = kParked;
+    banked.bank = 25;
+    double pitch = 0, bank = 0, heading = 0;
+    levelAttitude(banked, 0, 0, pitch, bank, heading);
+    CHECK(std::abs(pitch) < 1e-9 && std::abs(heading) < 1e-9 && std::abs(bank + 25) < 1e-9);
+
+    const std::string orbit =
+        R"({"format":"shot-director/take","version":6,"id":"lv","title":"Level","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},"shots":[{"kind":"orbit",)"
+        R"("durationSec":5,"radius":30,"height":0,"fromDeg":180,"toDeg":180)";
+    std::vector<SimCommand> out;
+    Director level;
+    level.play(takeOf((orbit + R"(,"level":true}]})").c_str()), RunOptions{}, kCockpit, 0);
+    banked.altitudeAboveGround = 500;
+    level.onFrame(0, 0, banked, kCockpit, out);
+    CHECK(countKind(out, SimCommand::Kind::Place6dof) == 1);
+    CHECK(!out.empty() && std::abs(out.back().bank - 25) < 1e-9);
+    out.clear();
+    Director rigid;
+    rigid.play(takeOf((orbit + "}]}").c_str()), RunOptions{}, kCockpit, 0);
+    rigid.onFrame(0, 0, banked, kCockpit, out);
+    CHECK(!out.empty() && out.back().bank == 0);
+
+    Take take;
+    std::string error;
+    CHECK(!parseTake(parse((orbit + R"(,"level":false}]})").c_str()), take, error));
+}
+
+void testWorldCamera() {
+    g_test = "a world camera: its range, and how it ends";
+    const WorldPoint ahead = toWorld(kParked, Vec3{30, 0, 40});
+    char json[512];
+    std::snprintf(json, sizeof json,
+                  R"({"format":"shot-director/take","version":6,"id":"w","title":"World","when":{},)"
+                  R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},"shots":[{"kind":"world",)"
+                  R"("durationSec":20,"at":{"latitude":%.9f,"longitude":%.9f,"altitude":%.3f},"rangeM":100}]})",
+                  ahead.latitude, ahead.longitude, ahead.altitude);
+    const Take take = takeOf(json);
+    CHECK(take.shots.size() == 1 && take.shots[0].kind == ShotKind::World && take.shots[0].rangeM == 100);
+
+    const auto movedBy = [](double z) {
+        const WorldPoint p = toWorld(kParked, Vec3{0, 0, z});
+        Pose pose = kParked;
+        pose.latitude = p.latitude;
+        pose.longitude = p.longitude;
+        return pose;
+    };
+    const auto placeOf = [](const Pose& p) { return WorldPoint{p.latitude, p.longitude, p.altitude}; };
+    const WorldPoint here = placeOf(kParked), back = placeOf(movedBy(-300)), far = placeOf(movedBy(-2400));
+    CHECK(takeMismatch(take, true, 0, "").empty());
+    CHECK(takeMismatch(take, true, 0, "", &here).empty());
+    CHECK(takeMismatch(take, true, 0, "", &back) == "Too far: 341 m from the camera.");
+    CHECK(takeMismatch(take, true, 0, "", &far) == "Too far: 2.4 km from the camera.");
+
+    std::vector<SimCommand> out;
+    Director d;
+    d.play(take, RunOptions{}, kCockpit, 0);
+    d.onFrame(0, 0, kParked, kCockpit, out);
+    CHECK(d.playing());
+    d.onFrame(1, 1, movedBy(100), kOurs, out);  // past the 55 m ring: the range is its own
+    CHECK(d.playing());
+    d.onFrame(2, 2, movedBy(160), kOurs, out);
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+
+    Director missed;
+    out.clear();
+    missed.play(take, RunOptions{}, kCockpit, 0);
+    missed.onFrame(0, 0, movedBy(-300), kCockpit, out);
+    CHECK(!missed.playing() && missed.lastEnd()->reason == EndReason::OutOfRange);
+    CHECK(std::string(endReasonName(EndReason::OutOfRange)) == "outOfRange");
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
+
+    // Across the date line, two places close by are close by.
+    CHECK(std::abs(distanceBetween(WorldPoint{0, 179.9995, 0}, WorldPoint{0, -179.9995, 0}) - 111.19) < 0.1);
 }
 
 }  // namespace
@@ -1181,6 +1268,8 @@ int main() {
     testDirectorOutOfRing();
     testDirectorTooClose();
     testFixedAttitude();
+    testLevelCamera();
+    testWorldCamera();
     testDirectorViews();
     testDirectorModeChange();
     testDirectorReplace();

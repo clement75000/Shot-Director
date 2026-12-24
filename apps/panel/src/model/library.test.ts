@@ -180,5 +180,6 @@ describe('formatting', () => {
     expect(endMessage('error')).toContain('went wrong');
     expect(endMessage('outOfRing')).toContain('LOD ring');
     expect(endMessage('tooClose')).toContain('came up to the camera');
+    expect(endMessage('outOfRange')).toContain('too far from the camera');
   });
 });
