@@ -352,7 +352,8 @@ tail. So a measurement can be shared like a take:
 2. One card per runway: first and open, the one the aircraft is on or lined up with; the others folded, with their distance. The order is
    the one from when the airport was found, so rows don't move under the hand; the distances do change.
 3. Three spots for each way a runway is used: **threshold** (landings come over it), **touchdown** and
-   **departure end** (take-offs climb past). All look at the aircraft from 3 m above the ground.
+   **departure end** (take-offs climb past). All look at the aircraft from 3 m above the ground. They stand 15 to
+   20 m from the edge of a runway 45 m wide, and closer in proportion beside a narrower one (8 m at least).
 4. ▶ plays a spot like any take. It ends when the aircraft leaves the range, and the view comes back.
 5. When there is nothing to list, the page says why: no simulator, no flight, or no airport within 10 km.
    A spot whose ground could not be measured stays greyed, and is tried again every 10 s.

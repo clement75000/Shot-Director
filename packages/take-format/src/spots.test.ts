@@ -75,6 +75,18 @@ describe('airportSpots', () => {
     near(from(r, r.heading, only?.spots[1]), [42.5, -100]);
   });
 
+  it('stands closer to a narrow runway, but never within 8 m of its edge', () => {
+    const sides = (widthM: number): number[] => {
+      const r = runway({ widthM });
+      const spots = airportSpots(airport([r]))[0]?.spots ?? [];
+      return spots.slice(0, 3).map((s) => from(r, r.heading, s)[0] ?? NaN);
+    };
+    near(sides(60), [45, 50, 50]);
+    near(sides(30), [25, 28.3, 28.3]);
+    near(sides(20), [18, 18.9, 18.9]);
+    near(sides(10), [13, 13, 13]);
+  });
+
   it('keeps the longest runways when an airport has very many', () => {
     const many = Array.from({ length: 30 }, (_, i) => runway({ lengthM: 500 + i * 10 }));
     const spots = airportSpots(airport(many));

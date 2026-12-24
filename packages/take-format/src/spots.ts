@@ -22,6 +22,15 @@ export const SPOT_RANGE_M = 400;
 const SPOT_SEC = 120;
 /** Every spot's camera, above the ground. */
 const SPOT_HEIGHT_M = 3;
+/**
+ * How far from the runway's edge a camera stands beside a runway this wide or wider. Beside a narrower
+ * one it is closer in proportion: a small airport's wall, trees and houses begin sooner.
+ */
+const FULL_WIDTH_M = 45;
+const THRESHOLD_SIDE_M = 15;
+const SIDE_M = 20;
+/** Never closer: an aircraft's wing reaches past the edge of a narrow strip. */
+const MIN_SIDE_M = 8;
 /** An airport with more runways than this shows its longest ones (the module measures 128 places). */
 const MAX_RUNWAYS = 20;
 
@@ -97,7 +106,8 @@ function endSpots(icao: string, runway: Runway, end: RunwayEnd, heading: number)
   const pose = poseAt(runway, heading);
   const half = runway.lengthM / 2;
   const threshold = -half + end.thresholdM;
-  const side = runway.widthM / 2;
+  const beside = (fullM: number): number =>
+    runway.widthM / 2 + Math.max(MIN_SIDE_M, fullM * Math.min(1, runway.widthM / FULL_WIDTH_M));
   const spot = (kind: SpotKind, right: number, ahead: number): AirportSpot => {
     const { latitude, longitude } = toWorld(pose, [right, 0, ahead]);
     const id = `spot-${icao}-${end.name}-${kind}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
@@ -113,9 +123,9 @@ function endSpots(icao: string, runway: Runway, end: RunwayEnd, heading: number)
   // Wheels touch some 300 m in, sooner on a short strip.
   const touchdown = Math.min(300, (half - threshold) * 0.3);
   return [
-    spot('threshold', side + 15, threshold - 60),
-    spot('touchdown', side + 20, threshold + touchdown),
-    spot('departure', side + 20, half),
+    spot('threshold', beside(THRESHOLD_SIDE_M), threshold - 60),
+    spot('touchdown', beside(SIDE_M), threshold + touchdown),
+    spot('departure', beside(SIDE_M), half),
   ];
 }
 
