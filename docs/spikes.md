@@ -314,7 +314,11 @@ frames a second).**
   camera jumped.
 - Five flights without the prediction and five with it, in turn: frame-to-frame jumps of 6.1 px
   against 2.8 px (80th percentile), and 11.1 against 6.0 px (95th). Every flight with it shook less than
-  every one without. In a real take-off, 0.5 to 1.8 px RMS against 0.9 to 2.9.
+  every one without. Five more with the merged build, after a restart: 3.2 px and 5.6 px.
+- Real take-offs shake more than the first ones measured (0.5 to 1.8 px RMS sideways with the prediction,
+  0.9 to 2.9 without). Four with the merged build gave 1.2 to 4.7 px: most frames move by 1 or 2 px, and
+  now and then one jumps by 5 to 20 px. The cause is not confirmed; a frame much longer or shorter than
+  expected is the likely one. No take-off without the prediction was flown in that session to compare.
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
 
