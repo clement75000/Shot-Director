@@ -5,7 +5,7 @@ Installers (App-Installer) can offer them; players can also import them by hand.
 
 | Pack                                                         | Takes | What                                                                                                        |
 | ------------------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------- |
-| [cinematic-flight](cinematic-flight/cinematic-flight.sdpack) | 16    | Cinematic moves for flying footage: corkscrews, swoops, fly-throughs, wheel and propeller shots, view tours |
+| [cinematic-flight](cinematic-flight/cinematic-flight.sdpack) | 17    | Cinematic moves for flying footage: corkscrews, swoops, fly-throughs, wheel and propeller shots, view tours |
 
 ## Importing one
 
