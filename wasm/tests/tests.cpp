@@ -17,6 +17,7 @@
 #include "../src/core/files.h"
 #include "../src/core/fit_profiles.h"
 #include "../src/core/json.h"
+#include "../src/core/motion.h"
 #include "../src/core/take.h"
 
 #ifndef SD_GOLDEN_PATH
@@ -1481,6 +1482,73 @@ void testControllerSpots() {
     }
 }
 
+void testMotion() {
+    g_test = "motion";
+    // Frames of uneven length; the simulator's step is the real time between two earlier frames.
+    const double real[] = {0.033, 0.026, 0.040, 0.031, 0.036, 0.027, 0.039, 0.033, 0.029, 0.038};
+    // An aircraft flying north-east at 40 m/s, climbing, and turning through north and the date line.
+    const auto at = [](double sec) {
+        Pose p;
+        p.latitude = 10 + sec * 40 / 111195;
+        p.longitude = wrap180(179.9996 + sec * 40 / 111195);
+        p.altitude = 100 + 3 * sec;
+        p.altitudeAboveGround = 90 + 3 * sec;
+        p.heading = std::fmod(350 + 6 * sec, 360);
+        p.pitch = 5 + 2 * sec;
+        p.bank = -10 * sec;
+        return p;
+    };
+    for (const double speed : {1.0, 2.0, 0.5}) {
+        Motion m;
+        std::vector<double> clock{7};
+        for (int i = 0; i < 60; ++i) clock.push_back(clock.back() + real[i % 10]);
+        const auto sim = [&](int i) { return speed * (clock[static_cast<size_t>(i)] - 7); };  // two frames late
+        CHECK_NEAR(m.next().latitude, 0, 0);
+        double worst = 0;
+        double worstUsual = 0;
+        for (int i = 2; i < 58; ++i) {
+            const double now = sim(i - 2);
+            m.add(now, clock[static_cast<size_t>(i)], at(now));
+            if (i == 2) CHECK_NEAR(m.next().latitude, at(now).latitude, 0);  // nothing to go by yet
+            if (i < 20) continue;
+            const double then = sim(i - 1);
+            CHECK_NEAR(m.nextStepSec(), then - now, 1e-9);
+            const Pose p = m.next();
+            const Pose e = at(then);
+            worst = std::fmax(worst, distanceBetween(WorldPoint{p.latitude, p.longitude, p.altitude},
+                                                     WorldPoint{e.latitude, e.longitude, e.altitude}));
+            worstUsual = std::fmax(worstUsual, std::fabs(then - now - speed * 0.0332) * 40);
+            CHECK_NEAR(wrap180(p.heading - e.heading), 0, 1e-6);
+            CHECK(p.heading >= 0 && p.heading < 360);
+            CHECK_NEAR(p.pitch, e.pitch, 1e-6);
+            CHECK_NEAR(p.bank, e.bank, 1e-6);
+            CHECK_NEAR(p.altitudeAboveGround, e.altitudeAboveGround, 1e-6);
+        }
+        CHECK(worst < 0.001);
+        CHECK(worstUsual > 0.1);  // what the usual step would have missed by
+
+        // A frame sent twice (found live) changes nothing.
+        const double last = sim(55);
+        const double ahead = m.next().latitude;
+        CHECK(ahead > at(last).latitude);
+        m.add(last, clock[57] + 0.001, at(last));
+        CHECK_NEAR(m.next().latitude, ahead, 0);
+        // Paused: the frames repeat, and the aircraft stays where it is.
+        m.add(last, clock[57] + 0.2, at(last));
+        CHECK_NEAR(m.next().latitude, at(last).latitude, 0);
+        // Moved away: where it was says nothing.
+        Pose far = at(last);
+        far.latitude += 1;
+        m.add(last + 0.03, clock[57] + 0.23, far);
+        CHECK_NEAR(m.next().latitude, far.latitude, 0);
+        CHECK_NEAR(m.nextStepSec(), 0, 0);
+    }
+    // A clock that jumps: the usual step, not a wild one.
+    Motion m;
+    for (int i = 0; i < 12; ++i) m.add(i * 0.03, i * 0.03 + (i == 10 ? 0.4 : 0), at(i * 0.03));
+    CHECK_NEAR(m.nextStepSec(), 0.03, 1e-6);
+}
+
 int main() {
     testGolden();
     testJson();
@@ -1507,6 +1575,7 @@ int main() {
     testAirportFinder();
     testGroundProbe();
     testControllerSpots();
+    testMotion();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

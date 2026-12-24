@@ -103,6 +103,9 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
   eyepoint, the one `EYEPOINT POSITION` gives (until it is read, the A32NX's). `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+- **The next frame.** A camera sent now is drawn one frame later, on an aircraft that has moved on. So
+  `core/motion` works out where the aircraft will be then, and the director places the camera for that
+  (ADR-0010).
 - **View counts.** `CAMERA VIEW TYPE AND INDEX MAX:1…5`, read every second in a definition of
   their own (a simulator without them leaves the shape whole), say how many views of each type the
   aircraft has; the status gives them, and the camera now, for Views' Scan and "Name the view on

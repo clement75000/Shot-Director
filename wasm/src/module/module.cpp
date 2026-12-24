@@ -27,11 +27,14 @@
 #include <string>
 #include <vector>
 
+#include <time.h>
+
 #include "../core/aircraft.h"
 #include "../core/airport.h"
 #include "../core/controller.h"
 #include "../core/director.h"
 #include "../core/files.h"
+#include "../core/motion.h"
 
 namespace {
 
@@ -275,6 +278,7 @@ struct Module {
     // Camera log: each view written and each change of the view read, on the module's clock, to
     // see what the simulator shows during a cut (a mode change shows another view first).
     CameraReading loggedCamera{-1, -1, -1};
+    Motion motion;
     // The airport being read, and the objects measuring the ground, from creation to removal.
     DWORD nextRequest = REQ_FIRST_FREE;
     DWORD airportRequest = 0;
@@ -487,7 +491,15 @@ struct Module {
         if (statusChanged) pushStatus(true);
     }
 
+    /** Real time in seconds, from an arbitrary start. */
+    static double clockSec() {
+        timespec t{};
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        return static_cast<double>(t.tv_sec) + static_cast<double>(t.tv_nsec) / 1e9;
+    }
+
     void onFrameData(const FrameData& d) {
+        const double readSec = clockSec();
         ++frames;
         context.aircraft.known = true;
         context.aircraft.onGround = d.onGround > 0.5;
@@ -510,7 +522,9 @@ struct Module {
         const Pose pose{d.latitude,        d.longitude,      d.altitude,  d.altitudeAboveGround,
                         d.heading,         d.groundSpeedKt,  -d.pitchDeg, -d.bankDeg};
         const bool wasPlaying = director.playing();
-        director.onFrame(d.simTime, context.wallSec, pose, context.camera, commands);
+        // The camera sent now is drawn on the next frame, on an aircraft that has moved on (ADR-0010).
+        motion.add(d.simTime, readSec, pose);
+        director.onFrame(d.simTime, context.wallSec, motion.next(), context.camera, commands);
         carryOut();
         if (wasPlaying && !director.playing()) {
             const EndRecord* end = director.lastEnd();
@@ -781,6 +795,7 @@ struct Module {
                     director.stop(context.wallSec);
                     context.aircraft = AircraftInfo{};
                     readings = AircraftReadings{};
+                    motion.clear();
                     controller.airports().clear();
                     controller.ground().clear();
                     pushStatus(true);

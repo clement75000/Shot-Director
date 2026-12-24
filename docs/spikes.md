@@ -221,6 +221,16 @@ under the aircraft. Then read it from a small object put there instead.
 
 **Fallback.** Cameras well above the ground, or no spots.
 
+## S17: the ground shaking in shots from a still camera
+
+**Steps.** Leave a camera beside a runway, facing one way, while an aircraft flies by. Measure how much
+the ground moves in the picture, with the camera placed for the aircraft's last position and for
+predicted ones.
+
+**Pass.** A prediction that clearly lowers the shaking.
+
+**Fallback.** Leave it as it is.
+
 ## Results
 
 | Spike                    | 2020                     | 2024           | Notes                                                                         |
@@ -241,6 +251,7 @@ under the aircraft. Then read it from a small object put there instead.
 | S14 far cameras          | partly, 2026-12-24       |                | Holds to 2 km; a light aircraft is a dot by 500 m; judder in fast passes      |
 | S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level     |
 | S16 ground height        | ✓ 2026-12-24             |                | Runway altitudes are wrong by up to 52 m; an unseen object reads it. ADR-0009 |
+| S17 ground shaking       | ✓ 2026-12-24 (NXCub)     |                | One frame late; the next step can be known. About half the shaking. ADR-0010  |
 
 **S13 in MSFS 2020, 2026-12-24 (XCub at Amsterdam, frozen 10° nose up in a 25° right bank).** Judged
 on screenshots:
@@ -288,6 +299,22 @@ on screenshots:
   were made and read in 0.08 s, and gave the same heights (to 0.2 m) with the aircraft 0.5, 3, 8 and
   15 km away.
 - Where the terrain is not loaded yet, just after the aircraft is moved, the height reads 0.
+
+**S17 in MSFS 2020, 2026-12-24 (NXCub at Saint-Barthélemy, 60 to 80 kt, camera 300 to 480 m away, about 30
+frames a second).**
+
+- A camera sent on one frame is drawn on the next, from the module as from an external client. With one
+  frame of prediction the distant hills stand still, to 0.1 px.
+- The ground close by still jumps, in step with how uneven the frames are. A prediction by the usual step
+  doesn't help: the steps vary by 2 to 4 ms.
+- The simulator's step is the real time between two earlier frames. `Frame` and `PauseFrame` only give
+  the step just made. The best estimate of the next frame's time is the real time of the frame before
+  this one, plus a constant: 1.4 to 1.9 ms off, where the usual step is 2 to 4.4 ms off.
+- The simulator sometimes sends the same frame twice. The first version took that for a pause, and the
+  camera jumped.
+- Five flights without the prediction and five with it, in turn: frame-to-frame jumps of 6.1 px
+  against 2.8 px (80th percentile), and 11.1 against 6.0 px (95th). Every flight with it shook less than
+  every one without. In a real take-off, 0.5 to 1.8 px RMS against 0.9 to 2.9.
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
 
