@@ -108,6 +108,13 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   aircraft has; the status gives them, and the camera now, for Views' Scan and "Name the view on
   screen". The panel resolves a view's role (`packages/take-format/src/views.ts`) before `play`:
   the module plays the type and index it is given.
+- **Airport spots.** For the panel's Airport spots, the module asks SimConnect for the airports around,
+  then for the runways of the nearest few (`RequestFacilityData`), and keeps the airport whose runway is
+  the nearest: a helipad has none, and a big airport's reference point can be 5 km from its runway. The
+  runways' own altitudes can't be trusted, so it measures the ground at each spot with an object that
+  can't be seen, for a tenth of a second (ADR-0009). `core/airport` keeps track of both, as the
+  answers come later, over several messages. `packages/take-format/src/spots.ts` works out where the
+  spots are and makes their takes.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -171,6 +178,8 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 15, "op": "fit", "profiles": [{ "model": "A20N", "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
 { "v": 1, "id": 16, "op": "fit", "forget": true, "model": "C172", "eyepoint": [0, 0.9, -0.3] }
 { "v": 1, "id": 17, "op": "profiles" }
+{ "v": 1, "id": 18, "op": "airport" }
+{ "v": 1, "id": 19, "op": "ground", "points": [[52.31811, 4.79673], [52.31834, 4.7915]] }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -184,6 +193,13 @@ Reply (`SD_REPLY`; CommBus only):
 { "id": 15, "ok": true, "fitsNow": true }
 { "id": 17, "ok": true, "profiles": [{ "model": "A20N", "title": "FlyByWire A320neo",
                                        "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
+{ "id": 18, "ok": true, "pending": true }
+{ "id": 18, "ok": true, "airport": { "icao": "EHAM", "name": "Schiphol", "altitude": -3.708,
+    "runways": [{ "latitude": 52.317521, "longitude": 4.771579, "heading": 86.797,
+                  "lengthM": 3460.11, "widthM": 45,
+                  "primary": { "name": "09", "thresholdM": 98.07 },
+                  "secondary": { "name": "27", "thresholdM": 0 } }] } }   // null: none within 10 km
+{ "id": 19, "ok": true, "ground": [-3.71, null] }   // null: the simulator gave none
 ```
 
 `export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake`,
@@ -200,13 +216,22 @@ it. `forget` with a `model` or `title` and an `eyepoint` drops another aircraft'
 `profiles` lists what is kept, in the same shape, oldest first. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
 parked (instead of 1.5 m), so the measuring camera reaches a propeller's spinner.
 
+`airport` gives the airport whose runway is the nearest, within 10 km: each runway by its centre, its true
+heading from the primary end to the secondary one, and how far in each landing threshold is. `ground`
+gives the ground's height, in metres above sea level, at 1 to 128 places (latitude, longitude). The
+simulator answers both later: until then the reply is `pending`, and the panel sends the same command
+again.
+
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 
 ```jsonc
 {
   "v": 1, "module": "0.1.0",
   "sim": { "connected": true },
-  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
+  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0,
+                "position": { "latitude": 52.3184, "longitude": 4.796, "altitude": -0.6 },
+                "headingDeg": 266.8,   // true
+                "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
                 "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]],
                 "gear": { "nose": [0, -2.83, 8.26], "left": [-4.27, -2.92, -3.96],

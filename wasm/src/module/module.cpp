@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "../core/aircraft.h"
+#include "../core/airport.h"
 #include "../core/controller.h"
 #include "../core/director.h"
 #include "../core/files.h"
@@ -44,6 +45,13 @@ constexpr const char* kStatusArea = "ShotDirector.Status";
 constexpr DWORD kAreaSize = 8192;  // SimConnect's client data limit
 constexpr double kFeetToMetres = 0.3048;
 constexpr int kMaxEngines = 4;
+/**
+ * The object put on the ground for a moment to read how high it is there (spike S16): one of the
+ * simulator's own, with no shape to see.
+ */
+constexpr const char* kProbeObject = "VfxSpawner";
+/** A probe that has not answered by then is taken away. */
+constexpr double kProbeSec = 5;
 
 enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_FRAME = 1,
@@ -53,8 +61,20 @@ enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     CDD_AREA,
     DEF_VIEW_COUNTS,
     DEF_STANCE,
+    DEF_AIRPORT,
+    DEF_GROUND,
 };
-enum Request : SIMCONNECT_DATA_REQUEST_ID { REQ_FRAME = 1, REQ_TITLE, REQ_COMMAND_AREA, REQ_SHAPE, REQ_VIEW_COUNTS, REQ_STANCE };
+enum Request : SIMCONNECT_DATA_REQUEST_ID {
+    REQ_FRAME = 1,
+    REQ_TITLE,
+    REQ_COMMAND_AREA,
+    REQ_SHAPE,
+    REQ_VIEW_COUNTS,
+    REQ_STANCE,
+    REQ_AIRPORT_LIST,
+    /** From here on, one number per airport read or ground height measured, never used twice. */
+    REQ_FIRST_FREE = 1000,
+};
 enum Event : SIMCONNECT_CLIENT_EVENT_ID { EVT_FRAME = 1, EVT_SIM_START, EVT_SIM_STOP };
 enum ClientData : SIMCONNECT_CLIENT_DATA_ID { CD_COMMAND = 1, CD_STATUS };
 
@@ -94,6 +114,22 @@ struct ViewCountData {
 struct StanceData {
     double tailDragger;
     double cgHeightFt;
+};
+/** What DEF_AIRPORT asks for, in its order. */
+struct AirportRecord {
+    double altitude;
+    char name[64];
+};
+struct RunwayRecord {
+    double latitude;
+    double longitude;
+    float heading;
+    float lengthM;
+    float widthM;
+    int primaryNumber;
+    int primaryDesignator;
+    int secondaryNumber;
+    int secondaryDesignator;
 };
 struct CameraWrite {
     double state;
@@ -239,6 +275,17 @@ struct Module {
     // Camera log: each view written and each change of the view read, on the module's clock, to
     // see what the simulator shows during a cut (a mode change shows another view first).
     CameraReading loggedCamera{-1, -1, -1};
+    // The airport being read, and the objects measuring the ground, from creation to removal.
+    DWORD nextRequest = REQ_FIRST_FREE;
+    DWORD airportRequest = 0;
+    struct Probe {
+        DWORD request;
+        int round;
+        size_t index;
+        double sinceWall;
+        DWORD object;  // 0 until the simulator has made it
+    };
+    std::vector<Probe> probes;
 
     void init() {
         const std::string work = findWorkDir();
@@ -326,6 +373,17 @@ struct Module {
         check(SimConnect_AddToDataDefinition(sim, DEF_STANCE, "STATIC CG TO GROUND", "feet",
                                              SIMCONNECT_DATATYPE_FLOAT64),
               "STATIC CG TO GROUND");
+        // AirportRecord, RunwayRecord, then a runway's two displaced thresholds.
+        static const char* const kAirportFields[] = {
+            "OPEN AIRPORT", "ALTITUDE", "NAME64",
+            "OPEN RUNWAY", "LATITUDE", "LONGITUDE", "HEADING", "LENGTH", "WIDTH", "PRIMARY_NUMBER",
+            "PRIMARY_DESIGNATOR", "SECONDARY_NUMBER", "SECONDARY_DESIGNATOR",
+            "OPEN PRIMARY_THRESHOLD", "LENGTH", "CLOSE PRIMARY_THRESHOLD",
+            "OPEN SECONDARY_THRESHOLD", "LENGTH", "CLOSE SECONDARY_THRESHOLD",
+            "CLOSE RUNWAY", "CLOSE AIRPORT"};
+        for (const char* f : kAirportFields) check(SimConnect_AddToFacilityDefinition(sim, DEF_AIRPORT, f), f);
+        check(SimConnect_AddToDataDefinition(sim, DEF_GROUND, "GROUND ALTITUDE", "meters", SIMCONNECT_DATATYPE_FLOAT64),
+              "GROUND ALTITUDE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA STATE", "number"), "CAMERA STATE");
         check(SimConnect_AddToDataDefinition(sim, DEF_CAMERA_WRITE, "CAMERA VIEW TYPE AND INDEX:0", "number"),
               "CAMERA VIEW TYPE");
@@ -435,6 +493,7 @@ struct Module {
         context.aircraft.onGround = d.onGround > 0.5;
         context.aircraft.groundSpeedKt = d.groundSpeedKt;
         context.aircraft.position = WorldPoint{d.latitude, d.longitude, d.altitude};
+        context.aircraft.heading = d.heading;
         context.aircraft.wingspanM = d.wingspanFt > 0 ? d.wingspanFt * kFeetToMetres : 0;
         if (readings.wingspanM != context.aircraft.wingspanM) {
             readings.wingspanM = context.aircraft.wingspanM;
@@ -522,12 +581,118 @@ struct Module {
         logLine("INFO", "%s", line);
     }
 
+    // Airport spots ---------------------------------------------------------------------------------
+
+    /** Asks the simulator what the `airport` and `ground` commands wait for. */
+    void askForSpots() {
+        AirportFinder& airports = controller.airports();
+        switch (airports.next(context.wallSec)) {
+            case AirportFinder::Ask::List:
+                check(SimConnect_RequestFacilitiesList_EX1(sim, SIMCONNECT_FACILITY_LIST_TYPE_AIRPORT,
+                                                           REQ_AIRPORT_LIST),
+                      "request airports");
+                break;
+            case AirportFinder::Ask::Details:
+                airportRequest = nextRequest++;
+                check(SimConnect_RequestFacilityData(sim, DEF_AIRPORT, airportRequest, airports.asked().c_str(), ""),
+                      "request airport");
+                break;
+            case AirportFinder::Ask::Nothing:
+                break;
+        }
+        std::vector<GroundPoint> points;
+        if (controller.ground().next(context.wallSec, points)) {
+            for (size_t i = 0; i < points.size(); ++i) {
+                SIMCONNECT_DATA_INITPOSITION at{};
+                at.Latitude = points[i].latitude;
+                at.Longitude = points[i].longitude;
+                at.Altitude = context.aircraft.position.altitude / kFeetToMetres;
+                at.OnGround = 1;
+                const Probe probe{nextRequest++, controller.ground().round(), i, context.wallSec, 0};
+                if (FAILED(SimConnect_AICreateSimulatedObject(sim, kProbeObject, at, probe.request))) continue;
+                probes.push_back(probe);
+            }
+        }
+        for (size_t i = probes.size(); i-- > 0;) {
+            if (context.wallSec - probes[i].sinceWall > kProbeSec) dropProbe(i);
+        }
+    }
+
+    void dropProbe(size_t i) {
+        if (probes[i].object != 0)
+            check(SimConnect_AIRemoveObject(sim, probes[i].object, nextRequest++), "remove ground probe");
+        probes.erase(probes.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+
+    /** The module makes no other objects: one that belongs to no probe came too late, and goes. */
+    void onObjectMade(DWORD request, DWORD object) {
+        for (Probe& p : probes) {
+            if (p.request != request) continue;
+            p.object = object;
+            check(SimConnect_RequestDataOnSimObject(sim, request, DEF_GROUND, object, SIMCONNECT_PERIOD_ONCE),
+                  "read ground height");
+            return;
+        }
+        check(SimConnect_AIRemoveObject(sim, object, nextRequest++), "remove late ground probe");
+    }
+
+    /** Keeps the height a probe read, and takes its object away. */
+    void onProbeData(DWORD request, const void* data) {
+        for (size_t i = 0; i < probes.size(); ++i) {
+            if (probes[i].request != request) continue;
+            double metres = 0;
+            std::memcpy(&metres, data, sizeof metres);
+            controller.ground().height(probes[i].round, probes[i].index, metres);
+            dropProbe(i);
+            return;
+        }
+    }
+
+    void onAirportList(const SIMCONNECT_RECV_AIRPORT_LIST& list) {
+        AirportFinder& airports = controller.airports();
+        for (DWORD i = 0; i < list.dwArraySize; ++i) {
+            const auto& a = list.rgData[i];
+            airports.listed(std::string(a.Ident, boundedLength(a.Ident, sizeof a.Ident)), a.Latitude, a.Longitude);
+        }
+        // An empty list says it is message 0 of 0.
+        if (list.dwEntryNumber + 1 >= list.dwOutOf) airports.listEnd();
+    }
+
+    void onAirportData(const SIMCONNECT_RECV_FACILITY_DATA& d) {
+        if (d.UserRequestId != airportRequest) return;
+        AirportFinder& airports = controller.airports();
+        const char* data = reinterpret_cast<const char*>(&d.Data);
+        const size_t size = d.dwSize - static_cast<size_t>(data - reinterpret_cast<const char*>(&d));
+        if (d.Type == SIMCONNECT_FACILITY_DATA_AIRPORT && size >= sizeof(AirportRecord)) {
+            AirportRecord r;
+            std::memcpy(&r, data, sizeof r);
+            airports.details(std::string(r.name, boundedLength(r.name, sizeof r.name)), r.altitude);
+        } else if (d.Type == SIMCONNECT_FACILITY_DATA_RUNWAY && size >= sizeof(RunwayRecord)) {
+            RunwayRecord r;
+            std::memcpy(&r, data, sizeof r);
+            Runway runway;
+            runway.latitude = r.latitude;
+            runway.longitude = r.longitude;
+            runway.heading = r.heading;
+            runway.lengthM = r.lengthM;
+            runway.widthM = r.widthM;
+            runway.primary.name = runwayName(r.primaryNumber, r.primaryDesignator);
+            runway.secondary.name = runwayName(r.secondaryNumber, r.secondaryDesignator);
+            airports.runway(d.UniqueRequestId, runway);
+        } else if (d.Type == SIMCONNECT_FACILITY_DATA_PAVEMENT && size >= sizeof(float)) {
+            float lengthM = 0;
+            std::memcpy(&lengthM, data, sizeof lengthM);
+            airports.threshold(d.ParentUniqueRequestId, lengthM);
+        }
+    }
+
     void onTick(float frameRate) {
         // The wall clock: visual frames keep coming while the simulation is paused.
         const double dt = frameRate > 1.0f ? 1.0 / frameRate : 0.05;
         context.wallSec += dt > 0.25 ? 0.25 : dt;
         director.onTick(context.wallSec, commands);
         if (!commands.empty()) carryOut();
+        if (sim) askForSpots();
         pushStatus(false);
     }
 
@@ -535,7 +700,9 @@ struct Module {
         switch (data->dwID) {
             case SIMCONNECT_RECV_ID_SIMOBJECT_DATA: {
                 auto* obj = reinterpret_cast<SIMCONNECT_RECV_SIMOBJECT_DATA*>(data);
-                if (obj->dwRequestID == REQ_FRAME) {
+                if (obj->dwRequestID >= REQ_FIRST_FREE) {
+                    onProbeData(obj->dwRequestID, &obj->dwData);
+                } else if (obj->dwRequestID == REQ_FRAME) {
                     onFrameData(*reinterpret_cast<const FrameData*>(&obj->dwData));
                 } else if (obj->dwRequestID == REQ_SHAPE) {
                     // A variable the simulator doesn't know is left out: then the block is short.
@@ -579,6 +746,21 @@ struct Module {
                 }
                 break;
             }
+            case SIMCONNECT_RECV_ID_ASSIGNED_OBJECT_ID: {
+                auto* made = reinterpret_cast<SIMCONNECT_RECV_ASSIGNED_OBJECT_ID*>(data);
+                onObjectMade(made->dwRequestID, made->dwObjectID);
+                break;
+            }
+            case SIMCONNECT_RECV_ID_AIRPORT_LIST:
+                onAirportList(*reinterpret_cast<SIMCONNECT_RECV_AIRPORT_LIST*>(data));
+                break;
+            case SIMCONNECT_RECV_ID_FACILITY_DATA:
+                onAirportData(*reinterpret_cast<SIMCONNECT_RECV_FACILITY_DATA*>(data));
+                break;
+            case SIMCONNECT_RECV_ID_FACILITY_DATA_END:
+                if (reinterpret_cast<SIMCONNECT_RECV_FACILITY_DATA_END*>(data)->RequestId == airportRequest)
+                    controller.airports().detailsEnd();
+                break;
             case SIMCONNECT_RECV_ID_CLIENT_DATA: {
                 auto* cd = reinterpret_cast<SIMCONNECT_RECV_CLIENT_DATA*>(data);
                 if (cd->dwRequestID == REQ_COMMAND_AREA) {
@@ -599,6 +781,8 @@ struct Module {
                     director.stop(context.wallSec);
                     context.aircraft = AircraftInfo{};
                     readings = AircraftReadings{};
+                    controller.airports().clear();
+                    controller.ground().clear();
                     pushStatus(true);
                 }
                 break;

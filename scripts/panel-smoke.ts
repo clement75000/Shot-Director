@@ -474,6 +474,62 @@ async function run(cdp: Cdp): Promise<void> {
     await sleep(300);
   }
 
+  // Airport spots: in the simulator, of whatever airport is around (or none).
+  check((await cdp.eval(js.click('Airport spots'))) === true, 'Airport spots opens');
+  if (target === 'browser') {
+    await cdp.eval(js.click('Flying'));
+    await sleep(300);
+  }
+  const spots = await until('the airport to be looked for', 15_000, async () => {
+    const t = text(await cdp.eval(js.text('.sd-spots .sd-shape-body')));
+    return t === '' || t.includes('Looking') || t.includes('Measuring') ? '' : t;
+  });
+  const spotRows = Number(await cdp.eval(js.count('.sd-spot')));
+  check(
+    spotRows === 6 || spots.includes('No airport within') || spots.includes('Load a flight'),
+    'Airport spots lists the nearest runway',
+    spots.slice(0, 60),
+  );
+  if (target === 'browser') {
+    check(spots.includes('Runway 18C / 36C'), 'the runway ahead comes first');
+    check(spots.includes('Too far: '), 'a spot out of range says how far it is');
+    await screenshot(cdp, '10-spots-far');
+    await cdp.eval(js.click('Taxiing'));
+    await cdp.eval(js.click('Runway 09 / 27'));
+    await sleep(300);
+    await cdp.eval(
+      `(function(){var e=document.querySelector('section[aria-label="Runway 09 / 27"]');if(e)e.scrollIntoView();return true})()`,
+    );
+    const on = Number(await cdp.eval(js.count('.sd-spot .sd-btn--play:not(:disabled)')));
+    check(on === 3, 'the spots near the aircraft can play', `${String(on)} of them`);
+    check((await cdp.eval(js.click('Play 27 threshold'))) === true, 'a spot plays');
+    await sleep(400);
+    check(
+      text(await cdp.eval(js.text('.sd-spot .sd-chip--on'))) === 'Playing',
+      'the spot playing says so',
+    );
+    await screenshot(cdp, '10-spots');
+    await cdp.eval(js.click('Stop'));
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='340px';return true})()`,
+    );
+    await sleep(300);
+    const spotsOver = Number(
+      await cdp.eval(
+        `(function(){var b=document.querySelector('.sd-spots .sd-shape-body');` +
+          `return b?b.scrollWidth-b.clientWidth:-1})()`,
+      ),
+    );
+    check(spotsOver === 0, 'at 340 px Airport spots fits across', `${String(spotsOver)} px over`);
+    await screenshot(cdp, '10-spots-narrow');
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='';return true})()`,
+    );
+    await cdp.eval(js.click('Parked'));
+  }
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Airport spots');
+  await sleep(300);
+
   // A narrow window (the panel can be undocked and resized): the filter stays on one line.
   if (target === 'browser') {
     await cdp.eval(

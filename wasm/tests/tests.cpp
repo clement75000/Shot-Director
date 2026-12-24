@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../src/core/aircraft.h"
+#include "../src/core/airport.h"
 #include "../src/core/controller.h"
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
@@ -1254,6 +1255,232 @@ void testWorldCamera() {
 
 }  // namespace
 
+// ---- airport spots
+
+const WorldPoint kSchiphol{52.3, 4.76, 100};
+
+/** A runway `north` metres north of Schiphol's fake reference point, east to west. */
+Runway runwayAt(double northM, double lengthM = 3000) {
+    Runway r;
+    r.latitude = kSchiphol.latitude + northM / 111194.9;
+    r.longitude = kSchiphol.longitude;
+    r.heading = 90;
+    r.lengthM = lengthM;
+    r.widthM = 45;
+    r.primary.name = "09";
+    r.secondary.name = "27";
+    return r;
+}
+
+void testAirportFinder() {
+    g_test = "airport finder";
+    CHECK(runwayName(9, 0) == "09");
+    CHECK(runwayName(18, 2) == "18R");
+    CHECK(runwayName(36, 3) == "36C");
+    CHECK(runwayName(37, 0) == "N" && runwayName(44, 4) == "NWW");
+    CHECK(runwayName(0, 0).empty() && runwayName(99, 1).empty());
+
+    // To the nearest point of the runway: beside it, and past its end.
+    Airport a;
+    a.runways.push_back(runwayAt(500));
+    CHECK_NEAR(distanceToRunways(kSchiphol, a), 500, 0.5);
+    const Pose here{kSchiphol.latitude, kSchiphol.longitude, 0, 0, 0, 0, 0, 0};
+    CHECK_NEAR(distanceToRunways(toWorld(here, Vec3{2000, 0, 500}), a), 500, 1);
+
+    using State = AirportFinder::State;
+    using Ask = AirportFinder::Ask;
+    AirportFinder f;
+    CHECK(f.next(0) == Ask::Nothing);
+    CHECK(f.look(kSchiphol, 0) == State::Pending);
+    CHECK(f.next(0) == Ask::List);
+    CHECK(f.next(0.1) == Ask::Nothing);  // asked once
+    // A helipad next to the aircraft, the big airport further out, and one out of reach.
+    f.listed("EHAM", kSchiphol.latitude + 0.03, kSchiphol.longitude);
+    f.listed("HELI", kSchiphol.latitude + 0.001, kSchiphol.longitude);
+    f.listed("EHLE", kSchiphol.latitude + 0.02, kSchiphol.longitude);
+    f.listed("EHRD", kSchiphol.latitude + 0.2, kSchiphol.longitude);
+    f.listEnd();
+    CHECK(f.look(kSchiphol, 0.2) == State::Pending);
+    CHECK(f.next(0.2) == Ask::Details && f.asked() == "HELI");
+    f.details("Helipad", 0);
+    f.detailsEnd();
+    CHECK(f.next(0.3) == Ask::Details && f.asked() == "EHLE");
+    f.details("Lelystad", 0);
+    f.runway(1, runwayAt(2200));
+    f.detailsEnd();
+    CHECK(f.next(0.4) == Ask::Details && f.asked() == "EHAM");
+    f.details("Schiphol", -3.7);
+    f.runway(10, runwayAt(900));
+    f.runway(11, runwayAt(4000));
+    f.runway(12, runwayAt(100, 0));  // no length: not a runway
+    // The thresholds name their runway, primary end first.
+    f.threshold(11, 450);
+    f.threshold(10, 0);
+    f.threshold(10, 300);
+    f.threshold(11, 5000);
+    f.threshold(99, 100);
+    f.detailsEnd();
+    CHECK(f.next(0.5) == Ask::Nothing);  // the search is over: EHRD is too far
+    CHECK(f.look(kSchiphol, 0.5) == State::Found);
+    // Its runway is the nearest, though its reference point isn't.
+    CHECK(f.airport().icao == "EHAM" && f.airport().name == "Schiphol");
+    CHECK(f.airport().runways.size() == 2);
+    CHECK_NEAR(f.airport().runways[0].primary.thresholdM, 0, 0);
+    CHECK_NEAR(f.airport().runways[0].secondary.thresholdM, 300, 0);
+    CHECK_NEAR(f.airport().runways[1].primary.thresholdM, 450, 0);
+    CHECK_NEAR(f.airport().runways[1].secondary.thresholdM, 1500, 0);  // never past the middle
+
+    // Good for a while and nearby; then it looks again.
+    CHECK(f.look(kSchiphol, 15) == State::Found);
+    const WorldPoint far{kSchiphol.latitude + 0.05, kSchiphol.longitude, 100};
+    CHECK(f.look(far, 15) == State::Pending);
+    CHECK(f.next(15) == Ask::List);
+    f.listEnd();  // nothing around, as at the main menu
+    CHECK(f.next(15.1) == Ask::Nothing);
+    CHECK(f.look(far, 15.1) == State::None);
+    CHECK(f.look(far, 17) == State::None);
+
+    // Late answers from a search that is over change nothing.
+    f.listed("EHAM", kSchiphol.latitude, kSchiphol.longitude);
+    f.runway(10, runwayAt(0));
+    f.detailsEnd();
+    CHECK(f.next(15.2) == Ask::Nothing && f.look(far, 15.2) == State::None);
+
+    // Nothing found is asked again after a moment.
+    CHECK(f.look(far, 19) == State::Pending);
+
+    // No list at all: a failure, asked again after a moment too.
+    f.clear();
+    CHECK(f.look(kSchiphol, 20) == State::Pending);
+    CHECK(f.next(20) == Ask::List);
+    CHECK(f.next(24) == Ask::Nothing && f.look(kSchiphol, 24) == State::Pending);
+    CHECK(f.next(26) == Ask::Nothing && f.look(kSchiphol, 26) == State::Failed);
+    CHECK(f.look(kSchiphol, 30) == State::Pending);
+
+    // An airport that never answers is left out.
+    CHECK(f.next(30) == Ask::List);
+    f.listed("LOST", kSchiphol.latitude, kSchiphol.longitude);
+    f.listed("EHAM", kSchiphol.latitude + 0.03, kSchiphol.longitude);
+    f.listEnd();
+    CHECK(f.next(30) == Ask::Details && f.asked() == "LOST");
+    CHECK(f.next(31) == Ask::Nothing);
+    CHECK(f.next(33) == Ask::Details && f.asked() == "EHAM");
+    f.runway(10, runwayAt(900));
+    f.detailsEnd();
+    CHECK(f.next(33.1) == Ask::Nothing && f.look(kSchiphol, 33.1) == State::Found);
+}
+
+void testGroundProbe() {
+    g_test = "ground probe";
+    GroundProbe g;
+    std::vector<GroundPoint> asked;
+    CHECK(!g.next(0, asked));
+    const std::vector<GroundPoint> points{{52.3, 4.7}, {52.4, 4.8}};
+    CHECK(!g.measure(points, 0));
+    CHECK(g.next(0, asked) && asked.size() == 2);
+    CHECK_NEAR(asked[1].latitude, 52.4, 0);
+    CHECK(!g.next(0.1, asked));  // handed out once
+    const int round = g.round();
+    g.height(round, 1, -3.7);
+    g.height(round, 1, 99);  // the first answer counts
+    g.height(round, 7, 1);
+    CHECK(!g.measure(points, 0.2));
+    g.height(round, 0, 2);
+    CHECK(!g.next(0.2, asked) && g.measure(points, 0.2));
+    CHECK_NEAR(g.heights()[0], 2, 0);
+    CHECK_NEAR(g.heights()[1], -3.7, 0);
+
+    // Other places: a new measurement, which a late answer to the last one doesn't touch.
+    const std::vector<GroundPoint> others{{52.3, 4.7}, {52.4, 4.9}};
+    CHECK(!g.measure(others, 0.3));
+    CHECK(g.next(0.3, asked));
+    g.height(round, 0, 50);
+    g.height(g.round(), 0, 3);
+    CHECK(!g.next(1, asked) && !g.measure(others, 1));
+    // One place never answers: given up on, and unknown.
+    CHECK(!g.next(2.5, asked) && g.measure(others, 2.5));
+    CHECK_NEAR(g.heights()[0], 3, 0);
+    CHECK(std::isnan(g.heights()[1]));
+    // Asked again later, it is measured again.
+    CHECK(!g.measure(others, 10) && g.next(10, asked));
+
+    const int before = g.round();
+    g.clear();
+    CHECK(!g.next(11, asked) && !g.measure(others, 11));
+    g.height(before, 0, 1);
+    CHECK(std::isnan(g.heights()[0]));
+}
+
+void testControllerSpots() {
+    g_test = "controller: airport and ground";
+    Director d;
+    Controller c(d);
+    Context ctx;
+    bool changed = false;
+    const auto send = [&](const std::string& json) { return c.handle(json.c_str(), json.size(), ctx, changed); };
+    const std::string ask = R"({"v":1,"id":1,"op":"airport"})";
+    CHECK(send(ask).find("Load a flight first.") != std::string::npos);
+    CHECK(send(R"({"v":1,"id":2,"op":"ground","points":[[1,2]]})").find("Load a flight first.") != std::string::npos);
+    ctx.simConnected = true;
+    ctx.aircraft.known = true;
+    ctx.aircraft.position = WorldPoint{52.316651234, 4.796381234, 3.2};
+    ctx.aircraft.heading = 266.8;
+
+    CHECK(send(ask) == R"({"id":1,"ok":true,"pending":true})" && !changed);
+    AirportFinder& f = c.airports();
+    CHECK(f.next(0) == AirportFinder::Ask::List);
+    f.listed("EHAM", 52.308, 4.764);
+    f.listEnd();
+    CHECK(f.next(0) == AirportFinder::Ask::Details);
+    f.details("Schiphol", -3.708);
+    Runway r = runwayAt(0);
+    r.latitude = 52.316651234;
+    f.runway(1, r);
+    f.threshold(1, 98);
+    f.detailsEnd();
+    CHECK(f.next(0) == AirportFinder::Ask::Nothing);
+    JsonValue reply = parse(send(ask));
+    const JsonValue* a = reply.get("airport");
+    CHECK(reply.get("ok")->asBool() && !reply.get("pending") && a && a->isObject());
+    CHECK(a->get("icao")->asString() == "EHAM" && a->get("name")->asString() == "Schiphol");
+    CHECK_NEAR(a->get("altitude")->asNumber(), -3.708, 1e-9);
+    const JsonValue& runway = a->get("runways")->items()[0];
+    // A place to a centimetre or so, not to the ten metres six digits give.
+    CHECK_NEAR(runway.get("latitude")->asNumber(), 52.316651234, 1e-7);
+    CHECK_NEAR(runway.get("lengthM")->asNumber(), 3000, 0);
+    CHECK(runway.get("primary")->get("name")->asString() == "09");
+    CHECK_NEAR(runway.get("primary")->get("thresholdM")->asNumber(), 98, 0);
+    CHECK_NEAR(runway.get("secondary")->get("thresholdM")->asNumber(), 0, 0);
+
+    // The status says where the aircraft is, as exactly.
+    const JsonValue status = parse(c.statusJson(ctx));
+    const JsonValue* position = status.get("aircraft")->get("position");
+    CHECK_NEAR(position->get("latitude")->asNumber(), 52.316651234, 1e-7);
+    CHECK_NEAR(position->get("longitude")->asNumber(), 4.796381234, 1e-7);
+    CHECK_NEAR(position->get("altitude")->asNumber(), 3.2, 1e-9);
+    CHECK_NEAR(status.get("aircraft")->get("headingDeg")->asNumber(), 266.8, 1e-9);
+
+    // No airport around.
+    ctx.wallSec = 60;
+    CHECK(send(ask).find("pending") != std::string::npos);
+    CHECK(f.next(60) == AirportFinder::Ask::List);
+    f.listEnd();
+    f.next(60);
+    CHECK(send(ask) == R"({"id":1,"ok":true,"airport":null})");
+
+    const std::string ground = R"({"v":1,"id":3,"op":"ground","points":[[52.3,4.7],[52.4,4.8]]})";
+    CHECK(send(ground) == R"({"id":3,"ok":true,"pending":true})");
+    std::vector<GroundPoint> asked;
+    CHECK(c.ground().next(60, asked) && asked.size() == 2);
+    c.ground().height(c.ground().round(), 0, -3.71);
+    CHECK(!c.ground().next(63, asked));
+    CHECK(send(ground) == R"({"id":3,"ok":true,"ground":[-3.71,null]})");
+    for (const char* bad : {R"([])", R"([[91,0]])", R"([[1]])", R"([["a",2]])", R"(7)"}) {
+        const std::string json = std::string(R"({"v":1,"id":4,"op":"ground","points":)") + bad + "}";
+        CHECK(send(json).find(R"("ok":false)") != std::string::npos);
+    }
+}
+
 int main() {
     testGolden();
     testJson();
@@ -1277,6 +1504,9 @@ int main() {
     testFiles();
     testFitProfiles();
     testControllerFit();
+    testAirportFinder();
+    testGroundProbe();
+    testControllerSpots();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -1,4 +1,5 @@
 import { ActionIcon, CutMark } from './Icons.tsx';
+import { PlayButton } from './PlayButton.tsx';
 import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
 interface Props {
@@ -53,25 +54,15 @@ export function TakeRow({
     <li
       class={`sd-take${active ? ' sd-take--active' : ''}${availability.playable ? '' : ' sd-take--off'}`}
     >
-      <button
-        type="button"
-        class={`sd-btn sd-btn--play${starting ? ' sd-btn--busy' : ''}`}
-        disabled={!availability.playable || starting}
-        aria-busy={starting}
-        aria-label={`Play ${take.title}`}
-        aria-describedby={availability.playable ? undefined : reasonId}
-        onClick={() => {
+      <PlayButton
+        title={take.title}
+        disabled={!availability.playable}
+        starting={starting}
+        reasonId={availability.playable ? undefined : reasonId}
+        onPlay={() => {
           onPlay(entry);
         }}
-      >
-        {starting ? (
-          <span class="sd-busy-dots" aria-hidden="true">
-            …
-          </span>
-        ) : (
-          <span class="sd-icon-play" aria-hidden="true" />
-        )}
-      </button>
+      />
       <div class="sd-take-text">
         {/* Title, then badges and the length at the right edge: the same place on every row. */}
         <div class="sd-take-head">
