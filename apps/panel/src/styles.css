@@ -912,6 +912,8 @@ input:focus-visible {
 }
 .sd-side {
   display: flex;
+  /* In a narrow panel, a long choice goes under its label. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   margin: 4px 0 8px;

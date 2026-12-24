@@ -48,6 +48,16 @@ describe('savedLibrary', () => {
     expect(loaded).toEqual([mine('a'), imported]);
   });
 
+  it('keeps whether a shaped take stays level, and reads those saved before the choice', () => {
+    const store = memoryStore();
+    const values = { side: 'left', level: true, sliders: { distance: 30 } } as const;
+    const level = entry('mine', preset('gate-orbit'), { template: 'orbit', values });
+    savedLibrary(store).save([level, mine('before')]);
+    const loaded = savedLibrary(store).load();
+    expect(loaded[0]?.shape?.values).toEqual(values);
+    expect(loaded[1]?.shape?.values).not.toHaveProperty('level');
+  });
+
   it('keeps how a sequence was made, step by step', () => {
     const store = memoryStore();
     const sequence = entry(

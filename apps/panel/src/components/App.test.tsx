@@ -447,6 +447,33 @@ describe('Shape', () => {
     expect(plays()).toBe(2);
   });
 
+  it('rides with the aircraft or stays level, and keeps the choice for Edit', async () => {
+    await openShape();
+    const rides = 'Rides with the aircraft';
+    expect(screen.getByRole('button', { name: rides, pressed: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await tick(300);
+    expect(bridge.sent.at(-1)).not.toHaveProperty('take.shots.0.level');
+    fireEvent.click(screen.getByRole('button', { name: 'Stays level' }));
+    await tick(800);
+    expect(bridge.sent.at(-1)).toHaveProperty('take.shots.0.level', true);
+
+    // It stays picked from one move to the next, and is not offered on the ground.
+    fireEvent.click(screen.getByRole('button', { name: 'Walk-around' }));
+    expect(screen.queryByRole('group', { name: 'Camera' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Chase' }));
+    expect(screen.getByRole('button', { name: 'Stays level', pressed: true })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save as take…' }));
+    fireEvent.submit(screen.getByLabelText('Title').closest('form')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Chase' }));
+    fireEvent.click(screen.getByRole('button', { name: rides }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes…' }));
+    fireEvent.submit(screen.getByLabelText('Title').closest('form')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Chase' }));
+    expect(screen.getByRole('button', { name: rides, pressed: true })).toBeTruthy();
+  });
+
   it('says why a template cannot play now, and switches templates', async () => {
     await openShape();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));

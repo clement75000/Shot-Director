@@ -396,6 +396,38 @@ describe('createRun', () => {
     }
   });
 
+  it('keeps a level camera at the same offset from an engine that the bank has moved', () => {
+    const engine1 = [-20, -2, 5] as const;
+    const made: Take = {
+      ...take([
+        {
+          kind: 'path',
+          durationSec: 4,
+          near: 'engine1',
+          level: true,
+          keys: [
+            [-21, -1, 12],
+            [-21, -1, 12],
+          ],
+          look: { kind: 'target', point: [...engine1] },
+        },
+      ]),
+      fit: { ...take([]).fit, points: { engine1: [...engine1] } },
+    };
+    const aircraft = { wingspanM: 36, lengthM: 38, noseM: 18, points: { engine1: [...engine1] } };
+    const run = createRun(made, {
+      aircraft: { ...aircraft, points: { engine1: [-20, -2, 5] } },
+    });
+    const turning = { ...parked, altitudeAboveGround: 800, pitch: 8, bank: 25 };
+    const frame = camera(run.frame(1, turning));
+    const engine = bodyToLevel(turning, engine1); // 8 m higher than on a level aircraft
+    const at = bodyToLevel(turning, frame.position);
+    expect(at[0] - engine[0]).toBeCloseTo(-1, 9);
+    expect(at[1] - engine[1]).toBeCloseTo(1, 9);
+    expect(at[2] - engine[2]).toBeCloseTo(7, 9);
+    expect(offAim(turning, frame, engine)).toBeLessThan(1e-4);
+  });
+
   it('keeps a walk-around at eye height behind a parked tailwheel aircraft', () => {
     const tail = { ...parked, altitudeAboveGround: 1.8, pitch: 11 };
     const run = createRun(

@@ -46,6 +46,23 @@ describe('shape templates', () => {
     }
   });
 
+  it('stay level when asked, except the cameras on the ground and the fixed cuts', () => {
+    const levels = TEMPLATES.filter((t) => t.canLevel).map((t) => t.id);
+    expect(levels).toEqual(['orbit', 'flyby', 'chase', 'reveal', 'engine', 'gear']);
+    for (const t of TEMPLATES) {
+      const values = initialValues(t, DEFAULT_SHAPE_SIZE);
+      const rides = shapeTake(t, values, DEFAULT_SHAPE_SIZE, named);
+      const asked = shapeTake(t, { ...values, level: true }, DEFAULT_SHAPE_SIZE, named);
+      expect(takeSchema.safeParse(asked).success).toBe(true);
+      expect(rides.shots.some((s) => 'level' in s)).toBe(false);
+      if (!t.canLevel) expect(asked).toEqual(rides);
+      else {
+        expect(asked.shots.every((s) => 'level' in s && s.level === true)).toBe(true);
+        expect(asked.description).toMatch(/, level\.$/);
+      }
+    }
+  });
+
   it('start from values sized to the aircraft', () => {
     const orbit = template('orbit');
     expect(initialValues(orbit, DEFAULT_SHAPE_SIZE).sliders).toEqual({

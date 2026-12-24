@@ -136,6 +136,8 @@ private:
     std::vector<char> passed_;
     std::vector<WorldPoint> anchors_;
 
+    /** Whether a path is `near` a point of interest that both aircraft have (evaluator.ts, nearPoint). */
+    bool hasNear(const Shot& shot) const;
     /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */
     Vec3 map(const Shot& shot, const Vec3& p, bool keepY) const;
 };

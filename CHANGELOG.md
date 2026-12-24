@@ -9,8 +9,10 @@ workflow publishes the section whose heading matches the tag.
 
 - Take format v6: an orbit or a path can ask for `level`, a straight horizon while the aircraft
   pitches and banks, and a `world` shot puts a camera at a place in the world, with a range of its
-  own. The panel doesn't offer them yet; takes that use them play. Version 5 files read as they are;
+  own. The panel doesn't make world shots yet; takes that use them play. Version 5 files read as they are;
   takes saved or shared from this version need it to be read.
+- Shape has a Camera choice: Rides with the aircraft, as before, or Stays level, with a straight
+  horizon.
 - The landing gear is a point of interest (take format v5: `gearNose`, `gearLeft`, `gearRight`), so a
   shot near a wheel finds it on any aircraft: from the files of MSFS 2020's own aircraft, estimated
   for others. Version 4 files read as they are; takes shared from this version need it to be read.

@@ -180,14 +180,17 @@ double shotDurationSec(const Take& take, const Shot& shot, bool hasHold, double 
     return clamp(holdSec, kHoldMinSec, kHoldMaxSec);
 }
 
+bool Run::hasNear(const Shot& shot) const {
+    const int n = shot.near;
+    return shot.kind == ShotKind::Path && n >= 0 && n < kPointCount && take_.fit.scaleBy != ScaleBy::None &&
+           take_.fit.points.has[n] && options_.hasAircraft && options_.aircraft.points.has[n] &&
+           options_.aircraft.wingspanM > 0;
+}
+
 Vec3 Run::map(const Shot& shot, const Vec3& p, bool keepY) const {
     const FitTransform& f = fit_;
+    if (!hasNear(shot)) return fitted(p, f, keepY);
     const int n = shot.near;
-    if (shot.kind != ShotKind::Path || n < 0 || n >= kPointCount || take_.fit.scaleBy == ScaleBy::None ||
-        !take_.fit.points.has[n] || !options_.hasAircraft || !options_.aircraft.points.has[n] ||
-        !(options_.aircraft.wingspanM > 0)) {
-        return fitted(p, f, keepY);
-    }
     const Vec3& made = take_.fit.points.at[n];
     const Vec3& flown = options_.aircraft.points.at[n];
     return Vec3{flown.x + (p.x - made.x) * f.x, keepY ? p.y : flown.y + (p.y - made.y) * f.y,
@@ -291,12 +294,18 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
     const bool fromGround = shot.kind == ShotKind::Path && shot.fromGround;
     const double ground = fromGround ? -pose.altitudeAboveGround : 0;
     out.kind = Frame::Kind::Camera;
+    const bool level = isLevel(shot);
+    if (level && !fromGround && hasNear(shot)) {
+        // It keeps its offset from where the bank and pitch put that engine or wheel.
+        const Vec3& from = options_.aircraft.points.at[shot.near];
+        const Vec3 moved = bodyToLevel(pose, from);
+        raw = Vec3{raw.x + moved.x - from.x, raw.y + moved.y - from.y, raw.z + moved.z - from.z};
+    }
     out.position = Vec3{raw.x, raw.y + ground, raw.z};
     // The ground is only known under the aircraft: a world camera is where its take says.
     if (shot.kind != ShotKind::World) {
         out.position.y = std::max(out.position.y, -pose.altitudeAboveGround + options_.minAboveGroundM);
     }
-    const bool level = isLevel(shot);
     if (shot.look.kind == LookKind::Direction) {
         out.pitch = shot.look.pitch;
         out.heading =
