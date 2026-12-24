@@ -24,6 +24,8 @@ workflow publishes the section whose heading matches the tag.
 
 ### Fixed
 
+- The ground shakes about half as much in shots from a camera that stays put, such as Taxi roadside and airport
+  spots: the camera is now placed for where the aircraft will be on the next frame.
 - Fixed cameras such as Taxi roadside keep a straight horizon when the aircraft is nose up or banked.
 - Walk-around stays at eye height around a parked tailwheel aircraft, instead of going under the
   ground behind it.
