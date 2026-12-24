@@ -228,7 +228,8 @@ A smooth Catmull-Rom spline through 2–64 keys that move with the aircraft, tim
 `fromGround`, the y of the keys and of the look target is measured from the ground under the
 aircraft, which is what a walk-around needs. With `"near": "engine1"` (version 3), the keys and
 the look target fit around that engine (see "Points of interest"). A path takes `"level": true` like
-an orbit.
+an orbit; with `near` too, its keys keep their offset, level, from where the aircraft's pitch and bank
+put that point.
 
 ### `fixed`
 

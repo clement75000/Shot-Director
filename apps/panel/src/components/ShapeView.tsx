@@ -49,6 +49,12 @@ export const LIVE_PREVIEW_DELAY_MS = 400;
 
 const SIDES: readonly Side[] = ['left', 'right'];
 
+type Attachment = 'rides' | 'level';
+const ATTACHMENTS = [
+  { value: 'rides', label: 'Rides with the aircraft' },
+  { value: 'level', label: 'Stays level' },
+] as const satisfies readonly { readonly value: Attachment; readonly label: string }[];
+
 const sameSize = (a: ShapeSize, b: ShapeSize): boolean =>
   a.wingspanM === b.wingspanM && a.lengthM === b.lengthM && a.noseM === b.noseM;
 
@@ -128,7 +134,11 @@ export function ShapeView({
   const pickTemplate = (id: TemplateId): void => {
     if (id === templateId) return;
     setTemplateId(id);
-    setValues({ ...initialValues(templateById(id), size), side: values.side });
+    setValues({
+      ...initialValues(templateById(id), size),
+      side: values.side,
+      ...(values.level === undefined ? {} : { level: values.level }),
+    });
   };
   const setSide = (side: Side): void => {
     setValues({ ...values, side });
@@ -200,6 +210,19 @@ export function ShapeView({
             onChange={setSide}
           />
         </div>
+        {template.canLevel && (
+          <div class="sd-side">
+            <span class="sd-label">Camera</span>
+            <Segmented<Attachment>
+              label="Camera"
+              value={values.level === true ? 'level' : 'rides'}
+              options={ATTACHMENTS}
+              onChange={(picked) => {
+                setValues({ ...values, level: picked === 'level' });
+              }}
+            />
+          </div>
+        )}
         {template.sliders.map((spec) => (
           <Slider
             key={`${templateId}-${spec.id}`}

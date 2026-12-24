@@ -71,6 +71,7 @@ room for the takes.
 │ LOD RING  For the A20N   [−] 55 m [+]│  ← per aircraft type
 │ Check: Goes 80 m out: past 55 m…     │  ← guards, live
 │ SIDE                   [Left][Right] │
+│ CAMERA [Rides with the…][Stays level]│
 │ DISTANCE  [−] ───●───────────── [+]  │
 │ 40 m                                 │
 │ HEIGHT    [−] ──●────────────── [+]  │
@@ -85,6 +86,11 @@ room for the takes.
    side (left or right). Each template's button has a small line icon of its move before its name.
    Every page opened from the library goes back with the arrow before its title, named **Back
    to takes** (or **Back** for a page opened from another page).
+   **Camera** says how it is attached: **Rides with the aircraft**, as every take does by default
+   (the aircraft stays still and the horizon tilts), or **Stays level** (the horizon stays straight
+   and the aircraft pitches and banks). Cameras on the ground (Roadside, Walk-around) are always
+   level, and Fixed cuts always ride along, so they don't ask. The choice stays from one template to
+   the next, and **Edit** opens with it.
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
    the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early or that
    the aircraft would reach. The LOD

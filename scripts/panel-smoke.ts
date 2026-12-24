@@ -435,6 +435,24 @@ async function run(cdp: Cdp): Promise<void> {
     check((await cdp.eval(js.click('Gear'))) === true, 'Shape has the Gear template');
     await sleep(300);
     await screenshot(cdp, '9-gear');
+    check((await cdp.eval(js.click('Stays level'))) === true, 'Shape can keep the camera level');
+    await sleep(200);
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='340px';` +
+        `var e=document.querySelector('.sd-side');if(e)e.scrollIntoView();return true})()`,
+    );
+    await sleep(200);
+    const over = Number(
+      await cdp.eval(
+        `(function(){var b=document.querySelector('.sd-shape-body');` +
+          `return b?b.scrollWidth-b.clientWidth:-1})()`,
+      ),
+    );
+    check(over === 0, 'at 340 px Shape fits across', `${String(over)} px over`);
+    await screenshot(cdp, '9-shape-narrow');
+    await cdp.eval(
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='';return true})()`,
+    );
     check(
       (await cdp.eval(js.click('Make a sequence of views and takes'))) === true,
       'Sequence opens from Shape',

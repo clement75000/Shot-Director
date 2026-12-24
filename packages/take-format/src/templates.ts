@@ -56,9 +56,11 @@ export interface Slider {
   readonly initial: (size: ShapeSize) => number;
 }
 
-/** What the player chose: one value per slider, and the side the camera is on. */
+/** What the player chose: one value per slider, the side the camera is on, and its horizon. */
 export interface ShapeValues {
   readonly side: Side;
+  /** Whether the camera keeps its horizon straight, where the template lets it. Absent: it rides along. */
+  readonly level?: boolean | undefined;
   readonly sliders: Readonly<Record<string, number>>;
 }
 
@@ -68,6 +70,8 @@ export interface Template {
   readonly description: string;
   readonly sliders: readonly Slider[];
   readonly when: TakeWhen;
+  /** The camera can ride with the aircraft or stay level. Not so for one that stands on the ground. */
+  readonly canLevel: boolean;
   /** The shots, from slider values already clamped to their ranges. */
   readonly shots: (v: (id: string) => number, side: number, size: ShapeSize) => Shot[];
   /** A one-line summary of the values, for the take's description. */
@@ -279,6 +283,7 @@ export const ORBIT: Template = {
     duration(20, 120),
   ],
   when: {},
+  canLevel: true,
   // 0° is ahead of the nose and 90° the right wing: the sweep is centred on the chosen side and
   // runs from behind to ahead.
   shots: (v, side, s) => [
@@ -317,6 +322,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(12),
     ],
     when: {},
+    canLevel: true,
     shots: (v, side, s) => {
       const d = v('distance');
       const h = v('height');
@@ -351,6 +357,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(14),
     ],
     when: {},
+    canLevel: true,
     shots: (v, side, s) => {
       const d = v('distance');
       const h = v('height');
@@ -398,6 +405,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(16),
     ],
     when: {},
+    canLevel: true,
     shots: (v, side, s) => {
       const d = v('distance');
       const z = middle(s);
@@ -436,6 +444,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(14),
     ],
     when: { onGround: true, minGroundSpeedKt: 3 },
+    canLevel: false,
     shots: (v, side, s) => [
       {
         kind: 'fixed',
@@ -484,6 +493,7 @@ export const TEMPLATES: readonly Template[] = [
       },
     ],
     when: { onGround: true, maxGroundSpeedKt: 2 },
+    canLevel: false,
     shots: (v, side, s) => {
       const eye = v('eye');
       const legs = walkLegs(v('distance'), side, s);
@@ -528,6 +538,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(10),
     ],
     when: {},
+    canLevel: true,
     // Ahead of the engine and a little out to the side, then back along the wing and up a little,
     // looking at the engine all the way.
     shots: (v, side, s) => {
@@ -574,6 +585,7 @@ export const TEMPLATES: readonly Template[] = [
       duration(10),
     ],
     when: {},
+    canLevel: true,
     // Behind the wheels and out to the side, where the engines and the fuselage don't hide them.
     shots: (v, side, s) => {
       const gear = mainGearOn(s, side);
@@ -607,6 +619,7 @@ export const TEMPLATES: readonly Template[] = [
       { id: 'each', label: 'Each camera', unit: 's', min: 2, max: 20, step: 1, initial: () => 5 },
     ],
     when: {},
+    canLevel: false,
     // From the front quarter on the chosen side, round the aircraft. In turns of three, a camera is
     // as set, then high and closer, then low and further out, so the cuts don't all look alike.
     shots: (v, side, s) => {
@@ -679,16 +692,23 @@ export function shapeTake(
 ): Take {
   const v = reader(template, values, size);
   const side = values.side === 'left' ? -1 : 1;
+  const level = template.canLevel && values.level === true;
+  const shots = template.shots(v, side, size);
   return {
     format: TAKE_FORMAT,
     version: FORMAT_VERSION,
     id,
     title: title.trim().slice(0, LIMITS.titleLength) || template.title,
-    description: `${template.title}: ${template.summary(v)}.`.slice(0, LIMITS.descriptionLength),
+    description: `${template.title}: ${template.summary(v)}${level ? ', level' : ''}.`.slice(
+      0,
+      LIMITS.descriptionLength,
+    ),
     tags: ['shaped', template.id],
     when: { ...template.when },
     fit: { ...size, scaleBy: 'wingspan' },
-    shots: template.shots(v, side, size),
+    shots: level
+      ? shots.map((s) => (s.kind === 'orbit' || s.kind === 'path' ? { ...s, level: true } : s))
+      : shots,
   };
 }
 

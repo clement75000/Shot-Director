@@ -247,6 +247,18 @@ const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
 /** Maps a take's point (a key or a look target) onto the aircraft flown now. */
 type Mapping = (p: Vec3, keepY?: boolean) => Vec3;
 
+/** The point of interest a path is `near`, on both aircraft; `null` when it fits like any other shot. */
+function nearPoint(
+  take: Take,
+  shot: Shot,
+  aircraft: AircraftSize | null | undefined,
+): { readonly made: Vec3; readonly flown: Vec3 } | null {
+  if (shot.kind !== 'path' || shot.near === undefined || take.fit.scaleBy === 'none') return null;
+  const made = take.fit.points?.[shot.near];
+  const flown = aircraft?.points?.[shot.near];
+  return made && flown && aircraft.wingspanM > 0 ? { made, flown } : null;
+}
+
 /**
  * How a shot's points map onto the aircraft flown now. A path `near` a point of interest that
  * both aircraft have keeps its offset from that point, scaled like the rest of the take: a
@@ -260,10 +272,9 @@ export function shotMapping(
   aircraft: AircraftSize | null | undefined,
 ): Mapping {
   const plain: Mapping = (p, keepY = false) => fitted(p, f, keepY);
-  if (shot.kind !== 'path' || shot.near === undefined || take.fit.scaleBy === 'none') return plain;
-  const made = take.fit.points?.[shot.near];
-  const flown = aircraft?.points?.[shot.near];
-  if (!made || !flown || !(aircraft.wingspanM > 0)) return plain;
+  const near = nearPoint(take, shot, aircraft);
+  if (!near) return plain;
+  const { made, flown } = near;
   return ([x, y, z], keepY = false) => [
     flown[0] + (x - made[0]) * f.x,
     keepY ? y : flown[1] + (y - made[1]) * f.y,
@@ -400,6 +411,7 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const anchors = new Map<number, WorldPoint | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
+  const nears = take.shots.map((shot) => nearPoint(take, shot, options.aircraft));
   /**
    * The fixed shots that had the camera behind the aircraft, inside the ring (it went by), and the
    * world shots that had the aircraft in their range.
@@ -456,8 +468,20 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       const ground = fromGround ? -pose.altitudeAboveGround : 0;
       // The ground is only known under the aircraft: a world camera is where its take says.
       const floor = shot.kind === 'world' ? -Infinity : -pose.altitudeAboveGround + minAbove;
-      const position: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
       const level = isLevel(shot);
+      // A level path near an engine keeps its offset from where the bank and pitch put that engine.
+      const near = level && !fromGround ? nears[index] : null;
+      let camera = raw;
+      if (near) {
+        const from = near.flown;
+        const moved = bodyToLevel(pose, from);
+        camera = [
+          raw[0] + moved[0] - from[0],
+          raw[1] + moved[1] - from[1],
+          raw[2] + moved[2] - from[2],
+        ];
+      }
+      const position: Vec3 = [camera[0], Math.max(camera[1] + ground, floor), camera[2]];
       const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
       let aim: { readonly pitch: number; readonly heading: number };
       if (look.kind === 'direction') {

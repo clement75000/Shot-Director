@@ -297,6 +297,36 @@ export function goldenCases(): GoldenCase[] {
       MOTIONS.climbingTurn,
     ),
     goldenCase(
+      'level near an engine that the bank has moved',
+      crafted(
+        'level-engine',
+        [
+          {
+            kind: 'path',
+            durationSec: 4,
+            near: 'engine2',
+            level: true,
+            keys: [
+              [8, -1, 10],
+              [12, 1, 16],
+            ],
+            look: { kind: 'target', point: [5.75, -1.5, 3] },
+          },
+        ],
+        {
+          fit: {
+            wingspanM: 35.8,
+            lengthM: 37.6,
+            noseM: 17.5,
+            scaleBy: 'wingspan',
+            points: { engine2: [5.75, -1.5, 3] },
+          },
+        },
+      ),
+      { aircraft: { ...B747, points: { engine2: [11.7, -2.4, 6] } } },
+      MOTIONS.climbingTurn,
+    ),
+    goldenCase(
       'walk-around on a tailwheel aircraft: from the ground, not from its axis',
       crafted('tailwheel-walk', [
         {
