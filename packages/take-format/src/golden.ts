@@ -172,7 +172,8 @@ function placeFrom(
   };
 }
 
-const CESSNA: AircraftSize = { wingspanM: 11, lengthM: 8.3, noseM: 2.4 };
+const CESSNA_FIT = { wingspanM: 11, lengthM: 8.3, noseM: 2.4 } as const;
+const CESSNA: AircraftSize = CESSNA_FIT;
 /** A light aircraft whose length is not known: it follows the wingspans along too. */
 const WINGSPAN_ONLY: AircraftSize = { wingspanM: 8.5 };
 const B747: AircraftSize = { wingspanM: 68.4, lengthM: 76.3, noseM: 35 };
@@ -242,6 +243,22 @@ export function goldenCases(): GoldenCase[] {
         { fit: { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5, scaleBy: 'length' } },
       ),
       { aircraft: B747, minAboveGroundM: 2 },
+      MOTIONS.taxi,
+    ),
+    goldenCase(
+      'a fixed camera laid out past the ring',
+      crafted(
+        'past-ring',
+        [
+          {
+            kind: 'fixed',
+            durationSec: 13,
+            anchor: { aheadSec: 6, side: -14, up: 2.2, aboveGround: true },
+          },
+        ],
+        { fit: { ...CESSNA_FIT, scaleBy: 'wingspan' } },
+      ),
+      { aircraft: { wingspanM: 35.8, lengthM: 40.4, noseM: 15.6 }, maxDistanceM: 30 },
       MOTIONS.taxi,
     ),
     goldenCase(
