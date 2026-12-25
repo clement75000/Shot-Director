@@ -44,10 +44,10 @@ export interface TakeTrace {
   /** When the take ends early (a fixed camera lost the aircraft); `null` when it plays out. */
   readonly endsAtSec: number | null;
   /**
-   * Why it ends early: the aircraft left the LOD ring, it reached a fixed camera, or it went past
-   * one out to the ring (the shot is over: no guard).
+   * Why it ends early: the aircraft left a fixed camera's range without going past it, it reached
+   * the camera, or it went past it and out of its range (the shot is over: no guard).
    */
-  readonly endsBecause: 'ring' | 'tooClose' | 'passed' | null;
+  readonly endsBecause: 'range' | 'tooClose' | 'passed' | null;
 }
 
 /** At most this many samples, whatever the take's length. */
@@ -108,7 +108,7 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
     const world = frame !== null && take.shots[frame.shot]?.kind === 'world';
     if (!world && (!frame || frame.kind === 'tooClose' || frame.kind === 'passed')) {
       endsAtSec = t;
-      endsBecause = frame ? frame.kind : 'ring';
+      endsBecause = frame ? frame.kind : 'range';
       break;
     }
     if (frame.kind === 'camera' && !world) {
@@ -139,8 +139,6 @@ export function traceTake(take: Take, options: PreviewOptions = {}): TakeTrace {
 export type Guard =
   /** The camera goes past the LOD ring, where the simulator draws a coarser aircraft. */
   | { readonly kind: 'beyondRing'; readonly distanceM: number; readonly ringM: number }
-  /** A fixed camera loses the aircraft at the ring, so the take ends before its time. */
-  | { readonly kind: 'endsEarly'; readonly atSec: number; readonly ringM: number }
   /** The aircraft reaches a fixed camera, so the take ends before its time. */
   | { readonly kind: 'reachesCamera'; readonly atSec: number }
   /** The camera passes through the fuselage (6DOF cameras have no collision). */
@@ -162,13 +160,9 @@ export function takeGuards(
   if (
     trace.endsAtSec !== null &&
     trace.endsAtSec < trace.durationSec - 0.5 &&
-    trace.endsBecause !== 'passed'
+    trace.endsBecause === 'tooClose'
   ) {
-    guards.push(
-      trace.endsBecause === 'tooClose'
-        ? { kind: 'reachesCamera', atSec: trace.endsAtSec }
-        : { kind: 'endsEarly', atSec: trace.endsAtSec, ringM: maxDistanceM },
-    );
+    guards.push({ kind: 'reachesCamera', atSec: trace.endsAtSec });
   }
   const points = trace.shots.flatMap((s) => s.points);
   const farthest = points.reduce((max, p) => Math.max(max, length3(p)), 0);
@@ -187,10 +181,6 @@ export function guardMessage(guard: Guard): string {
   switch (guard.kind) {
     case 'beyondRing':
       return `Goes ${String(Math.round(guard.distanceM))} m out: past ${String(guard.ringM)} m the simulator draws a simpler aircraft.`;
-    case 'endsEarly':
-      return guard.atSec < 0.5
-        ? `Starts more than ${String(guard.ringM)} m from the aircraft, so it would end at once.`
-        : `The aircraft leaves the ${String(guard.ringM)} m ring after ${String(Math.round(guard.atSec))} s, and the take ends there.`;
     case 'reachesCamera':
       return guard.atSec < 0.5
         ? 'Starts inside the aircraft, so it would end at once.'

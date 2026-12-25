@@ -32,7 +32,7 @@ describe('traceTake', () => {
     expect(shot?.target).toEqual([0, 0, 0]);
   });
 
-  it('lets the aircraft roll past a fixed camera, then ends at the ring', () => {
+  it('lets the aircraft roll past a fixed camera, then ends out of its range', () => {
     const trace = traceTake(preset('taxi-roadside'), { aircraft: A320, groundSpeedKt: 20 });
     const points = trace.shots[0]?.points ?? [];
     expect(points[0]?.[2]).toBeCloseTo(40, 0);
@@ -140,19 +140,20 @@ describe('takeGuards', () => {
     expect(guards(take)).toEqual([]);
   });
 
-  it('brings a fixed camera laid out past the ring closer, keeping its side', () => {
-    // Found live on the A32NX in MSFS 2020: with a 45 m ring, Strip side (then a roadside camera
-    // made on a single) started past it. Runway edge starts at 46 m on this A320.
+  it('leaves a fixed camera laid out past the ring where it is, and warns', () => {
+    // Found live on the A32NX in MSFS 2020: with a 30 m ring, a roadside camera made on a single
+    // started past it and ended at once. Runway edge starts at 45 m on this A320.
     const edge = BUILT_IN_TAKES.find((t) => t.id === 'departure-runway-edge');
     if (!edge) throw new Error('no departure-runway-edge');
     const trace = traceTake(edge, {
       aircraft: A320,
       groundSpeedKt: 10,
-      maxDistanceM: 45,
+      maxDistanceM: 30,
     });
     const first = trace.shots[0]?.points[0];
-    expect(first && length3(first)).toBeCloseTo(45 * 0.9, 0);
-    expect(trace.endsBecause).not.toBe('ring');
+    expect(first && length3(first)).toBeCloseTo(44.8, 1);
+    expect(trace.endsBecause).not.toBe('range');
+    expect(takeGuards(trace, A320, 30).map((g) => g.kind)).toEqual(['beyondRing']);
   });
 
   it('says nothing when the aircraft rolls past a fixed camera out to the ring', () => {
@@ -167,7 +168,7 @@ describe('takeGuards', () => {
     expect(takeGuards(trace, A320)).toEqual([]);
   });
 
-  it('warns when a fixed camera starts outside the ring', () => {
+  it('warns when a fixed camera starts outside the ring, which plays all the same', () => {
     const take: Take = {
       ...preset('taxi-roadside'),
       shots: [
@@ -179,10 +180,9 @@ describe('takeGuards', () => {
       ],
     };
     const trace: TakeTrace = traceTake(take, { aircraft: A320, groundSpeedKt: 10 });
-    expect(trace.shots).toEqual([]);
-    const [guard] = takeGuards(trace, A320);
-    expect(guard).toEqual({ kind: 'endsEarly', atSec: 0, ringM: 55 });
-    expect(guard && guardMessage(guard)).toMatch(/end at once/);
+    expect(trace.shots).toHaveLength(1);
+    expect(trace.endsBecause).toBe('passed'); // it went by, just before the end
+    expect(takeGuards(trace, A320)).toMatchObject([{ kind: 'beyondRing', ringM: 55 }]);
   });
 
   it('warns when the aircraft would reach a fixed camera', () => {
@@ -207,7 +207,6 @@ describe('takeGuards', () => {
     expect(guardMessage({ kind: 'beyondRing', distanceM: 80.4, ringM: 55 })).toBe(
       'Goes 80 m out: past 55 m the simulator draws a simpler aircraft.',
     );
-    expect(guardMessage({ kind: 'endsEarly', atSec: 9.4, ringM: 55 })).toMatch(/after 9 s/);
     expect(guardMessage({ kind: 'throughAircraft' })).toMatch(/no collision/);
   });
 

@@ -4,7 +4,7 @@
 //
 // Behaviour carried over from Remote-Cockpit ADR-0024, found live in MSFS 2020:
 // - a take ends when its time is up, or on STOP: the view from before the take comes back (also
-//   when a fixed camera loses the aircraft at the LOD ring first: OutOfRing);
+//   when the aircraft leaves a fixed camera's range without passing it: OutOfRing);
 // - when the player picks a view (the camera stops showing ours), the take ends WITHOUT giving the
 //   view back: the player chose that view;
 // - when the 6DOF camera does not show within 1.5 s (a menu, the replay), the take is dropped;
@@ -44,7 +44,8 @@ struct SimCommand {
     CameraReading view;
 };
 
-// OutOfRing: a fixed camera lost the aircraft at the LOD ring before the take's time was up.
+// OutOfRing: the aircraft left a fixed camera's range (the LOD ring, or more when the take puts the
+// camera farther out) without passing it, before the take's time was up.
 // TooClose: the aircraft reached a fixed or world camera, which would have gone inside it.
 // OutOfRange: a world camera started with the aircraft out of its range.
 enum class EndReason { Finished, Stopped, ViewPicked, NotShown, Replaced, Error, OutOfRing, TooClose, OutOfRange };

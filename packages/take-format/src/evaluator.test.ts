@@ -561,6 +561,45 @@ describe('createRun', () => {
     expect(f.position[1]).toBeCloseTo(4);
   });
 
+  describe('a fixed camera laid out past the LOD ring', () => {
+    // Found live on the A32NX in MSFS 2020: the pack's Threshold, made on a single, stands 46 m to
+    // the side there, and with a 30 m ring it ended on its first frame.
+    const run = () =>
+      createRun(
+        take(
+          [
+            {
+              kind: 'fixed',
+              durationSec: 13,
+              anchor: { aheadSec: 6, side: -14, up: 2.2, aboveGround: true },
+            },
+          ],
+          { fit: { wingspanM: 11, lengthM: 8.3, noseM: 2.4, scaleBy: 'wingspan' } },
+        ),
+        { aircraft: { wingspanM: 35.8, lengthM: 40.4, noseM: 15.6 }, maxDistanceM: 30 },
+      );
+    /** Rolling north from `parked` at `speedKt`, `t` seconds on. */
+    const rolling = (speedKt: number, t: number) => ({
+      ...parked,
+      ...toWorld(parked, [0, 0, speedKt * 0.514444 * t]),
+      groundSpeedKt: speedKt,
+    });
+
+    it.each([0, 20, 140])('plays to its end at %i kt', (speedKt) => {
+      const r = run();
+      const first = camera(r.frame(0, rolling(speedKt, 0)));
+      expect(first.position[0]).toBeCloseTo((-14 * 35.8) / 11, 3);
+      expect(first.position[2]).toBeCloseTo(speedKt * 0.514444 * 6, 1);
+      for (let t = 0.5; t < 13; t += 0.5) camera(r.frame(t, rolling(speedKt, t)));
+    });
+
+    it('still ends when the aircraft goes away without passing it', () => {
+      const r = run();
+      camera(r.frame(0, rolling(20, 0)));
+      expect(r.frame(5, rolling(20, -5))).toBeNull();
+    });
+  });
+
   it('aims ahead with lead, or in a fixed direction', () => {
     const lead = createRun(
       take([

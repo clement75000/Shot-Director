@@ -208,6 +208,7 @@ Run::Run(const Take& take, const RunOptions& options) : take_(take), options_(op
     anchorValid_.assign(take_.shots.size(), 0);
     passed_.assign(take_.shots.size(), 0);
     anchors_.assign(take_.shots.size(), WorldPoint{});
+    ranges_.assign(take_.shots.size(), options_.maxDistanceM);
 }
 
 Frame Run::frame(double elapsedSec, const Pose& pose) {
@@ -236,16 +237,11 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             const Anchor& a = shot.anchor;
             const double distance = a.hasAhead ? a.ahead * f.z + f.shiftZ : pose.groundSpeedKt * kKt * a.aheadSec;
             const double height = a.aboveGround ? a.up - pose.altitudeAboveGround : a.up * f.y;
-            // Within the ring: farther out, it comes closer along the axis (evaluator.ts, fixedAnchor).
             const double x = a.side * f.x;
-            const double reach = options_.maxDistanceM * kFixedStartOfRing;
-            const double room = reach * reach - x * x - height * height;
-            double z = distance;
-            if (std::hypot(x, height, distance) > reach && room > 0) {
-                const double sign = distance > 0 ? 1.0 : (distance < 0 ? -1.0 : 0.0);
-                z = sign * std::min(std::abs(distance), std::sqrt(room));
-            }
-            anchors_[index] = toWorld(pose, Vec3{x, height, z});
+            anchors_[index] = toWorld(pose, Vec3{x, height, distance});
+            // The LOD ring, or more when the take puts the camera farther out (evaluator.ts, fixedAnchor).
+            ranges_[index] =
+                std::max(options_.maxDistanceM, std::hypot(x, height, distance) / kFixedStartOfRange);
             anchorValid_[index] = 1;
         }
     }
@@ -271,7 +267,7 @@ Frame Run::frame(double elapsedSec, const Pose& pose) {
             break;
     }
     if (shot.kind == ShotKind::Fixed) {
-        if (std::hypot(raw.x, raw.y, raw.z) > options_.maxDistanceM) {
+        if (std::hypot(raw.x, raw.y, raw.z) > ranges_[index]) {
             // It rolled or flew past the camera, as the shot meant (evaluator.ts, `passed`).
             if (!passed_[index]) return Frame{};
             out.kind = Frame::Kind::Passed;

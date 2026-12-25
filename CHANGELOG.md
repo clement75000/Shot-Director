@@ -21,7 +21,6 @@ workflow publishes the section whose heading matches the tag.
   such as Sim Pilot to list.
 - Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
   Main gear takes now follow the flown aircraft's wheels.
-
 - Keep it detailed (Settings, on by default): imported takes whose camera goes past the LOD ring play
   closer in, so the simulator keeps drawing the full aircraft. On the A32NX its simpler model shows a
   gear door open. For a wide shot, press Closer on the take: it plays at its full distance on that
@@ -33,6 +32,8 @@ workflow publishes the section whose heading matches the tag.
 
 ### Fixed
 
+- A fixed camera placed past the aircraft's LOD ring now plays, and Shape warns about it. It used to
+  end at once, such as the pack's Threshold on an A320, or start closer than the take asked.
 - The ground shakes about half as much in shots from a camera that stays put, such as Taxi roadside and airport
   spots: the camera is now placed for where the aircraft will be on the next frame.
 - Fixed cameras such as Taxi roadside keep a straight horizon when the aircraft is nose up or banked.
