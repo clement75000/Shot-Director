@@ -95,8 +95,8 @@ room for the takes.
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
    the LOD ring, through the fuselage, or a fixed camera that the aircraft would reach. The LOD
    ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
-   livery shares it; 55 m until set), and every take then plays with it: a fixed camera lets the
-   aircraft go there, or farther out when it starts farther.
+   livery shares it; until set, twice the wingspan and at least 55 m), and every take then plays
+   with it: a fixed camera lets the aircraft go there, or farther out when it starts farther.
 3. **▶ Preview** plays the take in the simulator at once. While it plays, it restarts with the
    new values once the sliders rest. A template that can't play now (Roadside while parked,
    Walk-around while rolling) says why instead.
@@ -163,6 +163,7 @@ they hold while folded:
 │ ┌ This aircraft ─────────── A20N ───┐ │
 │ │ LOD ring                [−] 45 m [+]│ │
 │ │ Full detail up to here…           │ │
+│ │ Keep it detailed        [On][Off] │ │
 │ │ Fit                  [Measure again]│ │
 │ │ 38.1 m long, nose 15.3 m · measured│ │
 │ │ Views                   [Name views]│ │
@@ -176,10 +177,17 @@ they hold while folded:
 ```
 
 - **This aircraft**, named in its header: its LOD ring (how far out the simulator still draws the
-  full aircraft; fixed cameras let go past it; 55 m until set), and its **Fit**: its length and
+  full aircraft; fixed cameras let go past it; automatic until set: twice the wingspan, at least
+  55 m), **Keep it detailed** (below), and its **Fit**: its length and
   nose and whether they are estimated or measured ("Size unknown: measure it" when the aircraft
   does not say), with **Measure** (below), and its **Views**: how many of its own views are named,
   built in or by the player, with **Name views** ([Views](#views), below).
+- **Keep it detailed** (on by default, for every aircraft): a take whose moving camera goes past the
+  ring plays closer in, with a **Closer** button on its row: pressing it
+  plays that take at its **Full distance** on this aircraft type, until pressed again. Each shot's distances are pressed
+  together, so a push-in stays one, and the aircraft is seen from the same angles. Past the ring the
+  simulator's simpler model can look wrong: the A32NX shows a gear door open from 90 m. Takes the
+  player shaped, sequences, and fixed, world and walk-around cameras play as made. Off, every take plays as made.
 - **Measured aircraft** (folded, "2 aircraft"): every measurement kept, with **Share** and
   **Forget** (below).
 - **Other aircraft** (folded, "2 rings set"): the rings set for other aircraft, each with

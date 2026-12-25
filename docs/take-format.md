@@ -248,8 +248,8 @@ when the shot starts:
 - `side` metres to the right;
 - `up` metres above the ground (when `aboveGround`), otherwise above the aircraft.
 
-The shot ends early once the aircraft is out of the camera's range: the player's LOD distance (55 m
-by default), or the distance the camera starts at plus a ninth when that is more. Beyond the LOD
+The shot ends early once the aircraft is out of the camera's range: the player's LOD distance (by
+default twice the wingspan, at least 55 m), or the distance the camera starts at plus a ninth when that is more. Beyond the LOD
 distance the simulator shows a coarser model.
 
 ### `world`

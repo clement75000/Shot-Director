@@ -23,10 +23,21 @@ import {
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
+import {
+  closerTake,
+  fullDistanceKey,
+  loadFullDistance,
+  loadKeepDetailed,
+  saveFullDistance,
+  saveKeepDetailed,
+  toggled,
+  type FullDistance,
+} from '../model/detail.ts';
 import { fitBatches, fitImportMessage } from '../model/fits.ts';
 import type { KeptProfile } from '../protocol.ts';
 import {
   aircraftKey,
+  autoRing,
   ringFor,
   ringLabel,
   savedRings,
@@ -34,7 +45,7 @@ import {
   type Rings,
 } from '../model/rings.ts';
 import { savedLibrary } from '../model/saved.ts';
-import { sizeFromStatus } from '../model/shape.ts';
+import { aircraftFromStatus, sizeFromStatus } from '../model/shape.ts';
 import {
   currentViews,
   mergeViewMaps,
@@ -94,6 +105,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const savedRingList = useMemo(() => savedRings(store), [store]);
   const savedViews = useMemo(() => savedViewMaps(store), [store]);
   const [rings, setRings] = useState<Rings>({});
+  const [keepDetailed, setKeepDetailed] = useState(true);
+  const [fullDistance, setFullDistance] = useState<FullDistance>(new Set<string>());
   const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
   const [entries, setEntries] = useState<readonly LibraryEntry[]>(BUILT_IN_ENTRIES);
   const [loaded, setLoaded] = useState(false);
@@ -129,6 +142,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
         // Any ring set before the store answered wins over the stored one.
         const storedRings = savedRingList.load();
         setRings((current) => ({ ...storedRings, ...current }));
+        setKeepDetailed(loadKeepDetailed(store));
+        setFullDistance(loadFullDistance(store));
         // Maps named before the store answered win over the stored ones.
         const storedViews = savedViews.load();
         setViewMaps((current) => mergeViewMaps(storedViews, current));
@@ -146,10 +161,12 @@ export function App({ bridge, store, now = Date.now }: Props) {
     if (loaded) savedViews.save(viewMaps);
   }, [savedViews, viewMaps, loaded]);
 
-  // The LOD ring of the aircraft flown now: Shape warns past it, and fixed cameras let go there.
+  // The LOD ring of the aircraft flown now: Shape warns past it, fixed cameras let go there, and
+  // takes that go past it play closer in.
   const ringKey = aircraftKey(status);
-  const ringM = ringFor(rings, ringKey);
-  const setRing = (m: number): void => {
+  const wingspanM = status?.aircraft?.wingspanM;
+  const ringM = ringFor(rings, ringKey, wingspanM);
+  const setRing = (m: number | null): void => {
     if (ringKey !== null) setRings((current) => withRing(current, ringKey, m));
   };
 
@@ -178,6 +195,23 @@ export function App({ bridge, store, now = Date.now }: Props) {
       ),
     [entries, built],
   );
+  // Shaped takes and sequences play as the player set them: Shape warns about the ring instead.
+  const flown = aircraftFromStatus(status);
+  const flownKey = JSON.stringify(flown);
+  const closer = useMemo(
+    () =>
+      new Map(
+        (keepDetailed ? listedEntries : []).flatMap((e) => {
+          const take = e.shape || e.sequence ? null : closerTake(e.take, flown, ringM);
+          return take ? [[e.key, take] as const] : [];
+        }),
+      ),
+    // `flown` is read through its key, like `size` above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [listedEntries, flownKey, ringM, keepDetailed],
+  );
+  const atFullDistance = (e: LibraryEntry): boolean =>
+    fullDistance.has(fullDistanceKey(ringKey, e.key));
   const counts = useMemo(() => {
     const listed = entriesForAircraft(listedEntries, status);
     return {
@@ -469,6 +503,11 @@ export function App({ bridge, store, now = Date.now }: Props) {
           onRing={(key, m) => {
             setRings((current) => withRing(current, key, m));
           }}
+          keepDetailed={keepDetailed}
+          onKeepDetailed={(on) => {
+            setKeepDetailed(on);
+            saveKeepDetailed(store, on);
+          }}
           aircraft={status?.aircraft ?? null}
           onProfiles={listProfiles}
           onForgetProfile={forgetProfile}
@@ -491,6 +530,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
           status={status}
           editing={screen.editing}
           ringM={ringM}
+          autoRingM={autoRing(wingspanM)}
           ringFor={ringKey === null ? null : ringLabel(ringKey)}
           onRing={setRing}
           onPreview={playTake}
@@ -533,11 +573,17 @@ export function App({ bridge, store, now = Date.now }: Props) {
             holdSec={holdSec}
             sharingKey={sharingKey}
             startingId={startingId}
+            distanceOf={(e) => (closer.has(e.key) ? (atFullDistance(e) ? 'full' : 'closer') : null)}
+            onDistance={(e) => {
+              const next = toggled(fullDistance, fullDistanceKey(ringKey, e.key));
+              setFullDistance(next);
+              saveFullDistance(store, next);
+            }}
             onShare={(e) => {
               setSharingKey(e ? e.key : null);
             }}
             onPlay={(e) => {
-              playTake(e.take);
+              playTake((atFullDistance(e) ? undefined : closer.get(e.key)) ?? e.take);
             }}
             onEdit={(e) => {
               goTo(e.sequence ? { kind: 'sequence', editing: e } : { kind: 'shape', editing: e });

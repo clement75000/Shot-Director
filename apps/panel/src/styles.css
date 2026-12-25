@@ -580,10 +580,18 @@ input:focus-visible {
    lengths above stay in one column whether a row has actions or not. */
 .sd-take-foot {
   display: flex;
+  /* In a narrow panel the actions go under the chip and the distance. */
+  flex-wrap: wrap;
   align-items: center;
   margin-top: var(--sd-space-2);
 }
 .sd-take-foot .sd-chip {
+  margin-left: 0;
+}
+.sd-take-foot > .sd-btn--row {
+  margin-left: var(--sd-space-2);
+}
+.sd-take-foot > .sd-btn--row:first-child {
   margin-left: 0;
 }
 .sd-take-actions {

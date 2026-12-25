@@ -21,6 +21,14 @@ workflow publishes the section whose heading matches the tag.
   such as Sim Pilot to list.
 - Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
   Main gear takes now follow the flown aircraft's wheels.
+- Keep it detailed (Settings, on by default): imported takes whose camera goes past the LOD ring play
+  closer in, so the simulator keeps drawing the full aircraft. On the A32NX its simpler model shows a
+  gear door open. For a wide shot, press Closer on the take: it plays at its full distance on that
+  aircraft.
+
+### Changed
+
+- The LOD ring follows the aircraft's size until you set one: twice the wingspan, at least 55 m.
 
 ### Fixed
 

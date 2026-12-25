@@ -40,7 +40,8 @@ nothing should need a manual.
   landing gear is one too (since format v5), from the aircraft's files or estimated, as MSFS 2020 returns
   zeros for its contact points. Fit profiles can be shared.
 - **Guards**, shown live in the editor:
-  - the LOD ring (55 m by default; set per aircraft);
+  - the LOD ring (twice the wingspan, at least 55 m; set per aircraft). Built-in and imported takes
+    whose moving camera goes past it play closer in, unless the player turns that off;
   - the ground floor (1.5 m);
   - keys inside the aircraft's box, since the 6DOF camera has no collision;
   - a fixed camera the aircraft reaches. While a take plays, the module ends it when the aircraft

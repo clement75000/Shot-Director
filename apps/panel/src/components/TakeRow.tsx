@@ -2,11 +2,21 @@ import { ActionIcon, CutMark } from './Icons.tsx';
 import { PlayButton } from './PlayButton.tsx';
 import { removable, shareable, type Availability, type LibraryEntry } from '../model/library.ts';
 
+/** Past the LOD ring: played closer in, so the aircraft stays detailed, or as far out as made. */
+export type TakeDistance = 'closer' | 'full';
+const DISTANCE_LABELS: Readonly<Record<TakeDistance, string>> = {
+  closer: 'Closer',
+  full: 'Full distance',
+};
+
 interface Props {
   readonly entry: LibraryEntry;
   readonly availability: Availability;
   readonly length: string;
   readonly fit: string | null;
+  /** `null` when the take stays inside the ring: nothing to choose. */
+  readonly distance: TakeDistance | null;
+  readonly onDistance: (entry: LibraryEntry) => void;
   readonly active: boolean;
   /** Play was pressed and the module has not answered yet. */
   readonly starting: boolean;
@@ -34,6 +44,8 @@ export function TakeRow({
   availability,
   length,
   fit,
+  distance,
+  onDistance,
   active,
   starting,
   sharing,
@@ -49,7 +61,7 @@ export function TakeRow({
   const canRemove = removable(entry);
   // Shaped takes open in Shape again, sequences in Sequence.
   const canEdit = entry.shape !== undefined || entry.sequence !== undefined;
-  const hasFoot = chip !== null || canEdit || canShare || canRemove;
+  const hasFoot = chip !== null || distance !== null || canEdit || canShare || canRemove;
   return (
     <li
       class={`sd-take${active ? ' sd-take--active' : ''}${availability.playable ? '' : ' sd-take--off'}`}
@@ -94,6 +106,23 @@ export function TakeRow({
         {hasFoot && (
           <div class="sd-take-foot">
             {chip && <span class="sd-chip">{chip}</span>}
+            {distance && (
+              <button
+                type="button"
+                class={`sd-btn sd-btn--row${distance === 'full' ? ' sd-btn--row-on' : ''}`}
+                aria-label={`${DISTANCE_LABELS[distance]}: ${take.title}`}
+                title={
+                  distance === 'closer'
+                    ? 'Plays closer in, to keep the aircraft detailed. Press for its full distance.'
+                    : 'Plays as far out as made: the aircraft may look simpler. Press to keep it closer.'
+                }
+                onClick={() => {
+                  onDistance(entry);
+                }}
+              >
+                {DISTANCE_LABELS[distance]}
+              </button>
+            )}
             <span class="sd-take-actions">
               {canEdit && (
                 <button

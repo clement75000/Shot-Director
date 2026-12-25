@@ -5,7 +5,9 @@ interface Props {
   readonly ringM: number;
   /** What the ring is set for, e.g. "A20N"; `null` while no aircraft is known. */
   readonly aircraft: string | null;
-  readonly onChange: (m: number) => void;
+  /** The ring without a setting: back on it, the setting is forgotten. */
+  readonly autoM: number;
+  readonly onChange: (m: number | null) => void;
   /** Said under "LOD ring" instead of the aircraft (Settings names it in its header). */
   readonly hint?: string;
 }
@@ -14,7 +16,10 @@ interface Props {
  * This aircraft's LOD ring: past it the simulator draws a simpler model, so the preview warns and
  * a fixed camera lets the aircraft go. Kept per aircraft type.
  */
-export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
+export function RingSetting({ ringM, autoM, aircraft, onChange, hint }: Props) {
+  const set = (m: number): void => {
+    onChange(m === autoM ? null : m);
+  };
   return (
     <div class="sd-ring" role="group" aria-label="LOD ring for this aircraft">
       <div class="sd-ring-text">
@@ -29,7 +34,7 @@ export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
         aria-label="Smaller ring"
         disabled={aircraft === null || ringM <= RING_MIN_M}
         onClick={() => {
-          onChange(ringM - RING_STEP_M);
+          set(ringM - RING_STEP_M);
         }}
       >
         <ActionIcon kind="minus" />
@@ -43,7 +48,7 @@ export function RingSetting({ ringM, aircraft, onChange, hint }: Props) {
         aria-label="Larger ring"
         disabled={aircraft === null || ringM >= RING_MAX_M}
         onClick={() => {
-          onChange(ringM + RING_STEP_M);
+          set(ringM + RING_STEP_M);
         }}
       >
         <ActionIcon kind="add" />
