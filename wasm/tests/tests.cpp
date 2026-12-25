@@ -340,7 +340,7 @@ const char* kFixedTake =
     R"("shots":[{"kind":"fixed","durationSec":8,"anchor":{"ahead":0,"side":-40,"up":4,"aboveGround":true}}]})";
 
 void testDirectorOutOfRing() {
-    g_test = "director: a fixed camera past the LOD ring ends the take early";
+    g_test = "director: a fixed camera has the range its take needs, and ends the take past it";
     std::vector<SimCommand> out;
     {
         Director d;  // 40 m out, inside the 55 m ring: plays to its end
@@ -352,12 +352,30 @@ void testDirectorOutOfRing() {
         CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
     }
     {
-        Director d;  // a 30 m ring: ends at once, and the view comes back
+        Director d;  // 40 m out with a 30 m ring: the ring does not end it
         RunOptions options;
         options.maxDistanceM = 30;
         d.play(takeOf(kFixedTake), options, kCockpit, 0);
-        out.clear();
         d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        d.onFrame(8.5, 8.5, kParked, kOurs, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    }
+    {
+        Director d;  // the aircraft goes away without passing the camera: the view comes back
+        std::string ahead = kFixedTake;
+        ahead.replace(ahead.find("\"ahead\":0"), 9, "\"ahead\":20");
+        d.play(takeOf(ahead.c_str()), RunOptions{}, kCockpit, 0);
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        Pose away = kParked;
+        const WorldPoint w = toWorld(kParked, Vec3{0, 0, -60});
+        away.latitude = w.latitude;
+        away.longitude = w.longitude;
+        out.clear();
+        d.onFrame(2, 2, away, kOurs, out);
         CHECK(!d.playing() && d.lastEnd()->reason == EndReason::OutOfRing);
         CHECK(std::string(endReasonName(EndReason::OutOfRing)) == "outOfRing");
         CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);

@@ -69,14 +69,14 @@ describe('previewTake', () => {
     const take = shapeTake(roadside, initialValues(roadside, size), size, { id: 'r', title: 'R' });
     const parked = previewTake(take, size, status(FAKE_AIRCRAFT.parked), DEFAULT_MAX_DISTANCE_M);
     expect(parked.trace.shots).toHaveLength(1);
-    // The aircraft rolls past the camera out to the ring: that is the shot, not a warning.
+    // The aircraft rolls past the camera and out of its range: that is the shot, not a warning.
     expect(parked.guards).toEqual([]);
     const far = shapeTake(roadside, { side: 'left', sliders: { distance: 50, ahead: 50 } }, size, {
       id: 'f',
       title: 'F',
     });
     const farGuards = previewTake(far, size, status(FAKE_AIRCRAFT.parked), DEFAULT_MAX_DISTANCE_M);
-    expect(farGuards.guards.map((g) => g.kind)).toEqual(['endsEarly']);
+    expect(farGuards.guards.map((g) => g.kind)).toEqual(['beyondRing']);
   });
 
   it('keeps a low camera above the ground only while the aircraft is on it', () => {

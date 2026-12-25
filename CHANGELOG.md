@@ -24,6 +24,8 @@ workflow publishes the section whose heading matches the tag.
 
 ### Fixed
 
+- A fixed camera placed past the aircraft's LOD ring now plays, and Shape warns about it. It used to
+  end at once, such as the pack's Threshold on an A320, or start closer than the take asked.
 - The ground shakes about half as much in shots from a camera that stays put, such as Taxi roadside and airport
   spots: the camera is now placed for where the aircraft will be on the next frame.
 - Fixed cameras such as Taxi roadside keep a straight horizon when the aircraft is nose up or banked.

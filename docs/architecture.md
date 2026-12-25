@@ -131,9 +131,10 @@ live (its ADR-0024):
 - When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
   the view keys do nothing while a take plays (spike S7), so this guards against anything else
   that changes the camera; Stop is the player's way back.
-- A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
-  aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
-  roadside started past it on the A32NX and ended at once).
+- A fixed camera stays where its take puts it. Its range is the LOD ring, or more when it starts
+  farther out (it starts within 90% of its range): the ring says how detailed the aircraft looks, and
+  does not stop a take. With a 30 m ring, a roadside camera made on a single started 46 m to the side
+  of the A32NX and used to end at once.
 - The simulator reads the camera's position and angles in the aircraft's own axes, pitch and bank
   included (spike S13). Orbits and paths ride with the aircraft unless the take asks for `level`.
   Level, fixed, world and walk-around cameras are worked out level, then turned into those axes every
@@ -143,11 +144,11 @@ live (its ADR-0024):
 - A world camera plays while the aircraft is within its own range. When the aircraft leaves it, the
   take ends as `finished`; when it starts outside, `outOfRange`. A take whose first shot is out of
   range is refused before the camera moves.
-- When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
+- When the aircraft has gone past a fixed camera and out of its range, the shot is over: the
   take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
   way before its time.
-- When a fixed camera loses the aircraft at the LOD ring otherwise (it starts out there, or the
-  aircraft turns away before reaching it), the take ends and the view comes back (`outOfRing`).
+- When the aircraft leaves a fixed camera's range otherwise (it turns away before reaching it), the
+  take ends and the view comes back (`outOfRing`).
 - When the aircraft comes up to a fixed or world camera (within 1 m of its fuselage, wings or tailplane,
   as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
   2020: turning while taxiing brought the roadside camera under the engine.

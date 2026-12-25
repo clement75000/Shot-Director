@@ -178,7 +178,7 @@ describe('formatting', () => {
     expect(endMessage('notShown')).toContain('menu or the replay');
     expect(endMessage('error', 'Boom')).toBe('Boom');
     expect(endMessage('error')).toContain('went wrong');
-    expect(endMessage('outOfRing')).toContain('LOD ring');
+    expect(endMessage('outOfRing')).toContain('without passing it');
     expect(endMessage('tooClose')).toContain('came up to the camera');
     expect(endMessage('outOfRange')).toContain('too far from the camera');
   });

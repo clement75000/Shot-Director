@@ -11,8 +11,8 @@ namespace sd {
 
 constexpr double kMinAboveGroundM = 1.5;
 constexpr double kDefaultMaxDistanceM = 55.0;
-// A fixed camera starts within this share of the LOD ring (evaluator.ts, FIXED_START_OF_RING).
-constexpr double kFixedStartOfRing = 0.9;
+// A fixed camera starts within this share of its range (evaluator.ts, FIXED_START_OF_RANGE).
+constexpr double kFixedStartOfRange = 0.9;
 // The aircraft's outline, which a fixed camera may not enter (evaluator.ts, OUTLINE_MARGIN_M…).
 constexpr double kOutlineMarginM = 1.0;
 constexpr double kOutlineHeightOfLength = 0.2;
@@ -75,8 +75,8 @@ struct RunOptions {
 
 struct Frame {
     // TooClose: a fixed or world camera the aircraft reaches (6DOF has no collision); the take ends.
-    // Passed: a fixed camera the aircraft has gone past, out at the LOD ring, or a world camera
-    // whose range it has left: the shot is over.
+    // Passed: a fixed camera the aircraft has gone past and out of its range, or a world
+    // camera whose range it has left: the shot is over.
     // OutOfRange: a world camera that starts with the aircraft out of its range.
     enum class Kind { None, Camera, View, TooClose, Passed, OutOfRange };
     Kind kind = Kind::None;
@@ -131,10 +131,12 @@ private:
     std::vector<double> durations_;
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
-    // The fixed shots that had the camera behind the aircraft, in the ring, and the world shots that
-    // had the aircraft in their range.
+    // The fixed shots that had the camera behind the aircraft, and the world shots that had the
+    // aircraft, in their range.
     std::vector<char> passed_;
     std::vector<WorldPoint> anchors_;
+    // How far away the aircraft may be from each fixed shot's camera (evaluator.ts, FixedAnchor).
+    std::vector<double> ranges_;
 
     /** Whether a path is `near` a point of interest that both aircraft have (evaluator.ts, nearPoint). */
     bool hasNear(const Shot& shot) const;

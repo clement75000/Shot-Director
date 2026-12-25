@@ -35,17 +35,18 @@ import {
 /** The camera never goes lower than this above the ground under the aircraft (6DOF has no collision). */
 export const MIN_ABOVE_GROUND_M = 1.5;
 /**
- * Default distance at which a fixed camera lets the aircraft go. Found live on the A32NX in MSFS
+ * Default LOD ring: a fixed camera lets the aircraft go there, or farther out when it was laid out
+ * farther (`FIXED_START_OF_RANGE`). Found live on the A32NX in MSFS
  * 2020: between 60 and 90 m the simulator draws the coarser model (gear doors open, blurred
  * livery). Players set their own per aircraft.
  */
 export const DEFAULT_MAX_DISTANCE_M = 55;
 /**
- * A fixed camera starts within this share of the LOD ring: one laid out farther is brought closer
- * along the aircraft's axis, keeping its distance to the side. Found live on the A32NX in MSFS 2020:
- * with a 45 m ring, Strip side and Taxi roadside started past it and ended at once.
+ * A fixed camera starts within this share of its range: one laid out past the LOD ring gets a longer
+ * range, so the ring never ends a take that starts outside it. Found live on the A32NX in MSFS 2020:
+ * with a 30 m ring, a roadside camera made on a single started 46 m to the side and ended at once.
  */
-export const FIXED_START_OF_RING = 0.9;
+export const FIXED_START_OF_RANGE = 0.9;
 /**
  * How close a fixed camera may come to the aircraft's outline before the take ends. Found live on
  * the A32NX in MSFS 2020: the roadside camera ended up under the engine when the aircraft turned
@@ -307,16 +308,22 @@ function shotPosition(
   }
 }
 
+/** Where a fixed shot's camera stands, and how far away the aircraft may be from it. */
+interface FixedAnchor {
+  readonly at: WorldPoint;
+  readonly rangeM: number;
+}
+
 /**
- * Lays out a fixed shot's world point from the aircraft as it is when the shot starts, within the
- * ring: farther out, it comes closer along the aircraft's axis (its side and height stay).
+ * Lays out a fixed shot's world point from the aircraft as it is when the shot starts. Its range is
+ * the LOD ring, or more when the take puts the camera farther out.
  */
 function fixedAnchor(
   shot: CameraShot,
   f: Fit,
   pose: Pose,
   maxDistanceM: number,
-): WorldPoint | null {
+): FixedAnchor | null {
   if (shot.kind !== 'fixed') return null;
   const { ahead, aheadSec, side, up, aboveGround } = shot.anchor;
   const distance =
@@ -324,13 +331,10 @@ function fixedAnchor(
   // A camera on a tripod keeps its height; one placed from the aircraft scales with it.
   const height = aboveGround ? up - pose.altitudeAboveGround : up * f.y;
   const x = side * f.x;
-  const reach = maxDistanceM * FIXED_START_OF_RING;
-  const room = reach * reach - x * x - height * height;
-  const z =
-    Math.hypot(x, height, distance) > reach && room > 0
-      ? Math.sign(distance) * Math.min(Math.abs(distance), Math.sqrt(room))
-      : distance;
-  return toWorld(pose, [x, height, z]);
+  return {
+    at: toWorld(pose, [x, height, distance]),
+    rangeM: Math.max(maxDistanceM, Math.hypot(x, height, distance) / FIXED_START_OF_RANGE),
+  };
 }
 
 /**
@@ -408,12 +412,12 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const durationSec = durations.reduce((a, b) => a + b, 0);
   const maxDistance = options.maxDistanceM ?? DEFAULT_MAX_DISTANCE_M;
   const minAbove = options.minAboveGroundM ?? MIN_ABOVE_GROUND_M;
-  const anchors = new Map<number, WorldPoint | null>();
+  const anchors = new Map<number, FixedAnchor | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
   const nears = take.shots.map((shot) => nearPoint(take, shot, options.aircraft));
   /**
-   * The fixed shots that had the camera behind the aircraft, inside the ring (it went by), and the
+   * The fixed shots that had the camera behind the aircraft, in their range (it went by), and the
    * world shots that had the aircraft in their range.
    */
   const passed = new Set<number>();
@@ -444,9 +448,10 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose, maxDistance));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
-      const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
+      const anchor = anchors.get(index) ?? null;
+      const raw = shotPosition(shot, u, f, map, pose, anchor?.at ?? null);
       if (shot.kind === 'fixed') {
-        if (length3(raw) > maxDistance) {
+        if (length3(raw) > (anchor?.rangeM ?? maxDistance)) {
           // It rolled or flew past the camera, as the shot meant.
           return passed.has(index) ? { kind: 'passed', shot: index } : null;
         }
