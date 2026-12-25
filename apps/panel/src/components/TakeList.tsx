@@ -12,7 +12,7 @@ import {
 } from '../model/library.ts';
 import type { Status } from '../protocol.ts';
 import { ShareCode, type SaveResult } from './ShareCode.tsx';
-import { TakeRow } from './TakeRow.tsx';
+import { TakeRow, type TakeDistance } from './TakeRow.tsx';
 import { GroupIcon } from './Icons.tsx';
 
 interface Props {
@@ -24,8 +24,10 @@ interface Props {
   readonly sharingKey: string | null;
   /** The take whose Play was pressed, until the module answers. */
   readonly startingId: string | null;
-  /** The takes played closer in than made, by library key. */
-  readonly closer: ReadonlyMap<string, unknown>;
+  /** How far out a take plays when it goes past the ring; `null` when it stays inside. */
+  readonly distanceOf: (entry: LibraryEntry) => TakeDistance | null;
+  /** Switches a take between closer and its full distance. */
+  readonly onDistance: (entry: LibraryEntry) => void;
   readonly onPlay: (entry: LibraryEntry) => void;
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
@@ -51,7 +53,8 @@ export function TakeList({
   holdSec,
   sharingKey,
   startingId,
-  closer,
+  distanceOf,
+  onDistance,
   onPlay,
   onEdit,
   onRemove,
@@ -93,7 +96,8 @@ export function TakeList({
                   availability={availability(e.take, status)}
                   length={takeLength(e.take, holdSec)}
                   fit={fitLabel(e.take, status)}
-                  closer={closer.has(e.key)}
+                  distance={distanceOf(e)}
+                  onDistance={onDistance}
                   active={playingId === e.take.id}
                   starting={startingId === e.take.id}
                   sharing={sharingKey === e.key}

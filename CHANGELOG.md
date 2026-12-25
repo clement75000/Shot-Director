@@ -24,7 +24,8 @@ workflow publishes the section whose heading matches the tag.
 
 - Keep it detailed (Settings, on by default): imported takes whose camera goes past the LOD ring play
   closer in, so the simulator keeps drawing the full aircraft. On the A32NX its simpler model shows a
-  gear door open.
+  gear door open. For a wide shot, press Closer on the take: it plays at its full distance on that
+  aircraft.
 
 ### Changed
 

@@ -184,10 +184,11 @@ they hold while folded:
   does not say), with **Measure** (below), and its **Views**: how many of its own views are named,
   built in or by the player, with **Name views** ([Views](#views), below).
 - **Keep it detailed** (on by default, for every aircraft): a take whose moving camera goes past the
-  ring plays closer in, with a **Closer** chip in the library. Each shot's distances are pressed
+  ring plays closer in, with a **Closer** button on its row: pressing it
+  plays that take at its **Full distance** on this aircraft type, until pressed again. Each shot's distances are pressed
   together, so a push-in stays one, and the aircraft is seen from the same angles. Past the ring the
   simulator's simpler model can look wrong: the A32NX shows a gear door open from 90 m. Takes the
-  player shaped, sequences, and fixed, world and walk-around cameras play as made. Off for wide shots.
+  player shaped, sequences, and fixed, world and walk-around cameras play as made. Off, every take plays as made.
 - **Measured aircraft** (folded, "2 aircraft"): every measurement kept, with **Share** and
   **Forget** (below).
 - **Other aircraft** (folded, "2 rings set"): the rings set for other aircraft, each with

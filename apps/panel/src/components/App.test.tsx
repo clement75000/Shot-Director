@@ -576,7 +576,7 @@ describe('Shape', () => {
       const shot = sent?.op === 'play' ? sent.take.shots[0] : undefined;
       return shot?.kind === 'orbit' ? shot.radius : null;
     };
-    const view = render(<App bridge={bridge} store={store} />);
+    render(<App bridge={bridge} store={store} />);
     await tick(300);
     expect(screen.getAllByText('Closer')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Play Far' }));
@@ -584,6 +584,25 @@ describe('Shape', () => {
     await tick(0);
     fireEvent.click(screen.getByRole('button', { name: 'Play Far mine' }));
     expect(radius()).toBe(300);
+    await tick(0);
+
+    // One take at its full distance, on this aircraft only.
+    fireEvent.click(screen.getByRole('button', { name: 'Closer: Far' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Far' }));
+    expect(radius()).toBe(300);
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.cessna);
+    });
+    expect(screen.getByRole('button', { name: 'Closer: Far' })).toBeTruthy();
+    await act(() => {
+      bridge.setAircraft(FAKE_AIRCRAFT.parked);
+    });
+    cleanup();
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    fireEvent.click(screen.getByRole('button', { name: 'Full distance: Far' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Far' }));
+    expect(radius()).toBe(70);
     await tick(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -595,7 +614,7 @@ describe('Shape', () => {
     expect(radius()).toBe(300);
 
     // The switch is kept for the next session.
-    view.unmount();
+    cleanup();
     render(<App bridge={bridge} store={store} />);
     await tick(300);
     expect(screen.queryByText('Closer')).toBeNull();

@@ -23,7 +23,16 @@ import {
   type ShapeRecipe,
 } from '../model/library.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
-import { closerTake, loadKeepDetailed, saveKeepDetailed } from '../model/detail.ts';
+import {
+  closerTake,
+  fullDistanceKey,
+  loadFullDistance,
+  loadKeepDetailed,
+  saveFullDistance,
+  saveKeepDetailed,
+  toggled,
+  type FullDistance,
+} from '../model/detail.ts';
 import { fitBatches, fitImportMessage } from '../model/fits.ts';
 import type { KeptProfile } from '../protocol.ts';
 import {
@@ -97,6 +106,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const savedViews = useMemo(() => savedViewMaps(store), [store]);
   const [rings, setRings] = useState<Rings>({});
   const [keepDetailed, setKeepDetailed] = useState(true);
+  const [fullDistance, setFullDistance] = useState<FullDistance>(new Set<string>());
   const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
   const [entries, setEntries] = useState<readonly LibraryEntry[]>(BUILT_IN_ENTRIES);
   const [loaded, setLoaded] = useState(false);
@@ -133,6 +143,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
         const storedRings = savedRingList.load();
         setRings((current) => ({ ...storedRings, ...current }));
         setKeepDetailed(loadKeepDetailed(store));
+        setFullDistance(loadFullDistance(store));
         // Maps named before the store answered win over the stored ones.
         const storedViews = savedViews.load();
         setViewMaps((current) => mergeViewMaps(storedViews, current));
@@ -199,6 +210,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [listedEntries, flownKey, ringM, keepDetailed],
   );
+  const atFullDistance = (e: LibraryEntry): boolean =>
+    fullDistance.has(fullDistanceKey(ringKey, e.key));
   const counts = useMemo(() => {
     const listed = entriesForAircraft(listedEntries, status);
     return {
@@ -560,12 +573,17 @@ export function App({ bridge, store, now = Date.now }: Props) {
             holdSec={holdSec}
             sharingKey={sharingKey}
             startingId={startingId}
-            closer={closer}
+            distanceOf={(e) => (closer.has(e.key) ? (atFullDistance(e) ? 'full' : 'closer') : null)}
+            onDistance={(e) => {
+              const next = toggled(fullDistance, fullDistanceKey(ringKey, e.key));
+              setFullDistance(next);
+              saveFullDistance(store, next);
+            }}
             onShare={(e) => {
               setSharingKey(e ? e.key : null);
             }}
             onPlay={(e) => {
-              playTake(closer.get(e.key) ?? e.take);
+              playTake((atFullDistance(e) ? undefined : closer.get(e.key)) ?? e.take);
             }}
             onEdit={(e) => {
               goTo(e.sequence ? { kind: 'sequence', editing: e } : { kind: 'shape', editing: e });

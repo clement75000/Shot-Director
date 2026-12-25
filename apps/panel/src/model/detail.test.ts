@@ -16,7 +16,16 @@ import {
 } from '@shot-director/take-format';
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from '../storage.ts';
-import { closerTake, loadKeepDetailed, saveKeepDetailed } from './detail.ts';
+import {
+  FULL_DISTANCE_KEY,
+  closerTake,
+  fullDistanceKey,
+  loadFullDistance,
+  loadKeepDetailed,
+  saveFullDistance,
+  saveKeepDetailed,
+  toggled,
+} from './detail.ts';
 import { autoRing } from './rings.ts';
 
 const A320 = { wingspanM: 35.8, lengthM: 40.4, noseM: 15.6 };
@@ -133,6 +142,25 @@ describe('closerTake', () => {
           take.id,
           null,
         ]);
+  });
+});
+
+describe('takes at their full distance', () => {
+  it('are kept per aircraft, and a bad list is empty', () => {
+    const store = memoryStore();
+    expect(loadFullDistance(store).size).toBe(0);
+    const key = fullDistanceKey('model:A20N', 'imported:epic-wide-orbit');
+    const on = toggled(new Set(), key);
+    saveFullDistance(store, on);
+    expect(loadFullDistance(store)).toEqual(new Set([key]));
+    expect(
+      loadFullDistance(store).has(fullDistanceKey('model:C172', 'imported:epic-wide-orbit')),
+    ).toBe(false);
+    expect(toggled(on, key).size).toBe(0);
+    for (const bad of ['not json', '{"v":1}']) {
+      store.set(FULL_DISTANCE_KEY, bad);
+      expect(loadFullDistance(store).size).toBe(0);
+    }
   });
 });
 

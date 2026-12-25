@@ -9,6 +9,7 @@ import {
   type Take,
   type Vec3,
 } from '@shot-director/take-format';
+import * as z from 'zod/mini';
 import type { KeyValueStore } from '../storage.ts';
 
 /**
@@ -99,3 +100,37 @@ export const loadKeepDetailed = (store: KeyValueStore): boolean =>
 export const saveKeepDetailed = (store: KeyValueStore, on: boolean): void => {
   store.set(KEEP_DETAILED_KEY, on ? 'on' : 'off');
 };
+
+export const FULL_DISTANCE_KEY = 'SHOT_DIRECTOR_FULL_DISTANCE';
+const STORED_VERSION = 1;
+const fullDistanceSchema = z.object({ v: z.number(), takes: z.array(z.string()) });
+
+/**
+ * The takes the player lets go as far out as they were made, each for one aircraft type: too far on
+ * an airliner can be fine on a single.
+ */
+export type FullDistance = ReadonlySet<string>;
+
+/** How a take is listed there: the aircraft's ring key (rings.ts) and the take's library key. */
+export const fullDistanceKey = (aircraft: string | null, entryKey: string): string =>
+  `${aircraft ?? ''}|${entryKey}`;
+
+export function loadFullDistance(store: KeyValueStore): FullDistance {
+  try {
+    const value: unknown = JSON.parse(store.get(FULL_DISTANCE_KEY) ?? 'null');
+    const parsed = fullDistanceSchema.safeParse(value);
+    return new Set(parsed.success ? parsed.data.takes : []);
+  } catch {
+    return new Set();
+  }
+}
+export const saveFullDistance = (store: KeyValueStore, takes: FullDistance): void => {
+  store.set(FULL_DISTANCE_KEY, JSON.stringify({ v: STORED_VERSION, takes: [...takes] }));
+};
+
+/** The list with this take on it, or off it when it was. */
+export function toggled(takes: FullDistance, key: string): FullDistance {
+  const next = new Set(takes);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}

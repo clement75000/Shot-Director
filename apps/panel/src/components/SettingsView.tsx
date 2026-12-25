@@ -173,7 +173,7 @@ export function SettingsView({
           />
           <SettingRow
             label="Keep it detailed"
-            hint="Takes that go past the ring play closer in, except the ones you shaped. Off for wide shots."
+            hint="Takes that go past the ring play closer in, except the ones you shaped. For one wide shot, press Closer on its row."
           >
             <Segmented
               label="Keep the aircraft detailed"

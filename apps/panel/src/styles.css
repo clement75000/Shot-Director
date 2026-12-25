@@ -586,6 +586,12 @@ input:focus-visible {
 .sd-take-foot .sd-chip {
   margin-left: 0;
 }
+.sd-take-foot > .sd-btn--row {
+  margin-left: var(--sd-space-2);
+}
+.sd-take-foot > .sd-btn--row:first-child {
+  margin-left: 0;
+}
 .sd-take-actions {
   display: flex;
   margin-left: auto;
