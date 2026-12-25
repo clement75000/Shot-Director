@@ -104,7 +104,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   built-in take is a recipe for any aircraft (Phase 2, "Built-in takes for the aircraft flown").
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
-  is set per aircraft type in Shape (55 m by default), and every take plays with it.
+  is set per aircraft type in Shape (from its wingspan until set), and every take plays with it.
 - ✅ **Shape templates.** Orbit, Flyby, Chase, Reveal, Roadside, Walk-around and Fixed cuts, with
   3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
   Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts

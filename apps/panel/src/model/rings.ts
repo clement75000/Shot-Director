@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_DISTANCE_M, aircraftModel } from '@shot-director/take-format';
+import { aircraftModel } from '@shot-director/take-format';
 import * as z from 'zod/mini';
 import type { Status } from '../protocol.ts';
 import type { KeyValueStore } from '../storage.ts';
@@ -34,13 +34,24 @@ export function aircraftKey(status: Status | null): string | null {
 
 /**
  * The simulator picks the model by the aircraft's size on screen, so a larger aircraft stays detailed
- * farther out. Measured on the A32NX only (36 m span, MSFS 2020): right at 80 m, wrong at 90 m.
+ * farther out. Measured in MSFS 2020 with Objects LOD at 100, from behind and from the front (the
+ * A32NX at 105, from Lead in), as the last distance that looked right:
+ *
+ * | Aircraft | Span | Right to | Then |
+ * | --- | --- | --- | --- |
+ * | 747-8 | 68.4 m | 200 m (farthest filmed) | |
+ * | A310-300 | 43.9 m | 90 m | a pale spot on an engine at 105 m |
+ * | A32NX | 35.8 m | 80 m | a gear door looks open at 90 m |
+ * | CJ4 | 15.5 m | 47 m | a pale engine intake from 49 m |
+ * | Cessna 172 | 11 m | 49 m | specks on the nose from 51 m |
  */
 const RING_OF_SPAN = 2;
+/** The automatic ring of a small aircraft, or of one whose wingspan is unknown. */
+export const AUTO_RING_MIN_M = 45;
 
-/** The ring an aircraft of this wingspan gets until the player sets one: 55 m, more for airliners. */
+/** The ring an aircraft of this wingspan gets until the player sets one: 45 m, more for airliners. */
 export const autoRing = (wingspanM: number | undefined): number =>
-  Math.max(DEFAULT_MAX_DISTANCE_M, clampRing((wingspanM ?? 0) * RING_OF_SPAN));
+  Math.max(AUTO_RING_MIN_M, clampRing((wingspanM ?? 0) * RING_OF_SPAN));
 
 /** How a ring key reads: `model:A20N` → `A20N`. */
 export const ringLabel = (key: string): string => key.slice(key.indexOf(':') + 1);

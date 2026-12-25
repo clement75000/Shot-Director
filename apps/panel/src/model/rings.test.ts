@@ -1,9 +1,9 @@
-import { DEFAULT_MAX_DISTANCE_M } from '@shot-director/take-format';
 import { describe, expect, it } from 'vitest';
 import { FAKE_AIRCRAFT } from '../fake-bridge.ts';
 import type { Status } from '../protocol.ts';
 import { memoryStore } from '../storage.ts';
 import {
+  AUTO_RING_MIN_M,
   RINGS_KEY,
   aircraftKey,
   autoRing,
@@ -40,16 +40,20 @@ describe('LOD rings', () => {
     const set = withRing({}, 'model:A20N', 72);
     expect(set).toEqual({ 'model:A20N': 70 });
     expect(ringFor(set, 'model:A20N', 11)).toBe(70);
-    expect(ringFor(set, 'model:C172', 11)).toBe(DEFAULT_MAX_DISTANCE_M);
-    expect(ringFor(set, null, undefined)).toBe(DEFAULT_MAX_DISTANCE_M);
+    expect(ringFor(set, 'model:C172', 11)).toBe(AUTO_RING_MIN_M);
+    expect(ringFor(set, null, undefined)).toBe(AUTO_RING_MIN_M);
     expect(withRing(set, 'model:A20N', null)).toEqual({});
   });
 
   it('grow with the wingspan when automatic', () => {
-    expect(autoRing(undefined)).toBe(DEFAULT_MAX_DISTANCE_M);
-    expect(autoRing(11)).toBe(DEFAULT_MAX_DISTANCE_M);
+    expect(autoRing(undefined)).toBe(45);
+    // Inside the 49 m and 47 m where the Cessna 172 and the CJ4 were still right.
+    expect(autoRing(11)).toBe(45);
+    expect(autoRing(15.5)).toBe(45);
     // Inside the 80 m where the A32NX was still right.
     expect(autoRing(35.8)).toBe(70);
+    // The A310, right at 90 m, and the 747-8, right at 200 m.
+    expect(autoRing(43.9)).toBe(90);
     expect(autoRing(68.4)).toBe(135);
   });
 

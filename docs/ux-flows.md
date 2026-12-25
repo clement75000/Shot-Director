@@ -69,8 +69,8 @@ room for the takes.
 │ [Fixed cuts]                         │
 │ Circles the aircraft on one side…    │
 │  [from above]      [from the side]   │  ← vector preview, LOD ring dashed
-│ LOD RING  For the A20N   [−] 55 m [+]│  ← per aircraft type
-│ Check: Goes 80 m out: past 55 m…     │  ← guards, live
+│ LOD RING  For the A20N   [−] 70 m [+]│  ← per aircraft type
+│ Check: Goes 80 m out: past 70 m…     │  ← guards, live
 │ SIDE                   [Left][Right] │
 │ CAMERA [Rides with the…][Stays level]│
 │ DISTANCE  [−] ───●───────────── [+]  │
@@ -95,7 +95,7 @@ room for the takes.
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
    the LOD ring, through the fuselage, or a fixed camera that the aircraft would reach. The LOD
    ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
-   livery shares it; until set, twice the wingspan and at least 55 m), and every take then plays
+   livery shares it; until set, twice the wingspan and at least 45 m), and every take then plays
    with it: a fixed camera lets the aircraft go there, or farther out when it starts farther.
 3. **▶ Preview** plays the take in the simulator at once. While it plays, it restarts with the
    new values once the sliders rest. A template that can't play now (Roadside while parked,
@@ -178,7 +178,7 @@ they hold while folded:
 
 - **This aircraft**, named in its header: its LOD ring (how far out the simulator still draws the
   full aircraft; fixed cameras let go past it; automatic until set: twice the wingspan, at least
-  55 m), **Keep it detailed** (below), and its **Fit**: its length and
+  45 m), **Keep it detailed** (below), and its **Fit**: its length and
   nose and whether they are estimated or measured ("Size unknown: measure it" when the aircraft
   does not say), with **Measure** (below), and its **Views**: how many of its own views are named,
   built in or by the player, with **Name views** ([Views](#views), below).
@@ -343,7 +343,7 @@ tail. So a measurement can be shared like a take:
 │ [←] Airport spots                   │
 │ Schiphol (EHAM)                     │
 │ A spot plays while you are within   │
-│ 400 m of it. Beyond 55 m the        │
+│ 400 m of it. Beyond 70 m the        │
 │ simulator draws a simpler aircraft. │
 │ ┌ Runway 09 / 27 ─────────────── ⌄ ┐│
 │ │ ▷ 09 threshold                   ││  ← greyed, with the reason
