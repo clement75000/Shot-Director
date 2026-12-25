@@ -527,11 +527,11 @@ describe('Shape', () => {
 
   it('keeps a LOD ring per aircraft, warns with it and plays with it', async () => {
     await openShape();
-    // The default orbit goes 39 m out: inside 55 m, outside a 30 m ring.
-    expect(screen.getByText(/the 55 m ring/)).toBeTruthy();
+    // The default orbit goes 39 m out: inside the A320's automatic 70 m, outside a 30 m ring.
+    expect(screen.getByText(/the 70 m ring/)).toBeTruthy();
     expect(screen.getByText('For the FlyByWire A320neo')).toBeTruthy();
     const smaller = screen.getByRole('button', { name: 'Smaller ring' });
-    for (let i = 0; i < 5; i++) fireEvent.click(smaller);
+    for (let i = 0; i < 8; i++) fireEvent.click(smaller);
     expect(screen.getByText(/the 30 m ring/)).toBeTruthy();
     expect(screen.getByText(/past 30 m the simulator draws a simpler aircraft/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -547,6 +547,58 @@ describe('Shape', () => {
     });
     expect(screen.getByText(/the 30 m ring/)).toBeTruthy();
     expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 30 });
+
+    // Back on the automatic ring, the setting is forgotten.
+    const larger = screen.getByRole('button', { name: 'Larger ring' });
+    for (let i = 0; i < 8; i++) fireEvent.click(larger);
+    expect(savedRings(store).load()).toEqual({});
+  });
+
+  it('plays an imported take closer in, unless the switch is off or the player shaped it', async () => {
+    const far: Take = {
+      ...PRESET_BY_ID.get('gate-orbit')!,
+      id: 'far',
+      title: 'Far',
+      when: {},
+      fit: { wingspanM: 35.8, lengthM: 37.6, noseM: 17.5, scaleBy: 'none' },
+      shots: [{ kind: 'orbit', durationSec: 9, radius: 300, height: 0, fromDeg: 0, toDeg: 90 }],
+    };
+    savedLibrary(store).save([
+      entry('imported', far),
+      entry(
+        'mine',
+        { ...far, id: 'far-mine', title: 'Far mine' },
+        { template: 'orbit', values: { side: 'left', sliders: {} } },
+      ),
+    ]);
+    const radius = (): unknown => {
+      const sent = bridge.sent.at(-1);
+      const shot = sent?.op === 'play' ? sent.take.shots[0] : undefined;
+      return shot?.kind === 'orbit' ? shot.radius : null;
+    };
+    const view = render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    expect(screen.getAllByText('Closer')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Far' }));
+    expect(radius()).toBe(70);
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Far mine' }));
+    expect(radius()).toBe(300);
+    await tick(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
+    expect(screen.queryByText('Closer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play Far' }));
+    expect(radius()).toBe(300);
+
+    // The switch is kept for the next session.
+    view.unmount();
+    render(<App bridge={bridge} store={store} />);
+    await tick(300);
+    expect(screen.queryByText('Closer')).toBeNull();
   });
 
   it('shows the work folder, imports its Inbox, and sets the rings in Settings', async () => {
@@ -595,7 +647,7 @@ describe('Shape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset the ring for the B748' }));
     expect(screen.queryByText('LOD ring 90 m')).toBeNull();
     await tick(0);
-    expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 60 });
+    expect(savedRings(store).load()).toEqual({ 'title:FlyByWire A320neo': 75 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to takes' }));
     expect(screen.getByRole('button', { name: 'Play From file' })).toBeTruthy();

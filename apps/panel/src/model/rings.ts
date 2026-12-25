@@ -5,8 +5,9 @@ import type { KeyValueStore } from '../storage.ts';
 
 /**
  * The LOD ring per aircraft (docs/product-spec.md, "Guards"): how far out the simulator still
- * draws the aircraft's full model. Past it a fixed camera lets the aircraft go, and Shape warns.
- * It differs between aircraft, so the player sets it for each type; 55 m until they do.
+ * draws the aircraft's full model. Past it a fixed camera lets the aircraft go, takes are played
+ * closer in (detail.ts), and Shape warns. It is worked out from the wingspan until the player sets
+ * one for the aircraft type.
  */
 export const RINGS_KEY = 'SHOT_DIRECTOR_RINGS';
 export const RING_MIN_M = 20;
@@ -31,8 +32,15 @@ export function aircraftKey(status: Status | null): string | null {
   return title === '' ? null : `title:${title}`;
 }
 
-/** The ring an aircraft gets until the player sets one. */
-export const DEFAULT_RING_M = DEFAULT_MAX_DISTANCE_M;
+/**
+ * The simulator picks the model by the aircraft's size on screen, so a larger aircraft stays detailed
+ * farther out. Measured on the A32NX only (36 m span, MSFS 2020): right at 80 m, wrong at 90 m.
+ */
+const RING_OF_SPAN = 2;
+
+/** The ring an aircraft of this wingspan gets until the player sets one: 55 m, more for airliners. */
+export const autoRing = (wingspanM: number | undefined): number =>
+  Math.max(DEFAULT_MAX_DISTANCE_M, clampRing((wingspanM ?? 0) * RING_OF_SPAN));
 
 /** How a ring key reads: `model:A20N` → `A20N`. */
 export const ringLabel = (key: string): string => key.slice(key.indexOf(':') + 1);
@@ -43,15 +51,14 @@ export function clampRing(m: number): number {
   return Math.min(RING_MAX_M, Math.max(RING_MIN_M, stepped));
 }
 
-/** The ring for this aircraft: the player's, or the default. */
-export const ringFor = (rings: Rings, key: string | null): number =>
-  key === null ? DEFAULT_MAX_DISTANCE_M : (rings[key] ?? DEFAULT_MAX_DISTANCE_M);
+/** The ring for this aircraft: the player's, or the automatic one. */
+export const ringFor = (rings: Rings, key: string | null, wingspanM: number | undefined): number =>
+  (key === null ? undefined : rings[key]) ?? autoRing(wingspanM);
 
-/** Sets this aircraft's ring; back at the default, it is forgotten. */
-export function withRing(rings: Rings, key: string, m: number): Rings {
-  const ring = clampRing(m);
+/** Sets an aircraft's ring; `null` forgets it, so it is automatic again. */
+export function withRing(rings: Rings, key: string, m: number | null): Rings {
   const rest = Object.fromEntries(Object.entries(rings).filter(([k]) => k !== key));
-  return ring === DEFAULT_MAX_DISTANCE_M ? rest : { ...rest, [key]: ring };
+  return m === null ? rest : { ...rest, [key]: clampRing(m) };
 }
 
 export interface SavedRings {

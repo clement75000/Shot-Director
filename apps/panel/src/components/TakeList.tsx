@@ -24,6 +24,8 @@ interface Props {
   readonly sharingKey: string | null;
   /** The take whose Play was pressed, until the module answers. */
   readonly startingId: string | null;
+  /** The takes played closer in than made, by library key. */
+  readonly closer: ReadonlyMap<string, unknown>;
   readonly onPlay: (entry: LibraryEntry) => void;
   readonly onEdit: (entry: LibraryEntry) => void;
   readonly onRemove: (entry: LibraryEntry) => void;
@@ -49,6 +51,7 @@ export function TakeList({
   holdSec,
   sharingKey,
   startingId,
+  closer,
   onPlay,
   onEdit,
   onRemove,
@@ -90,6 +93,7 @@ export function TakeList({
                   availability={availability(e.take, status)}
                   length={takeLength(e.take, holdSec)}
                   fit={fitLabel(e.take, status)}
+                  closer={closer.has(e.key)}
                   active={playingId === e.take.id}
                   starting={startingId === e.take.id}
                   sharing={sharingKey === e.key}

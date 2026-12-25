@@ -7,6 +7,8 @@ interface Props {
   readonly availability: Availability;
   readonly length: string;
   readonly fit: string | null;
+  /** Played closer in than made, so the aircraft stays detailed. */
+  readonly closer: boolean;
   readonly active: boolean;
   /** Play was pressed and the module has not answered yet. */
   readonly starting: boolean;
@@ -34,6 +36,7 @@ export function TakeRow({
   availability,
   length,
   fit,
+  closer,
   active,
   starting,
   sharing,
@@ -72,6 +75,11 @@ export function TakeRow({
             <span class="sd-chip" title="Scaled to this aircraft">
               <span class="sd-visually-hidden">Scaled to this aircraft: </span>
               {fit}
+            </span>
+          )}
+          {closer && (
+            <span class="sd-chip" title="Played closer in, to keep the aircraft detailed">
+              Closer
             </span>
           )}
           <span class="sd-take-length">

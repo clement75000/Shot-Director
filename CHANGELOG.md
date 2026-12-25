@@ -22,6 +22,14 @@ workflow publishes the section whose heading matches the tag.
 - Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
   Main gear takes now follow the flown aircraft's wheels.
 
+- Keep it detailed (Settings, on by default): imported takes whose camera goes past the LOD ring play
+  closer in, so the simulator keeps drawing the full aircraft. On the A32NX its simpler model shows a
+  gear door open.
+
+### Changed
+
+- The LOD ring follows the aircraft's size until you set one: twice the wingspan, at least 55 m.
+
 ### Fixed
 
 - The ground shakes about half as much in shots from a camera that stays put, such as Taxi roadside and airport

@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { FAKE_AIRCRAFT } from '../fake-bridge.ts';
 import type { Status } from '../protocol.ts';
 import { memoryStore } from '../storage.ts';
-import { RINGS_KEY, aircraftKey, clampRing, ringFor, savedRings, withRing } from './rings.ts';
+import {
+  RINGS_KEY,
+  aircraftKey,
+  autoRing,
+  clampRing,
+  ringFor,
+  savedRings,
+  withRing,
+} from './rings.ts';
 
 const status = (aircraft: Status['aircraft']): Status => ({
   v: 1,
@@ -25,16 +33,24 @@ describe('LOD rings', () => {
     expect(aircraftKey(null)).toBeNull();
   });
 
-  it('stay in range, on their step, and forget the default', () => {
+  it('stay in range, on their step, and are automatic until set', () => {
     expect(clampRing(3)).toBe(20);
     expect(clampRing(999)).toBe(200);
     expect(clampRing(62)).toBe(60);
     const set = withRing({}, 'model:A20N', 72);
     expect(set).toEqual({ 'model:A20N': 70 });
-    expect(ringFor(set, 'model:A20N')).toBe(70);
-    expect(ringFor(set, 'model:C172')).toBe(DEFAULT_MAX_DISTANCE_M);
-    expect(ringFor(set, null)).toBe(DEFAULT_MAX_DISTANCE_M);
-    expect(withRing(set, 'model:A20N', DEFAULT_MAX_DISTANCE_M)).toEqual({});
+    expect(ringFor(set, 'model:A20N', 11)).toBe(70);
+    expect(ringFor(set, 'model:C172', 11)).toBe(DEFAULT_MAX_DISTANCE_M);
+    expect(ringFor(set, null, undefined)).toBe(DEFAULT_MAX_DISTANCE_M);
+    expect(withRing(set, 'model:A20N', null)).toEqual({});
+  });
+
+  it('grow with the wingspan when automatic', () => {
+    expect(autoRing(undefined)).toBe(DEFAULT_MAX_DISTANCE_M);
+    expect(autoRing(11)).toBe(DEFAULT_MAX_DISTANCE_M);
+    // Inside the 80 m where the A32NX was still right.
+    expect(autoRing(35.8)).toBe(70);
+    expect(autoRing(68.4)).toBe(135);
   });
 
   it('are kept between sessions, and bad values are dropped', () => {
