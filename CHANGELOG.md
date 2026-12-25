@@ -28,7 +28,7 @@ workflow publishes the section whose heading matches the tag.
 
 ### Changed
 
-- The LOD ring follows the aircraft's size until you set one: twice the wingspan, at least 55 m.
+- The LOD ring follows the aircraft's size until you set one: twice the wingspan, at least 45 m.
 
 ### Fixed
 

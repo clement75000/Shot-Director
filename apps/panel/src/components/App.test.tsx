@@ -541,7 +541,7 @@ describe('Shape', () => {
     await act(() => {
       bridge.setAircraft(FAKE_AIRCRAFT.cessna);
     });
-    expect(screen.getByText(/the 55 m ring/)).toBeTruthy();
+    expect(screen.getByText(/the 45 m ring/)).toBeTruthy();
     await act(() => {
       bridge.setAircraft(FAKE_AIRCRAFT.parked);
     });
