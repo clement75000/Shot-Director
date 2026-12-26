@@ -10,6 +10,7 @@ already does.
 │ A32NX · on ground · 0 kt            │  ← aircraft and module state (or why nothing works)
 ├─────────────────────────────────────┤
 │ [Fits now 4][All 15] ▯▯Cut [−] 6 s [+]│  ← hold time only when a take listed holds
+│ [Airport spots  Cameras beside… ›]  │
 │ ON THE GROUND                       │
 │ ▶ Gate orbit  (Playing)        0:20 │  ← lengths in one column at the right
 │   A slow full turn around…          │
@@ -68,9 +69,10 @@ room for the takes.
 │ [Fixed cuts]                         │
 │ Circles the aircraft on one side…    │
 │  [from above]      [from the side]   │  ← vector preview, LOD ring dashed
-│ LOD RING  For the A20N   [−] 55 m [+]│  ← per aircraft type
-│ Check: Goes 80 m out: past 55 m…     │  ← guards, live
+│ LOD RING  For the A20N   [−] 70 m [+]│  ← per aircraft type
+│ Check: Goes 80 m out: past 70 m…     │  ← guards, live
 │ SIDE                   [Left][Right] │
+│ CAMERA [Rides with the…][Stays level]│
 │ DISTANCE  [−] ───●───────────── [+]  │
 │ 40 m                                 │
 │ HEIGHT    [−] ──●────────────── [+]  │
@@ -85,12 +87,16 @@ room for the takes.
    side (left or right). Each template's button has a small line icon of its move before its name.
    Every page opened from the library goes back with the arrow before its title, named **Back
    to takes** (or **Back** for a page opened from another page).
+   **Camera** says how it is attached: **Rides with the aircraft**, as every take does by default
+   (the aircraft stays still and the horizon tilts), or **Stays level** (the horizon stays straight
+   and the aircraft pitches and banks). Cameras on the ground (Roadside, Walk-around) are always
+   level, and Fixed cuts always ride along, so they don't ask. The choice stays from one template to
+   the next, and **Edit** opens with it.
 2. Moving a slider redraws the path from above and from the side. Guards appear under it: past
-   the LOD ring, through the fuselage, or a fixed camera that loses the aircraft early or that
-   the aircraft would reach. The LOD
+   the LOD ring, through the fuselage, or a fixed camera that the aircraft would reach. The LOD
    ring is set under the drawing for the aircraft type flown now (its `ATC MODEL`, so every
-   livery shares it; 55 m until set), and every take then plays with it: a fixed camera lets the
-   aircraft go there.
+   livery shares it; until set, twice the wingspan and at least 45 m), and every take then plays
+   with it: a fixed camera lets the aircraft go there, or farther out when it starts farther.
 3. **▶ Preview** plays the take in the simulator at once. While it plays, it restarts with the
    new values once the sliders rest. A template that can't play now (Roadside while parked,
    Walk-around while rolling) says why instead.
@@ -157,6 +163,7 @@ they hold while folded:
 │ ┌ This aircraft ─────────── A20N ───┐ │
 │ │ LOD ring                [−] 45 m [+]│ │
 │ │ Full detail up to here…           │ │
+│ │ Keep it detailed        [On][Off] │ │
 │ │ Fit                  [Measure again]│ │
 │ │ 38.1 m long, nose 15.3 m · measured│ │
 │ │ Views                   [Name views]│ │
@@ -170,10 +177,17 @@ they hold while folded:
 ```
 
 - **This aircraft**, named in its header: its LOD ring (how far out the simulator still draws the
-  full aircraft; fixed cameras let go past it; 55 m until set), and its **Fit**: its length and
+  full aircraft; fixed cameras let go past it; automatic until set: twice the wingspan, at least
+  45 m), **Keep it detailed** (below), and its **Fit**: its length and
   nose and whether they are estimated or measured ("Size unknown: measure it" when the aircraft
   does not say), with **Measure** (below), and its **Views**: how many of its own views are named,
   built in or by the player, with **Name views** ([Views](#views), below).
+- **Keep it detailed** (on by default, for every aircraft): a take whose moving camera goes past the
+  ring plays closer in, with a **Closer** button on its row: pressing it
+  plays that take at its **Full distance** on this aircraft type, until pressed again. Each shot's distances are pressed
+  together, so a push-in stays one, and the aircraft is seen from the same angles. Past the ring the
+  simulator's simpler model can look wrong: the A32NX shows a gear door open from 90 m. Takes the
+  player shaped, sequences, and fixed, world and walk-around cameras play as made. Off, every take plays as made.
 - **Measured aircraft** (folded, "2 aircraft"): every measurement kept, with **Share** and
   **Forget** (below).
 - **Other aircraft** (folded, "2 rings set"): the rings set for other aircraft, each with
@@ -322,6 +336,34 @@ tail. So a measurement can be shared like a take:
   measured" when it is the aircraft flown now; "for when you fly it" otherwise; and when it is
   the same type but measured with another eyepoint (another version of the aircraft), that it
   doesn't apply and the player should measure their own.
+
+## Airport spots ✓
+
+```
+│ [←] Airport spots                   │
+│ Schiphol (EHAM)                     │
+│ A spot plays while you are within   │
+│ 400 m of it. Beyond 70 m the        │
+│ simulator draws a simpler aircraft. │
+│ ┌ Runway 09 / 27 ─────────────── ⌄ ┐│
+│ │ ▷ 09 threshold                   ││  ← greyed, with the reason
+│ │   Too far: 3.4 km from the camera││
+│ │ ▶ 09 departure end          82 m ││
+│ │ ▶ 27 threshold (Playing)   131 m ││
+│ └──────────────────────────────────┘│
+│ ┌ Runway 18C / 36C ─── 3.6 km away ›│
+```
+
+1. **Airport spots**, above the library's list, opens the page. It finds the airport around by itself:
+   nothing to place, name or save.
+2. One card per runway: first and open, the one the aircraft is on or lined up with; the others folded, with their distance. The order is
+   the one from when the airport was found, so rows don't move under the hand; the distances do change.
+3. Three spots for each way a runway is used: **threshold** (landings come over it), **touchdown** and
+   **departure end** (take-offs climb past). All look at the aircraft from 3 m above the ground. They stand 15 to
+   20 m from the edge of a runway 45 m wide, and closer in proportion beside a narrower one (8 m at least).
+4. ▶ plays a spot like any take. It ends when the aircraft leaves the range, and the view comes back.
+5. When there is nothing to list, the page says why: no simulator, no flight, or no airport within 10 km.
+   A spot whose ground could not be measured stays greyed, and is tried again every 10 s.
 
 ## Direct (Phase 4)
 

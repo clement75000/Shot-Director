@@ -50,7 +50,11 @@ export type Command =
       readonly eyepoint: readonly [number, number, number];
     }
   /** Lists the measurements kept (fit profiles). */
-  | { readonly op: 'profiles' };
+  | { readonly op: 'profiles' }
+  /** The airport around the aircraft: `pending` until the simulator has answered. */
+  | { readonly op: 'airport' }
+  /** The ground's height at places (latitude, longitude): `pending` until it is measured. */
+  | { readonly op: 'ground'; readonly points: readonly (readonly [number, number])[] };
 
 export type Envelope = Command & { readonly v: number; readonly id: number };
 
@@ -63,6 +67,27 @@ export const keptProfileSchema = z.object({
   noseM: z.number(),
 });
 export type KeptProfile = z.infer<typeof keptProfileSchema>;
+
+const runwayEndSchema = z.object({ name: z.string(), thresholdM: z.number() });
+/** An airport's runways, as the simulator gives them (take-format's `Airport`). */
+export const airportSchema = z.object({
+  icao: z.string(),
+  name: z.string(),
+  altitude: z.number(),
+  runways: z.readonly(
+    z.array(
+      z.object({
+        latitude: z.number(),
+        longitude: z.number(),
+        heading: z.number(),
+        lengthM: z.number(),
+        widthM: z.number(),
+        primary: runwayEndSchema,
+        secondary: runwayEndSchema,
+      }),
+    ),
+  ),
+});
 
 export const replySchema = z.object({
   id: z.number(),
@@ -80,6 +105,12 @@ export const replySchema = z.object({
   fitsNow: z.optional(z.boolean()),
   /** `profiles`: the measurements kept. Checked as a file only when shared. */
   profiles: z.optional(z.array(keptProfileSchema)),
+  /** `airport`, `ground`: the simulator has been asked; send the command again in a moment. */
+  pending: z.optional(z.boolean()),
+  /** `airport`: the one around, or `null` when there is none within 10 km. */
+  airport: z.optional(z.nullable(airportSchema)),
+  /** `ground`: metres above mean sea level, in the order asked; `null` where there is none. */
+  ground: z.optional(z.array(z.nullable(z.number()))),
 });
 export type Reply = z.infer<typeof replySchema>;
 
@@ -92,6 +123,7 @@ export const END_REASONS = [
   'error',
   'outOfRing',
   'tooClose',
+  'outOfRange',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
 
@@ -106,6 +138,12 @@ export const statusSchema = z.object({
       model: z.optional(z.string()),
       onGround: z.boolean(),
       groundSpeedKt: z.number(),
+      /** Where it is: degrees, and metres above mean sea level. */
+      position: z.optional(
+        z.object({ latitude: z.number(), longitude: z.number(), altitude: z.number() }),
+      ),
+      /** Degrees true. */
+      headingDeg: z.optional(z.number()),
       /** 0 when the aircraft does not say. */
       wingspanM: z.number(),
       /**

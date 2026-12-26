@@ -34,6 +34,7 @@ const storedSchema = z.object({
     z.object({
       template: z.string(),
       side: z.enum(['left', 'right']),
+      level: z.optional(z.boolean()),
       sliders: z.record(z.string(), z.number()),
     }),
   ),
@@ -105,7 +106,14 @@ function readEntry(text: string | null): LibraryEntry | null {
   const template = shape?.template ?? '';
   const recipe: ShapeRecipe | undefined =
     shape && isTemplateId(template)
-      ? { template, values: { side: shape.side, sliders: shape.sliders } }
+      ? {
+          template,
+          values: {
+            side: shape.side,
+            ...(shape.level === undefined ? {} : { level: shape.level }),
+            sliders: shape.sliders,
+          },
+        }
       : undefined;
   return entry(stored.data.source, doc.value.take, recipe, readSequence(stored.data.sequence));
 }
@@ -119,6 +127,7 @@ function writeEntry(e: LibraryEntry): string {
           shape: {
             template: e.shape.template,
             side: e.shape.values.side,
+            ...(e.shape.values.level === undefined ? {} : { level: e.shape.values.level }),
             sliders: e.shape.values.sliders,
           },
         }

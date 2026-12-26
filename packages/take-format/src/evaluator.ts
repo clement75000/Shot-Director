@@ -1,12 +1,17 @@
 import {
   KT,
   RAD,
+  bodyToLevel,
+  distanceBetween,
   length3,
+  levelAttitude,
   lerp,
   lookAt,
   spline,
+  levelToBody,
   toAircraft,
   toWorld,
+  wrap180,
   type Pose,
   type Vec3,
   type WorldPoint,
@@ -30,17 +35,18 @@ import {
 /** The camera never goes lower than this above the ground under the aircraft (6DOF has no collision). */
 export const MIN_ABOVE_GROUND_M = 1.5;
 /**
- * Default distance at which a fixed camera lets the aircraft go. Found live on the A32NX in MSFS
+ * Default LOD ring: a fixed camera lets the aircraft go there, or farther out when it was laid out
+ * farther (`FIXED_START_OF_RANGE`). Found live on the A32NX in MSFS
  * 2020: between 60 and 90 m the simulator draws the coarser model (gear doors open, blurred
  * livery). Players set their own per aircraft.
  */
 export const DEFAULT_MAX_DISTANCE_M = 55;
 /**
- * A fixed camera starts within this share of the LOD ring: one laid out farther is brought closer
- * along the aircraft's axis, keeping its distance to the side. Found live on the A32NX in MSFS 2020:
- * with a 45 m ring, Strip side and Taxi roadside started past it and ended at once.
+ * A fixed camera starts within this share of its range: one laid out past the LOD ring gets a longer
+ * range, so the ring never ends a take that starts outside it. Found live on the A32NX in MSFS 2020:
+ * with a 30 m ring, a roadside camera made on a single started 46 m to the side and ended at once.
  */
-export const FIXED_START_OF_RING = 0.9;
+export const FIXED_START_OF_RANGE = 0.9;
 /**
  * How close a fixed camera may come to the aircraft's outline before the take ends. Found live on
  * the A32NX in MSFS 2020: the roadside camera ended up under the engine when the aircraft turned
@@ -105,7 +111,10 @@ export type Frame =
       readonly shot: number;
       /** Aircraft frame, metres, from the reference point (not the eyepoint). */
       readonly position: Vec3;
+      /** In the aircraft's own axes, like the position: heading, then pitch, then bank. */
       readonly pitch: number;
+      /** Degrees, right side down: 0 unless the shot keeps its horizon straight. */
+      readonly bank: number;
       readonly heading: number;
     }
   | {
@@ -114,13 +123,16 @@ export type Frame =
       /** The view to show (its role, if any, was resolved before the take was played). */
       readonly view: Pick<Extract<Shot, { kind: 'view' }>['view'], 'type' | 'index'>;
     }
-  /** A fixed camera that the aircraft reaches (6DOF has no collision): the take ends here. */
+  /** A fixed or world camera that the aircraft reaches (6DOF has no collision): the take ends here. */
   | { readonly kind: 'tooClose'; readonly shot: number }
   /**
-   * A fixed camera the aircraft has gone past, now out at the LOD ring: the shot is over, so the
-   * take ends as if finished. (`null` before its time is up means it lost the aircraft otherwise.)
+   * A fixed camera the aircraft has gone past, now out at the LOD ring, or a world camera whose range
+   * the aircraft has left: the shot is over, so the take ends as if finished. (`null` before its time
+   * is up means a fixed camera lost the aircraft otherwise.)
    */
-  | { readonly kind: 'passed'; readonly shot: number };
+  | { readonly kind: 'passed'; readonly shot: number }
+  /** A world camera that starts with the aircraft out of its range: the take ends here. */
+  | { readonly kind: 'outOfRange'; readonly shot: number };
 
 export interface Run {
   readonly take: Take;
@@ -202,6 +214,8 @@ export function takeMismatch(
     readonly groundSpeedKt: number;
     /** `ATC MODEL`; empty or absent when unknown. */
     readonly model?: string | undefined;
+    /** Where it is; absent when unknown. */
+    readonly position?: WorldPoint | undefined;
   },
 ): string | null {
   const { onGround, minGroundSpeedKt, maxGroundSpeedKt, aircraft: models } = take.when;
@@ -213,8 +227,17 @@ export function takeMismatch(
     return `Above ${String(minGroundSpeedKt)} kt only.`;
   if (maxGroundSpeedKt !== undefined && aircraft.groundSpeedKt > maxGroundSpeedKt)
     return onGround === true && maxGroundSpeedKt <= 2 ? 'Stopped only.' : 'Taxi speed only.';
+  const first = take.shots[0];
+  if (first?.kind === 'world' && aircraft.position) {
+    const metres = distanceBetween(aircraft.position, first.at);
+    if (metres > first.rangeM) return `Too far: ${distanceText(metres)} from the camera.`;
+  }
   return null;
 }
+
+/** A distance for the player: `850 m`, `2.4 km`. */
+export const distanceText = (metres: number): string =>
+  metres < 999.5 ? `${metres.toFixed(0)} m` : `${(metres / 1000).toFixed(1)} km`;
 
 const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
   x * f.x,
@@ -224,6 +247,18 @@ const fitted = ([x, y, z]: Vec3, f: Fit, keepY = false): Vec3 => [
 
 /** Maps a take's point (a key or a look target) onto the aircraft flown now. */
 type Mapping = (p: Vec3, keepY?: boolean) => Vec3;
+
+/** The point of interest a path is `near`, on both aircraft; `null` when it fits like any other shot. */
+function nearPoint(
+  take: Take,
+  shot: Shot,
+  aircraft: AircraftSize | null | undefined,
+): { readonly made: Vec3; readonly flown: Vec3 } | null {
+  if (shot.kind !== 'path' || shot.near === undefined || take.fit.scaleBy === 'none') return null;
+  const made = take.fit.points?.[shot.near];
+  const flown = aircraft?.points?.[shot.near];
+  return made && flown && aircraft.wingspanM > 0 ? { made, flown } : null;
+}
 
 /**
  * How a shot's points map onto the aircraft flown now. A path `near` a point of interest that
@@ -238,10 +273,9 @@ export function shotMapping(
   aircraft: AircraftSize | null | undefined,
 ): Mapping {
   const plain: Mapping = (p, keepY = false) => fitted(p, f, keepY);
-  if (shot.kind !== 'path' || shot.near === undefined || take.fit.scaleBy === 'none') return plain;
-  const made = take.fit.points?.[shot.near];
-  const flown = aircraft?.points?.[shot.near];
-  if (!made || !flown || !(aircraft.wingspanM > 0)) return plain;
+  const near = nearPoint(take, shot, aircraft);
+  if (!near) return plain;
+  const { made, flown } = near;
   return ([x, y, z], keepY = false) => [
     flown[0] + (x - made[0]) * f.x,
     keepY ? y : flown[1] + (y - made[1]) * f.y,
@@ -269,19 +303,27 @@ function shotPosition(
       return map(spline(shot.keys, u), shot.fromGround === true);
     case 'fixed':
       return anchor ? toAircraft(pose, anchor) : [0, 0, 0];
+    case 'world':
+      return toAircraft(pose, shot.at);
   }
 }
 
+/** Where a fixed shot's camera stands, and how far away the aircraft may be from it. */
+interface FixedAnchor {
+  readonly at: WorldPoint;
+  readonly rangeM: number;
+}
+
 /**
- * Lays out a fixed shot's world point from the aircraft as it is when the shot starts, within the
- * ring: farther out, it comes closer along the aircraft's axis (its side and height stay).
+ * Lays out a fixed shot's world point from the aircraft as it is when the shot starts. Its range is
+ * the LOD ring, or more when the take puts the camera farther out.
  */
 function fixedAnchor(
   shot: CameraShot,
   f: Fit,
   pose: Pose,
   maxDistanceM: number,
-): WorldPoint | null {
+): FixedAnchor | null {
   if (shot.kind !== 'fixed') return null;
   const { ahead, aheadSec, side, up, aboveGround } = shot.anchor;
   const distance =
@@ -289,13 +331,10 @@ function fixedAnchor(
   // A camera on a tripod keeps its height; one placed from the aircraft scales with it.
   const height = aboveGround ? up - pose.altitudeAboveGround : up * f.y;
   const x = side * f.x;
-  const reach = maxDistanceM * FIXED_START_OF_RING;
-  const room = reach * reach - x * x - height * height;
-  const z =
-    Math.hypot(x, height, distance) > reach && room > 0
-      ? Math.sign(distance) * Math.min(Math.abs(distance), Math.sqrt(room))
-      : distance;
-  return toWorld(pose, [x, height, z]);
+  return {
+    at: toWorld(pose, [x, height, distance]),
+    rangeM: Math.max(maxDistanceM, Math.hypot(x, height, distance) / FIXED_START_OF_RANGE),
+  };
 }
 
 /**
@@ -328,7 +367,7 @@ export function aircraftOutline(
   };
 }
 
-/** Whether `p` (aircraft frame) is within the margin of the outline. */
+/** Whether `p` (the aircraft's own axes) is within the margin of the outline. */
 export function insideOutline([x, y, z]: Vec3, o: Outline): boolean {
   const m = OUTLINE_MARGIN_M;
   if (Math.abs(y) >= o.halfHeightM + m) return false;
@@ -347,6 +386,23 @@ export function insideOutline([x, y, z]: Vec3, o: Outline): boolean {
 }
 
 /**
+ * Whether a shot is worked out level (the aircraft's heading only) and keeps a straight horizon:
+ * cameras that stay put, the ones placed from the ground, and those that ask for it. The others ride
+ * with the aircraft, in its own axes.
+ */
+const isLevel = (shot: CameraShot): boolean => {
+  switch (shot.kind) {
+    case 'fixed':
+    case 'world':
+      return true;
+    case 'orbit':
+      return shot.level === true;
+    case 'path':
+      return shot.level === true || shot.fromGround === true;
+  }
+};
+
+/**
  * Plays a take: call `frame` on every simulator frame with the time since the start. Each fixed
  * shot's world anchor is laid out from the pose of the first frame that shot sees.
  */
@@ -356,10 +412,14 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
   const durationSec = durations.reduce((a, b) => a + b, 0);
   const maxDistance = options.maxDistanceM ?? DEFAULT_MAX_DISTANCE_M;
   const minAbove = options.minAboveGroundM ?? MIN_ABOVE_GROUND_M;
-  const anchors = new Map<number, WorldPoint | null>();
+  const anchors = new Map<number, FixedAnchor | null>();
   const maps = take.shots.map((shot) => shotMapping(take, shot, f, options.aircraft));
   const outline = aircraftOutline(take.fit, f, options.aircraft);
-  /** The fixed shots that had the camera behind the aircraft, inside the ring: it went by. */
+  const nears = take.shots.map((shot) => nearPoint(take, shot, options.aircraft));
+  /**
+   * The fixed shots that had the camera behind the aircraft, in their range (it went by), and the
+   * world shots that had the aircraft in their range.
+   */
   const passed = new Set<number>();
   return {
     take,
@@ -388,31 +448,66 @@ export function createRun(take: Take, options: RunOptions = {}): Run {
       if (!anchors.has(index)) anchors.set(index, fixedAnchor(shot, f, pose, maxDistance));
       const u = EASE[shot.ease ?? 'inOut'](Math.min(1, (elapsedSec - startSec) / shotSec));
       const map = maps[index] ?? ((p: Vec3) => fitted(p, f));
-      const raw = shotPosition(shot, u, f, map, pose, anchors.get(index) ?? null);
+      const anchor = anchors.get(index) ?? null;
+      const raw = shotPosition(shot, u, f, map, pose, anchor?.at ?? null);
       if (shot.kind === 'fixed') {
-        if (length3(raw) > maxDistance) {
+        if (length3(raw) > (anchor?.rangeM ?? maxDistance)) {
           // It rolled or flew past the camera, as the shot meant.
           return passed.has(index) ? { kind: 'passed', shot: index } : null;
         }
-        if (insideOutline(raw, outline)) return { kind: 'tooClose', shot: index };
         if (raw[2] < 0) passed.add(index);
       }
-      const ground =
-        shot.kind === 'path' && shot.fromGround === true ? -pose.altitudeAboveGround : 0;
-      const floor = -pose.altitudeAboveGround + minAbove;
-      const position: Vec3 = [raw[0], Math.max(raw[1] + ground, floor), raw[2]];
-      const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
-      if (look.kind === 'direction') {
-        return { kind: 'camera', shot: index, position, pitch: look.pitch, heading: look.heading };
+      if (shot.kind === 'world') {
+        if (length3(raw) > shot.rangeM) {
+          return { kind: passed.has(index) ? 'passed' : 'outOfRange', shot: index };
+        }
+        passed.add(index);
       }
-      const t = map(look.point);
-      const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
-      return {
-        kind: 'camera',
-        shot: index,
-        position,
-        ...lookAt(position, [t[0], t[1] + ground, t[2] + lead]),
-      };
+      if (
+        (shot.kind === 'fixed' || shot.kind === 'world') &&
+        insideOutline(levelToBody(pose, raw), outline)
+      ) {
+        return { kind: 'tooClose', shot: index };
+      }
+      const fromGround = shot.kind === 'path' && shot.fromGround === true;
+      const ground = fromGround ? -pose.altitudeAboveGround : 0;
+      // The ground is only known under the aircraft: a world camera is where its take says.
+      const floor = shot.kind === 'world' ? -Infinity : -pose.altitudeAboveGround + minAbove;
+      const level = isLevel(shot);
+      // A level path near an engine keeps its offset from where the bank and pitch put that engine.
+      const near = level && !fromGround ? nears[index] : null;
+      let camera = raw;
+      if (near) {
+        const from = near.flown;
+        const moved = bodyToLevel(pose, from);
+        camera = [
+          raw[0] + moved[0] - from[0],
+          raw[1] + moved[1] - from[1],
+          raw[2] + moved[2] - from[2],
+        ];
+      }
+      const position: Vec3 = [camera[0], Math.max(camera[1] + ground, floor), camera[2]];
+      const look = shot.look ?? { kind: 'target', point: [0, 0, 0] };
+      let aim: { readonly pitch: number; readonly heading: number };
+      if (look.kind === 'direction') {
+        const { pitch, heading } = look;
+        aim = { pitch, heading: shot.kind === 'world' ? wrap180(heading - pose.heading) : heading };
+      } else {
+        const fit = map(look.point);
+        // A point of the aircraft pitches and banks with it; a height from the ground does not.
+        const t = level && !fromGround ? bodyToLevel(pose, fit) : fit;
+        const lead = (look.leadSec ?? 0) * pose.groundSpeedKt * KT;
+        aim = lookAt(position, [t[0], t[1] + ground, t[2] + lead]);
+      }
+      // The simulator reads the camera in the aircraft's own axes, so a level one is turned into them.
+      return level
+        ? {
+            kind: 'camera',
+            shot: index,
+            position: levelToBody(pose, position),
+            ...levelAttitude(pose, aim.pitch, aim.heading),
+          }
+        : { kind: 'camera', shot: index, position, ...aim, bank: 0 };
     },
   };
 }

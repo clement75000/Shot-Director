@@ -7,11 +7,38 @@ workflow publishes the section whose heading matches the tag.
 
 ### Added
 
+- Take format v6: an orbit or a path can ask for `level`, a straight horizon while the aircraft
+  pitches and banks, and a `world` shot puts a camera at a place in the world, with a range of its
+  own. Version 5 files read as they are; takes saved or shared from this version need it to be read.
+- Airport spots: cameras beside the runways of the airport around you, at the threshold, the touchdown
+  and the departure end of each. They are found by themselves and play while you are within 400 m.
+- Shape has a Camera choice: Rides with the aircraft, as before, or Stays level, with a straight
+  horizon.
 - The landing gear is a point of interest (take format v5: `gearNose`, `gearLeft`, `gearRight`), so a
   shot near a wheel finds it on any aircraft: from the files of MSFS 2020's own aircraft, estimated
   for others. Version 4 files read as they are; takes shared from this version need it to be read.
+- The package carries its takes as files, in `takes`: the built-in ones and the packs, for other apps
+  such as Sim Pilot to list.
 - Shape has a Gear template: low behind the main gear, closing in on the wheels. The Nose gear and
   Main gear takes now follow the flown aircraft's wheels.
+- Keep it detailed (Settings, on by default): imported takes whose camera goes past the LOD ring play
+  closer in, so the simulator keeps drawing the full aircraft. On the A32NX its simpler model shows a
+  gear door open. For a wide shot, press Closer on the take: it plays at its full distance on that
+  aircraft.
+
+### Changed
+
+- The LOD ring follows the aircraft's size until you set one: twice the wingspan, at least 45 m.
+
+### Fixed
+
+- A fixed camera placed past the aircraft's LOD ring now plays, and Shape warns about it. It used to
+  end at once, such as the pack's Threshold on an A320, or start closer than the take asked.
+- The ground shakes about half as much in shots from a camera that stays put, such as Taxi roadside and airport
+  spots: the camera is now placed for where the aircraft will be on the next frame.
+- Fixed cameras such as Taxi roadside keep a straight horizon when the aircraft is nose up or banked.
+- Walk-around stays at eye height around a parked tailwheel aircraft, instead of going under the
+  ground behind it.
 
 ## [0.1.1] - 2026-12-20
 

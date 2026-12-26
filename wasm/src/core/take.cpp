@@ -4,12 +4,18 @@
 #include <cmath>
 #include <cstdio>
 
+#include "evaluator.h"
+
 namespace sd {
 
 namespace {
 
-// Limits of format version 5 (packages/take-format/src/schema.ts, LIMITS).
+// Limits of format version 6 (packages/take-format/src/schema.ts, LIMITS).
 constexpr double kMaxCoordinateM = 2000;
+constexpr double kWorldRangeMinM = 20;
+constexpr double kWorldRangeMaxM = 1000;
+constexpr double kWorldAltitudeMinM = -500;
+constexpr double kWorldAltitudeMaxM = 30000;
 constexpr double kShotMinSec = 0.5;
 constexpr size_t kMaxAircraft = 16;
 constexpr size_t kMaxAircraftLength = 32;
@@ -43,6 +49,12 @@ struct Reader {
         if (!v->isBool()) return fail(where + "." + key, "not a boolean");
         out = v->asBool();
         return true;
+    }
+
+    /** `level`: absent, or true (schema.ts, levelSchema). */
+    bool level(const JsonValue& obj, bool& out, const std::string& where) {
+        if (!boolean(obj, "level", out, where)) return false;
+        return !obj.get("level") || out ? true : fail(where + ".level", "true, or absent");
     }
 
     bool vec3(const JsonValue* v, Vec3& out, const std::string& where) {
@@ -136,7 +148,7 @@ struct Reader {
             return number(v, "radius", 0, kMaxCoordinateM, out.radius, where) &&
                    number(v, "height", -kMaxCoordinateM, kMaxCoordinateM, out.height, where) &&
                    number(v, "fromDeg", -1080, 1080, out.fromDeg, where) &&
-                   number(v, "toDeg", -1080, 1080, out.toDeg, where);
+                   number(v, "toDeg", -1080, 1080, out.toDeg, where) && level(v, out.level, where);
         }
         if (k == "path") {
             out.kind = ShotKind::Path;
@@ -153,7 +165,7 @@ struct Reader {
                 out.near = near->isString() ? pointIndex(near->asString()) : -1;
                 if (out.near < 0) return fail(where + ".near", "unknown point");
             }
-            return boolean(v, "fromGround", out.fromGround, where);
+            return boolean(v, "fromGround", out.fromGround, where) && level(v, out.level, where);
         }
         if (k == "fixed") {
             out.kind = ShotKind::Fixed;
@@ -168,6 +180,16 @@ struct Reader {
                    number(*a, "aheadSec", 0, 120, out.anchor.aheadSec, w, false) &&
                    number(*a, "side", -kMaxCoordinateM, kMaxCoordinateM, out.anchor.side, w) &&
                    number(*a, "up", -kMaxCoordinateM, kMaxCoordinateM, out.anchor.up, w);
+        }
+        if (k == "world") {
+            out.kind = ShotKind::World;
+            const JsonValue* at = v.get("at");
+            if (!at || !at->isObject()) return fail(where + ".at", "missing");
+            const std::string w = where + ".at";
+            return number(*at, "latitude", -90, 90, out.at.latitude, w) &&
+                   number(*at, "longitude", -180, 180, out.at.longitude, w) &&
+                   number(*at, "altitude", kWorldAltitudeMinM, kWorldAltitudeMaxM, out.at.altitude, w) &&
+                   number(v, "rangeM", kWorldRangeMinM, kWorldRangeMaxM, out.rangeM, where);
         }
         return fail(where + ".kind", "unknown");
     }
@@ -208,7 +230,9 @@ bool parseTake(const JsonValue& value, Take& out, std::string& error) {
     // Version 1 is read as the panel migrates it (document.ts): external apps may still send it.
     const JsonValue* version = value.get("version");
     const double v = version ? version->asNumber() : 0;
-    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0 && v != 5.0) return r.fail("take.version", "unsupported version");
+    if (v != 1.0 && v != 2.0 && v != 3.0 && v != 4.0 && v != 5.0 && v != 6.0) {
+        return r.fail("take.version", "unsupported version");
+    }
     const JsonValue* id = value.get("id");
     if (!id || !validId(id->asString())) return r.fail("take.id", "invalid");
     const JsonValue* title = value.get("title");
@@ -314,7 +338,8 @@ std::string aircraftModel(const std::string& raw) {
     return aircraftModel(code);
 }
 
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model) {
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model,
+                         const WorldPoint* position) {
     const When& w = take.when;
     if (!w.aircraft.empty()) {
         const std::string flown = aircraftModel(model);
@@ -335,6 +360,15 @@ std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, 
     }
     if (w.hasMaxGroundSpeed && groundSpeedKt > w.maxGroundSpeedKt) {
         return (w.onGround == 1 && w.maxGroundSpeedKt <= 2) ? "Stopped only." : "Taxi speed only.";
+    }
+    if (position && !take.shots.empty() && take.shots[0].kind == ShotKind::World) {
+        const double metres = distanceBetween(*position, take.shots[0].at);
+        if (metres > take.shots[0].rangeM) {
+            const bool near = metres < 999.5;
+            std::snprintf(buf, sizeof buf, near ? "Too far: %.0f m from the camera." : "Too far: %.1f km from the camera.",
+                          near ? metres : metres / 1000);
+            return buf;
+        }
     }
     return "";
 }

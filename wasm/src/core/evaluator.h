@@ -11,8 +11,8 @@ namespace sd {
 
 constexpr double kMinAboveGroundM = 1.5;
 constexpr double kDefaultMaxDistanceM = 55.0;
-// A fixed camera starts within this share of the LOD ring (evaluator.ts, FIXED_START_OF_RING).
-constexpr double kFixedStartOfRing = 0.9;
+// A fixed camera starts within this share of its range (evaluator.ts, FIXED_START_OF_RANGE).
+constexpr double kFixedStartOfRange = 0.9;
 // The aircraft's outline, which a fixed camera may not enter (evaluator.ts, OUTLINE_MARGIN_M…).
 constexpr double kOutlineMarginM = 1.0;
 constexpr double kOutlineHeightOfLength = 0.2;
@@ -35,12 +35,8 @@ struct Pose {
     double altitudeAboveGround = 0;  // metres
     double heading = 0;    // degrees true
     double groundSpeedKt = 0;
-};
-
-struct WorldPoint {
-    double latitude = 0;
-    double longitude = 0;
-    double altitude = 0;
+    double pitch = 0;      // degrees, nose up
+    double bank = 0;       // degrees, right wing down
 };
 
 /** The shape of the aircraft flown now, as far as it is known (the module measures it). */
@@ -78,13 +74,16 @@ struct RunOptions {
 };
 
 struct Frame {
-    // TooClose: a fixed camera the aircraft reaches (6DOF has no collision); the take ends there.
-    // Passed: a fixed camera the aircraft has gone past, out at the LOD ring: the shot is over.
-    enum class Kind { None, Camera, View, TooClose, Passed };
+    // TooClose: a fixed or world camera the aircraft reaches (6DOF has no collision); the take ends.
+    // Passed: a fixed camera the aircraft has gone past and out of its range, or a world
+    // camera whose range it has left: the shot is over.
+    // OutOfRange: a world camera that starts with the aircraft out of its range.
+    enum class Kind { None, Camera, View, TooClose, Passed, OutOfRange };
     Kind kind = Kind::None;
     int shot = -1;
     Vec3 position;  // aircraft frame, from the reference point
-    double pitch = 0;
+    double pitch = 0;  // in the aircraft's own axes, like the position: heading, pitch, then bank
+    double bank = 0;   // right side down: 0 unless the shot keeps its horizon straight
     double heading = 0;
     ViewType viewType = ViewType::Pilot;
     int viewIndex = 0;
@@ -94,13 +93,20 @@ struct Frame {
 double wrap180(double deg);
 WorldPoint toWorld(const Pose& pose, const Vec3& p);
 Vec3 toAircraft(const Pose& pose, const WorldPoint& p);
+Vec3 levelToBody(const Pose& pose, const Vec3& v);
+Vec3 bodyToLevel(const Pose& pose, const Vec3& v);
+/** The attitude, in the aircraft's own axes, of a camera with a straight horizon (geometry.ts). */
+void levelAttitude(const Pose& pose, double levelPitch, double levelHeading, double& pitch, double& bank,
+                   double& heading);
+/** Metres between two places. For short distances: the earth is taken as flat between them. */
+double distanceBetween(const WorldPoint& a, const WorldPoint& b);
 void lookAt(const Vec3& from, const Vec3& to, double& pitch, double& heading);
 Vec3 spline(const std::vector<Vec3>& keys, double u);
 
 FitTransform fitTo(const Fit& fit, bool hasAircraft, const AircraftSize& aircraft);
 /** The flown aircraft's outline: what the module measured, else the take's own aircraft fitted. */
 Outline aircraftOutline(const Fit& fit, const FitTransform& f, bool hasAircraft, const AircraftSize& aircraft);
-/** Whether `p` (aircraft frame) is within the margin of the outline. */
+/** Whether `p` (the aircraft's own axes) is within the margin of the outline. */
 bool insideOutline(const Vec3& p, const Outline& o);
 double shotDurationSec(const Take& take, const Shot& shot, bool hasHold, double holdSec);
 
@@ -125,9 +131,15 @@ private:
     std::vector<double> durations_;
     std::vector<char> anchorSet_;
     std::vector<char> anchorValid_;
-    std::vector<char> passed_;  // the fixed shots that had the camera behind the aircraft, in the ring
+    // The fixed shots that had the camera behind the aircraft, and the world shots that had the
+    // aircraft, in their range.
+    std::vector<char> passed_;
     std::vector<WorldPoint> anchors_;
+    // How far away the aircraft may be from each fixed shot's camera (evaluator.ts, FixedAnchor).
+    std::vector<double> ranges_;
 
+    /** Whether a path is `near` a point of interest that both aircraft have (evaluator.ts, nearPoint). */
+    bool hasNear(const Shot& shot) const;
     /** A key or look target of `shot` on the aircraft flown now (evaluator.ts, shotMapping). */
     Vec3 map(const Shot& shot, const Vec3& p, bool keepY) const;
 };

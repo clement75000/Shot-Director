@@ -4,7 +4,7 @@ import { copyField } from '../clipboard.ts';
 import { KOFI_URL, PROJECT_URL } from '../links.ts';
 import { WORK_FOLDER_PATHS } from '../model/files.ts';
 import { alongLabel } from '../model/measure.ts';
-import { DEFAULT_RING_M, ringLabel, type Rings } from '../model/rings.ts';
+import { autoRing, ringFor, ringLabel, type Rings } from '../model/rings.ts';
 import { BUILT_AT, buildName, describeBuild } from '../model/version.ts';
 import type { KeptProfile, Status } from '../protocol.ts';
 import { setSimInputFocus } from '../sim-input.ts';
@@ -32,7 +32,10 @@ interface Props {
   readonly rings: Rings;
   /** The aircraft flown now, by its ring key; `null` while none is known. */
   readonly ringKey: string | null;
-  readonly onRing: (key: string, m: number) => void;
+  readonly onRing: (key: string, m: number | null) => void;
+  /** Whether takes that go past the ring are played closer in. */
+  readonly keepDetailed: boolean;
+  readonly onKeepDetailed: (on: boolean) => void;
   /** The aircraft flown now, for its length and nose; `null` while none is known. */
   readonly aircraft: Status['aircraft'];
   /** Opens Measure, for this aircraft's length and nose. */
@@ -70,6 +73,8 @@ export function SettingsView({
   rings,
   ringKey,
   onRing,
+  keepDetailed,
+  onKeepDetailed,
   aircraft,
   onMeasure,
   onViews,
@@ -123,6 +128,7 @@ export function SettingsView({
       });
   };
 
+  const autoM = autoRing(aircraft?.wingspanM);
   const others = Object.keys(rings)
     .filter((k) => k !== ringKey)
     .sort();
@@ -157,13 +163,30 @@ export function SettingsView({
           summary={ringKey === null ? 'Waiting for the aircraft' : ringLabel(ringKey)}
         >
           <RingSetting
-            ringM={ringKey === null ? DEFAULT_RING_M : (rings[ringKey] ?? DEFAULT_RING_M)}
+            ringM={ringFor(rings, ringKey, aircraft?.wingspanM)}
+            autoM={autoM}
             aircraft={ringKey === null ? null : ringLabel(ringKey)}
-            hint={`Full detail up to here; fixed cameras let go past it. ${String(DEFAULT_RING_M)} m until set.`}
+            hint={`Full detail up to here; fixed cameras let go past it. Automatic: ${String(autoM)} m.`}
             onChange={(m) => {
               if (ringKey !== null) onRing(ringKey, m);
             }}
           />
+          <SettingRow
+            label="Keep it detailed"
+            hint="Takes that go past the ring play closer in, except the ones you shaped. For one wide shot, press Closer on its row."
+          >
+            <Segmented
+              label="Keep the aircraft detailed"
+              value={keepDetailed ? 'on' : 'off'}
+              options={[
+                { value: 'on', label: 'On' },
+                { value: 'off', label: 'Off' },
+              ]}
+              onChange={(picked) => {
+                onKeepDetailed(picked === 'on');
+              }}
+            />
+          </SettingRow>
           <div class="sd-ring" role="group" aria-label="Length and nose of this aircraft">
             <div class="sd-ring-text">
               <span class="sd-label">Fit</span>
@@ -234,7 +257,7 @@ export function SettingsView({
                       class="sd-btn sd-btn--secondary"
                       aria-label={`Reset the ring for the ${ringLabel(k)}`}
                       onClick={() => {
-                        onRing(k, DEFAULT_RING_M);
+                        onRing(k, null);
                       }}
                     >
                       <ActionIcon kind="reset" />

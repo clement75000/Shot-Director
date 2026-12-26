@@ -217,7 +217,8 @@ export type ActionIconKind =
   | 'refresh'
   | 'reset'
   | 'edit'
-  | 'minus';
+  | 'minus'
+  | 'runway';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -388,6 +389,17 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
       );
     case 'minus':
       return <line x1={4} y1={10} x2={16} y2={10} />;
+    case 'runway':
+      // A runway seen on approach, with its centre line.
+      return (
+        <>
+          <line x1={8} y1={3} x2={3} y2={17} />
+          <line x1={12} y1={3} x2={17} y2={17} />
+          <line x1={10} y1={4} x2={10} y2={6} />
+          <line x1={10} y1={9} x2={10} y2={11.5} />
+          <line x1={10} y1={14.5} x2={10} y2={17} />
+        </>
+      );
     case 'forget':
       // A bin.
       return (

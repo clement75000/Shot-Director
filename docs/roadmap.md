@@ -25,7 +25,7 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Monorepo, CI (lint, typecheck, tests, golden vectors, native C++ tests with sanitizers and
   clang 17), the WASM build, the `dev-build` prerelease, the Release and installer-notify
   workflows.
-- ✅ Take format with migrations (now v5: `fit.noseM`, points of interest, view roles, the gear), `.sdtake` / `.sdpack`, `SD1.` share
+- ✅ Take format with migrations (now v6: `fit.noseM`, points of interest, view roles, the gear, level and world cameras), `.sdtake` / `.sdpack`, `SD1.` share
   codes, 20 built-in takes (CC0).
 - ✅ WASM module: 6DOF moves and the aircraft's own views every frame, Stop gives the view back,
   client data API for external apps. (Picking a view would end the take, but MSFS 2020 ignores
@@ -104,7 +104,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   built-in take is a recipe for any aircraft (Phase 2, "Built-in takes for the aircraft flown").
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
-  is set per aircraft type in Shape (55 m by default), and every take plays with it.
+  is set per aircraft type in Shape (from its wingspan until set), and every take plays with it.
 - ✅ **Shape templates.** Orbit, Flyby, Chase, Reveal, Roadside, Walk-around and Fixed cuts, with
   3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
   Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts
@@ -185,7 +185,12 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
   order, cut or glided, saved as one take that fits any aircraft. Previewed live on the A310
   (views, a stand-in and a take, with a glide), 2026-12-15. A saved sequence opens again in
   Sequence with **Edit**, step by step (2026-12-18); imported ones carry only their shots.
-- ⬜ Triggers, aircraft-rigid and world anchors, airport spots.
+- ✅ **Anchors**: cameras ride with the aircraft, as they always did, or stay level (Shape's Camera choice);
+  a `world` shot stands at a place in the world (format v6, ADR-0008). Checked live in MSFS 2020 on
+  the X Cub and the 747-8, 2026-12-24.
+- ✅ **Airport spots**: cameras beside the runways of the airport around, found and measured by themselves
+  (ADR-0009). Checked live in MSFS 2020 on the 747-8 at Schiphol, Madrid and Aspen, 2026-12-24.
+- ⬜ Triggers.
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
 

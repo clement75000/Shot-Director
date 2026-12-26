@@ -62,6 +62,7 @@ const char* endReasonName(EndReason reason) {
         case EndReason::Error: return "error";
         case EndReason::OutOfRing: return "outOfRing";
         case EndReason::TooClose: return "tooClose";
+        case EndReason::OutOfRange: return "outOfRange";
     }
     return "error";
 }
@@ -205,12 +206,16 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
         end(EndReason::TooClose, true, wallSec, &out);
         return;
     }
+    if (f.kind == Frame::Kind::OutOfRange) {
+        end(EndReason::OutOfRange, true, wallSec, &out);
+        return;
+    }
     if (f.kind == Frame::Kind::Passed) {
         end(EndReason::Finished, true, wallSec, &out);
         return;
     }
     if (f.kind == Frame::Kind::None) {
-        // Before its time is up, only a fixed camera past the LOD ring gives no frame.
+        // Before its time is up, only a fixed camera out of its range gives no frame.
         end(elapsed_ < run_->durationSec() ? EndReason::OutOfRing : EndReason::Finished, true, wallSec, &out);
         return;
     }
@@ -261,7 +266,7 @@ void Director::onFrame(double simTimeSec, double wallSec, const Pose& pose, cons
     c.y = f.position.y - eyepoint_.y;
     c.z = f.position.z - eyepoint_.z;
     c.pitch = std::fmax(-89.0, std::fmin(89.0, f.pitch));
-    c.bank = 0;
+    c.bank = -f.bank;  // the simulator's is positive to the left (spike S13)
     c.heading = std::fmax(-179.99, std::fmin(179.99, f.heading));
     out.push_back(c);
 }

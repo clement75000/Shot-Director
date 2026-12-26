@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "aircraft.h"
+#include "airport.h"
 #include "director.h"
 #include "files.h"
 #include "fit_profiles.h"
@@ -25,6 +26,8 @@ struct AircraftInfo {
     std::string model;  // ATC MODEL: the aircraft type, e.g. A20N
     bool onGround = true;
     double groundSpeedKt = 0;
+    WorldPoint position;   // read with the two above
+    double heading = 0;    // degrees true, read with them too
     double wingspanM = 0;  // 0: the aircraft does not say
     AircraftShape shape;   // estimated (aircraft.h)
     bool hasEyepoint = false;
@@ -77,6 +80,10 @@ public:
 
     const FitProfiles& profiles() const { return profiles_; }
 
+    /** What the `airport` and `ground` commands wait for: the module asks the simulator. */
+    AirportFinder& airports() { return airports_; }
+    GroundProbe& ground() { return ground_; }
+
 private:
     std::string fit(int id, const JsonValue& cmd, const Context& context, bool& statusChanged);
     /** The kept profiles, as the protocol carries them. */
@@ -84,10 +91,14 @@ private:
     std::string exportFile(int id, const JsonValue& cmd);
     std::string inbox(int id);
     std::string listFolder(int id);
+    std::string airport(int id, const Context& context);
+    std::string groundHeights(int id, const JsonValue& cmd, const Context& context);
 
     Director& director_;
     Folder* folder_ = nullptr;
     FitProfiles profiles_;
+    AirportFinder airports_;
+    GroundProbe ground_;
 };
 
 }  // namespace sd

@@ -348,14 +348,18 @@ JsonWriter& JsonWriter::value(const std::string& v) {
 
 JsonWriter& JsonWriter::value(const char* v) { return value(std::string(v)); }
 
-JsonWriter& JsonWriter::value(double v) {
+JsonWriter& JsonWriter::value(double v) { return number(v, 6); }
+
+JsonWriter& JsonWriter::coordinate(double v) { return number(v, 10); }
+
+JsonWriter& JsonWriter::number(double v, int digits) {
     comma();
     if (!std::isfinite(v)) {
         out_ += "null";
         return *this;
     }
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%.6g", v);
+    std::snprintf(buf, sizeof buf, "%.*g", digits, v);
     out_ += buf;
     return *this;
 }

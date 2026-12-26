@@ -10,6 +10,7 @@ shot-director/
 ├── html_ui/icons/toolbar/ICON_TOOLBAR_SHOT_DIRECTOR.svg     toolbar icon (named by `icon=` in the .spb)
 ├── modules/shot-director.wasm                        the module (wasm/build-wasm.sh)
 ├── layout.json, manifest.json                        written by the script
+├── takes/*.sdpack                                    the takes as files, for other apps
 └── LICENSE, THIRD-PARTY-NOTICES.md
 ```
 

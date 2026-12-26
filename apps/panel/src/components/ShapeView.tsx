@@ -32,8 +32,10 @@ interface Props {
   readonly editing: LibraryEntry | null;
   /** This aircraft's LOD ring, and what it is set for (`null` while no aircraft is known). */
   readonly ringM: number;
+  /** The ring this aircraft gets without a setting. */
+  readonly autoRingM: number;
   readonly ringFor: string | null;
-  readonly onRing: (m: number) => void;
+  readonly onRing: (m: number | null) => void;
   readonly onPreview: (take: Take) => void;
   readonly onSave: (take: Take, shape: ShapeRecipe) => void;
   readonly onClose: () => void;
@@ -48,6 +50,12 @@ const TITLE_FIELD_ID = 'sd-shape-title';
 export const LIVE_PREVIEW_DELAY_MS = 400;
 
 const SIDES: readonly Side[] = ['left', 'right'];
+
+type Attachment = 'rides' | 'level';
+const ATTACHMENTS = [
+  { value: 'rides', label: 'Rides with the aircraft' },
+  { value: 'level', label: 'Stays level' },
+] as const satisfies readonly { readonly value: Attachment; readonly label: string }[];
 
 const sameSize = (a: ShapeSize, b: ShapeSize): boolean =>
   a.wingspanM === b.wingspanM && a.lengthM === b.lengthM && a.noseM === b.noseM;
@@ -67,6 +75,7 @@ export function ShapeView({
   status,
   editing,
   ringM,
+  autoRingM,
   ringFor,
   onRing,
   onPreview,
@@ -128,7 +137,11 @@ export function ShapeView({
   const pickTemplate = (id: TemplateId): void => {
     if (id === templateId) return;
     setTemplateId(id);
-    setValues({ ...initialValues(templateById(id), size), side: values.side });
+    setValues({
+      ...initialValues(templateById(id), size),
+      side: values.side,
+      ...(values.level === undefined ? {} : { level: values.level }),
+    });
   };
   const setSide = (side: Side): void => {
     setValues({ ...values, side });
@@ -180,7 +193,7 @@ export function ShapeView({
         </div>
         <p class="sd-muted sd-shape-desc">{template.description}</p>
         <PathPreview trace={trace} size={size} ringM={ringM} />
-        <RingSetting ringM={ringM} aircraft={ringFor} onChange={onRing} />
+        <RingSetting ringM={ringM} autoM={autoRingM} aircraft={ringFor} onChange={onRing} />
         {guards.map((g) => (
           <p key={g.kind} class="sd-note sd-note--warn" role="status">
             <strong>Check: </strong>
@@ -200,6 +213,19 @@ export function ShapeView({
             onChange={setSide}
           />
         </div>
+        {template.canLevel && (
+          <div class="sd-side">
+            <span class="sd-label">Camera</span>
+            <Segmented<Attachment>
+              label="Camera"
+              value={values.level === true ? 'level' : 'rides'}
+              options={ATTACHMENTS}
+              onChange={(picked) => {
+                setValues({ ...values, level: picked === 'level' });
+              }}
+            />
+          </div>
+        )}
         {template.sliders.map((spec) => (
           <Slider
             key={`${templateId}-${spec.id}`}

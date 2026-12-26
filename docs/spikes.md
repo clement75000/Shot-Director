@@ -185,22 +185,140 @@ and the zip contains `modules/shot-director.wasm`.
 
 **Fallback.** Detect the other add-on, warn in the panel, and document it.
 
+## S13: the camera's angles in a bank
+
+**Steps.** Freeze the aircraft nose up and banked. Hold a camera whose level position and aim are
+turned into the aircraft's axes, from behind, the side and the front.
+
+**Pass.** The horizon is straight and the aircraft stays in the middle.
+
+**Fallback.** Level the position only, and document the tilted horizon.
+
+## S14: a camera far from the aircraft
+
+**Steps.** Hold cameras 30 m to 2 km out, then leave one at a world point beside a runway while
+the aircraft passes at 70 and 140 kt.
+
+**Pass.** The camera holds, the aircraft can be made out, and the background stays still.
+
+**Fallback.** A shorter range, or no far cameras.
+
+## S15: airport data in the module
+
+**Steps.** From the module, ask SimConnect for the airports around and the nearest one's tower and
+runways.
+
+**Pass.** The module still loads, and the data matches the airport.
+
+**Fallback.** The panel's own airport listener.
+
+## S16: the ground's height at a runway
+
+**Steps.** Compare the altitude and slope of the airport data with `GROUND ALTITUDE` along runways, read
+under the aircraft. Then read it from a small object put there instead.
+
+**Pass.** The camera's height above the ground is known to about a metre.
+
+**Fallback.** Cameras well above the ground, or no spots.
+
+## S17: the ground shaking in shots from a still camera
+
+**Steps.** Leave a camera beside a runway, facing one way, while an aircraft flies by. Measure how much
+the ground moves in the picture, with the camera placed for the aircraft's last position and for
+predicted ones.
+
+**Pass.** A prediction that clearly lowers the shaking.
+
+**Fallback.** Leave it as it is.
+
 ## Results
 
-| Spike                    | 2020                     | 2024           | Notes                                                                     |
-| ------------------------ | ------------------------ | -------------- | ------------------------------------------------------------------------- |
-| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     | ✓ 2026-12-20   | Gate orbit to the end, Stop, replace; driven over client data             |
-| S2 CommBus               | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Status under a second after opening; Play, Stop and notices within 0.15 s |
-| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Closed, reopened and undocked during Walk-around; Stop from the undocked  |
-| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both       |
-| S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)      |
-| S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007            |
-| S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop           |
-| S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take            |
-| S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim    |
-| S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session      |
-| S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user          |
-| S12 other camera add-ons |                          |                |                                                                           |
+| Spike                    | 2020                     | 2024           | Notes                                                                         |
+| ------------------------ | ------------------------ | -------------- | ----------------------------------------------------------------------------- |
+| S1 6DOF from WASM        | ✓ 2026-12-13 (A32NX)     | ✓ 2026-12-20   | Gate orbit to the end, Stop, replace; driven over client data                 |
+| S2 CommBus               | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Status under a second after opening; Play, Stop and notices within 0.15 s     |
+| S3 panel lifecycle       | ✓ 2026-12-14 (A32NX)     | ✓ 2026-12-20   | Closed, reopened and undocked during Walk-around; Stop from the undocked      |
+| S4 eyepoint / size       | ✓ 2026-12-13 (CT, A32NX) |                | Eyepoint read live; shape estimated; checked by screenshots on both           |
+| S5 FOV                   | ✗ 2026-12-14, 12-18      |                | Nothing changes the zoom during a take: see below. No FOV (ADR-0006)          |
+| S6 camera pose           | ✗ 2026-12-14 (A32NX)     |                | The drone's pose can't be read; the cockpit look can. ADR-0007                |
+| S7 hotkeys               | ✗ 2026-12-13 (A32NX)     |                | No key reaches a take: see below. Kill switch: the panel's Stop               |
+| S8 paste                 | ✓ 2026-12-13 (A32NX)     |                | A code copied with Share pasted into Import and added the take                |
+| S9 CI toolchain          | ✓ 2026-12-14             | ✓ same package | cargo-msfs + clang 17 with `-mcpu=mvp`; the CI module plays in the sim        |
+| S10 `.spb`               | ✓ 2026-12-14             | ✓ 2026-12-20   | Built with SDK 2020; the toolbar button opened the panel all session          |
+| S11 one package          | –                        | ✓ 2026-12-20   | The 2020-built package works in MSFS 2024, confirmed by the user              |
+| S12 other camera add-ons |                          |                |                                                                               |
+| S13 camera angles        | ✓ 2026-12-24 (XCub)      |                | Position and angles are in the aircraft's axes; bank has the other sign       |
+| S14 far cameras          | partly, 2026-12-24       |                | Holds to 2 km; a light aircraft is a dot by 500 m; judder in fast passes      |
+| S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level     |
+| S16 ground height        | ✓ 2026-12-24             |                | Runway altitudes are wrong by up to 52 m; an unseen object reads it. ADR-0009 |
+| S17 ground shaking       | ✓ 2026-12-24 (NXCub)     |                | One frame late; the next step can be known. About half the shaking. ADR-0010  |
+
+**S13 in MSFS 2020, 2026-12-24 (XCub at Amsterdam, frozen 10° nose up in a 25° right bank).** Judged
+on screenshots:
+
+- `SimConnect_CameraSetRelative6DOF` reads the angles in the aircraft's axes, like the position.
+  Sent as given, the horizon leans with the aircraft.
+- Turned into those axes as heading, then pitch, then bank, a level aim gives a straight horizon
+  from behind, the side and the front quarter. The bank argument is positive to the **left**: a
+  right bank is sent negative.
+- Parked on its tailwheel (10° nose up), a camera 12 m behind at 1.7 m above the ground, placed the
+  way `fromGround` paths are now, was **under the runway**. Levelled, it was where it should be.
+
+**S14 in MSFS 2020, 2026-12-24 (XCub, 10.5 m span, 1920 × 1080).**
+
+- The camera holds at every distance tried, 30 m to 2 km.
+- The aircraft can be made out to 100–200 m, is a few pixels at 300 m and a dot by 500 m. A bigger
+  aircraft was not tried.
+- In a pass, the ground near a camera left at a world point jumps from frame to frame: 9 to 12 px
+  RMS (of 1280) with the module's own `fixed` shot, 7 to 12 px from an external client, and 0.01 px
+  with the aircraft still. The simulator ran at about 27 frames a second. The camera is placed
+  from the aircraft's last known position, so uneven frames move it; roadside takes already do this.
+  The jumps were measured on grass close by, with peaks over 40 px: take them as an order of size.
+
+**S15 in MSFS 2020, 2026-12-24.** A module that calls `SimConnect_RequestFacilitiesList_EX1`,
+`SimConnect_AddToFacilityDefinition` and `SimConnect_RequestFacilityData` loads and gets answers:
+
+- At Amsterdam: 310 airports around, in one message, then all six runways with their centre,
+  length, width and slope. At the main menu the list is empty, with `dwOutOf` 0.
+- Runway headings are **true** (Page 15 reads 170°). Displaced thresholds come in metres
+  (`PRIMARY_THRESHOLD`, `SECONDARY_THRESHOLD`).
+- **Towers are no use as cameras.** Of 16 airports, 5 have none (Nice, Seattle and Los Angeles among
+  them, given as 0, 0). The altitude is the ground's, in metres, not the cab's. At the other 11 the
+  nearest threshold is 435 m to 1.8 km away, where S14 shows a dot.
+- Moving the aircraft (`Initial Position`) clears the module's aircraft for about a second: a take
+  sent at once is refused with "Load a flight first."
+
+**S16 in MSFS 2020, 2026-12-24.** The airport data can't place a camera; an object can:
+
+- `SLOPE` is in degrees and rises along the primary heading (Aspen: 1.145°, 49 m over 2,440 m).
+- `ALTITUDE` has no fixed meaning. It is the primary end's at Aspen and the middle's at Courchevel. At
+  Madrid one end's ground is 17 m above it, at one of Seattle's runways 32 to 52 m below. The
+  airport's `START` records repeat it, the same at both ends.
+- `SimConnect_AICreateSimulatedObject` with the stock `VfxSpawner` (an empty model) on the ground, then
+  `GROUND ALTITUDE` from it: within 2 cm of the aircraft's own reading at 5 places in Madrid. 16 objects
+  were made and read in 0.08 s, and gave the same heights (to 0.2 m) with the aircraft 0.5, 3, 8 and
+  15 km away.
+- Where the terrain is not loaded yet, just after the aircraft is moved, the height reads 0.
+
+**S17 in MSFS 2020, 2026-12-24 (NXCub at Saint-Barthélemy, 60 to 80 kt, camera 300 to 480 m away, about 30
+frames a second).**
+
+- A camera sent on one frame is drawn on the next, from the module as from an external client. With one
+  frame of prediction the distant hills stand still, to 0.1 px.
+- The ground close by still jumps, in step with how uneven the frames are. A prediction by the usual step
+  doesn't help: the steps vary by 2 to 4 ms.
+- The simulator's step is the real time between two earlier frames. `Frame` and `PauseFrame` only give
+  the step just made. The best estimate of the next frame's time is the real time of the frame before
+  this one, plus a constant: 1.4 to 1.9 ms off, where the usual step is 2 to 4.4 ms off.
+- The simulator sometimes sends the same frame twice. The first version took that for a pause, and the
+  camera jumped.
+- Five flights without the prediction and five with it, in turn: frame-to-frame jumps of 6.1 px
+  against 2.8 px (80th percentile), and 11.1 against 6.0 px (95th). Every flight with it shook less than
+  every one without. Five more with the merged build, after a restart: 3.2 px and 5.6 px.
+- Real take-offs shake more than the first ones measured (0.5 to 1.8 px RMS sideways with the prediction,
+  0.9 to 2.9 without). Four with the merged build gave 1.2 to 4.7 px: most frames move by 1 or 2 px, and
+  now and then one jumps by 5 to 20 px. The cause is not confirmed; a frame much longer or shorter than
+  expected is the likely one. No take-off without the prediction was flown in that session to compare.
 
 **S7 in MSFS 2020, 2026-12-13 (A32NX, parked).** No key can stop a take:
 

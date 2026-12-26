@@ -10,12 +10,14 @@
 #include <vector>
 
 #include "../src/core/aircraft.h"
+#include "../src/core/airport.h"
 #include "../src/core/controller.h"
 #include "../src/core/director.h"
 #include "../src/core/evaluator.h"
 #include "../src/core/files.h"
 #include "../src/core/fit_profiles.h"
 #include "../src/core/json.h"
+#include "../src/core/motion.h"
 #include "../src/core/take.h"
 
 #ifndef SD_GOLDEN_PATH
@@ -82,6 +84,8 @@ Pose poseOf(const JsonValue& v) {
     p.altitudeAboveGround = v.get("altitudeAboveGround")->asNumber();
     p.heading = v.get("heading")->asNumber();
     p.groundSpeedKt = v.get("groundSpeedKt")->asNumber();
+    if (const JsonValue* pitch = v.get("pitch")) p.pitch = pitch->asNumber();
+    if (const JsonValue* bank = v.get("bank")) p.bank = bank->asNumber();
     return p;
 }
 
@@ -160,6 +164,10 @@ void testGolden() {
                 CHECK(f.kind == Frame::Kind::Passed);
                 continue;
             }
+            if (expected->get("kind")->asString() == "outOfRange") {
+                CHECK(f.kind == Frame::Kind::OutOfRange);
+                continue;
+            }
             if (expected->get("kind")->asString() == "view") {
                 CHECK(f.kind == Frame::Kind::View);
                 const JsonValue* view = expected->get("view");
@@ -173,6 +181,7 @@ void testGolden() {
             CHECK_NEAR(f.position.y, p.y, tol);
             CHECK_NEAR(f.position.z, p.z, tol);
             CHECK_NEAR(f.pitch, expected->get("pitch")->asNumber(), tol);
+            CHECK_NEAR(wrap180(f.bank - expected->get("bank")->asNumber()), 0.0, tol);
             CHECK_NEAR(wrap180(f.heading - expected->get("heading")->asNumber()), 0.0, tol);
         }
     }
@@ -331,7 +340,7 @@ const char* kFixedTake =
     R"("shots":[{"kind":"fixed","durationSec":8,"anchor":{"ahead":0,"side":-40,"up":4,"aboveGround":true}}]})";
 
 void testDirectorOutOfRing() {
-    g_test = "director: a fixed camera past the LOD ring ends the take early";
+    g_test = "director: a fixed camera has the range its take needs, and ends the take past it";
     std::vector<SimCommand> out;
     {
         Director d;  // 40 m out, inside the 55 m ring: plays to its end
@@ -343,12 +352,30 @@ void testDirectorOutOfRing() {
         CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
     }
     {
-        Director d;  // a 30 m ring: ends at once, and the view comes back
+        Director d;  // 40 m out with a 30 m ring: the ring does not end it
         RunOptions options;
         options.maxDistanceM = 30;
         d.play(takeOf(kFixedTake), options, kCockpit, 0);
-        out.clear();
         d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        d.onFrame(8.5, 8.5, kParked, kOurs, out);
+        CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+    }
+    {
+        Director d;  // the aircraft goes away without passing the camera: the view comes back
+        std::string ahead = kFixedTake;
+        ahead.replace(ahead.find("\"ahead\":0"), 9, "\"ahead\":20");
+        d.play(takeOf(ahead.c_str()), RunOptions{}, kCockpit, 0);
+        d.onFrame(0, 0, kParked, kCockpit, out);
+        d.onFrame(1, 1, kParked, kOurs, out);
+        CHECK(d.playing());
+        Pose away = kParked;
+        const WorldPoint w = toWorld(kParked, Vec3{0, 0, -60});
+        away.latitude = w.latitude;
+        away.longitude = w.longitude;
+        out.clear();
+        d.onFrame(2, 2, away, kOurs, out);
         CHECK(!d.playing() && d.lastEnd()->reason == EndReason::OutOfRing);
         CHECK(std::string(endReasonName(EndReason::OutOfRing)) == "outOfRing");
         CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
@@ -754,9 +781,9 @@ void testFormatVersions() {
     noNose.replace(noNose.find(R"("noseM":2.25,)"), std::strlen(R"("noseM":2.25,)"), "");
     CHECK(!parseTake(parse(noNose.c_str()), take, error));
     CHECK(error.find("take.fit.noseM") != std::string::npos);
-    std::string v6 = v2;
-    v6.replace(v6.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":6)");
-    CHECK(!parseTake(parse(v6.c_str()), take, error));
+    std::string v7 = v2;
+    v7.replace(v7.find(R"("version":2)"), std::strlen(R"("version":2)"), R"("version":7)");
+    CHECK(!parseTake(parse(v7.c_str()), take, error));
 
     // Version 3: points of interest.
     const char* v3 =
@@ -1141,7 +1168,404 @@ void testAircraftGear() {
     CHECK(!findGear(other, shape).known);
 }
 
+void testFixedAttitude() {
+    g_test = "evaluator: a fixed camera stays where it was put when the aircraft is nose up or banked";
+    // Level, the aircraft's axes are the level ones.
+    const Vec3 same = levelToBody(kParked, Vec3{3, -2, -30});
+    CHECK(std::abs(same.x - 3) < 1e-9 && std::abs(same.y + 2) < 1e-9 && std::abs(same.z + 30) < 1e-9);
+    // 10 degrees nose up, 30 m behind and 2.5 m under the reference point (a tailwheel aircraft
+    // rolling past a roadside camera): in its own axes the camera is above its belly line.
+    Pose noseUp = kParked;
+    noseUp.pitch = 10;
+    const Vec3 b = levelToBody(noseUp, Vec3{0, -2.5, -30});
+    CHECK(std::abs(b.y - 2.75) < 0.01 && std::abs(b.z + 29.98) < 0.01);
+    // Turned back the way the simulator does (pitch, then bank), it is where it was put.
+    noseUp.bank = 20;
+    const Vec3 v{-14, -3, -40};
+    const Vec3 c = levelToBody(noseUp, v);
+    const double rad = 3.14159265358979323846 / 180;
+    const double t = noseUp.pitch * rad, k = noseUp.bank * rad;
+    const double x1 = c.x * std::cos(k) + c.y * std::sin(k), y1 = -c.x * std::sin(k) + c.y * std::cos(k);
+    const Vec3 back{x1, y1 * std::cos(t) + c.z * std::sin(t), -y1 * std::sin(t) + c.z * std::cos(t)};
+    CHECK(std::abs(back.x - v.x) < 1e-9 && std::abs(back.y - v.y) < 1e-9 && std::abs(back.z - v.z) < 1e-9);
+    const Vec3 same2 = bodyToLevel(noseUp, c);
+    CHECK(std::abs(same2.x - v.x) < 1e-9 && std::abs(same2.y - v.y) < 1e-9 && std::abs(same2.z - v.z) < 1e-9);
+}
+
+void testLevelCamera() {
+    g_test = "a level camera is sent with the bank the simulator needs";
+    // Right wing down 25 degrees, straight and level otherwise: seen from behind, the simulator
+    // needs 25 to the right, which is positive for it (spike S13: it was sent -(-25)).
+    Pose banked = kParked;
+    banked.bank = 25;
+    double pitch = 0, bank = 0, heading = 0;
+    levelAttitude(banked, 0, 0, pitch, bank, heading);
+    CHECK(std::abs(pitch) < 1e-9 && std::abs(heading) < 1e-9 && std::abs(bank + 25) < 1e-9);
+
+    const std::string orbit =
+        R"({"format":"shot-director/take","version":6,"id":"lv","title":"Level","when":{},)"
+        R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},"shots":[{"kind":"orbit",)"
+        R"("durationSec":5,"radius":30,"height":0,"fromDeg":180,"toDeg":180)";
+    std::vector<SimCommand> out;
+    Director level;
+    level.play(takeOf((orbit + R"(,"level":true}]})").c_str()), RunOptions{}, kCockpit, 0);
+    banked.altitudeAboveGround = 500;
+    level.onFrame(0, 0, banked, kCockpit, out);
+    CHECK(countKind(out, SimCommand::Kind::Place6dof) == 1);
+    CHECK(!out.empty() && std::abs(out.back().bank - 25) < 1e-9);
+    out.clear();
+    Director rigid;
+    rigid.play(takeOf((orbit + "}]}").c_str()), RunOptions{}, kCockpit, 0);
+    rigid.onFrame(0, 0, banked, kCockpit, out);
+    CHECK(!out.empty() && out.back().bank == 0);
+
+    Take take;
+    std::string error;
+    CHECK(!parseTake(parse((orbit + R"(,"level":false}]})").c_str()), take, error));
+}
+
+void testWorldCamera() {
+    g_test = "a world camera: its range, and how it ends";
+    const WorldPoint ahead = toWorld(kParked, Vec3{30, 0, 40});
+    char json[512];
+    std::snprintf(json, sizeof json,
+                  R"({"format":"shot-director/take","version":6,"id":"w","title":"World","when":{},)"
+                  R"("fit":{"wingspanM":35.8,"lengthM":37.6,"noseM":17.5,"scaleBy":"none"},"shots":[{"kind":"world",)"
+                  R"("durationSec":20,"at":{"latitude":%.9f,"longitude":%.9f,"altitude":%.3f},"rangeM":100}]})",
+                  ahead.latitude, ahead.longitude, ahead.altitude);
+    const Take take = takeOf(json);
+    CHECK(take.shots.size() == 1 && take.shots[0].kind == ShotKind::World && take.shots[0].rangeM == 100);
+
+    const auto movedBy = [](double z) {
+        const WorldPoint p = toWorld(kParked, Vec3{0, 0, z});
+        Pose pose = kParked;
+        pose.latitude = p.latitude;
+        pose.longitude = p.longitude;
+        return pose;
+    };
+    const auto placeOf = [](const Pose& p) { return WorldPoint{p.latitude, p.longitude, p.altitude}; };
+    const WorldPoint here = placeOf(kParked), back = placeOf(movedBy(-300)), far = placeOf(movedBy(-2400));
+    CHECK(takeMismatch(take, true, 0, "").empty());
+    CHECK(takeMismatch(take, true, 0, "", &here).empty());
+    CHECK(takeMismatch(take, true, 0, "", &back) == "Too far: 341 m from the camera.");
+    CHECK(takeMismatch(take, true, 0, "", &far) == "Too far: 2.4 km from the camera.");
+
+    std::vector<SimCommand> out;
+    Director d;
+    d.play(take, RunOptions{}, kCockpit, 0);
+    d.onFrame(0, 0, kParked, kCockpit, out);
+    CHECK(d.playing());
+    d.onFrame(1, 1, movedBy(100), kOurs, out);  // past the 55 m ring: the range is its own
+    CHECK(d.playing());
+    d.onFrame(2, 2, movedBy(160), kOurs, out);
+    CHECK(!d.playing() && d.lastEnd()->reason == EndReason::Finished);
+
+    Director missed;
+    out.clear();
+    missed.play(take, RunOptions{}, kCockpit, 0);
+    missed.onFrame(0, 0, movedBy(-300), kCockpit, out);
+    CHECK(!missed.playing() && missed.lastEnd()->reason == EndReason::OutOfRange);
+    CHECK(std::string(endReasonName(EndReason::OutOfRange)) == "outOfRange");
+    CHECK(countKind(out, SimCommand::Kind::WriteView) == 1);
+
+    // Across the date line, two places close by are close by.
+    CHECK(std::abs(distanceBetween(WorldPoint{0, 179.9995, 0}, WorldPoint{0, -179.9995, 0}) - 111.19) < 0.1);
+}
+
 }  // namespace
+
+// ---- airport spots
+
+const WorldPoint kSchiphol{52.3, 4.76, 100};
+
+/** A runway `north` metres north of Schiphol's fake reference point, east to west. */
+Runway runwayAt(double northM, double lengthM = 3000) {
+    Runway r;
+    r.latitude = kSchiphol.latitude + northM / 111194.9;
+    r.longitude = kSchiphol.longitude;
+    r.heading = 90;
+    r.lengthM = lengthM;
+    r.widthM = 45;
+    r.primary.name = "09";
+    r.secondary.name = "27";
+    return r;
+}
+
+void testAirportFinder() {
+    g_test = "airport finder";
+    CHECK(runwayName(9, 0) == "09");
+    CHECK(runwayName(18, 2) == "18R");
+    CHECK(runwayName(36, 3) == "36C");
+    CHECK(runwayName(37, 0) == "N" && runwayName(44, 4) == "NWW");
+    CHECK(runwayName(0, 0).empty() && runwayName(99, 1).empty());
+
+    // To the nearest point of the runway: beside it, and past its end.
+    Airport a;
+    a.runways.push_back(runwayAt(500));
+    CHECK_NEAR(distanceToRunways(kSchiphol, a), 500, 0.5);
+    const Pose here{kSchiphol.latitude, kSchiphol.longitude, 0, 0, 0, 0, 0, 0};
+    CHECK_NEAR(distanceToRunways(toWorld(here, Vec3{2000, 0, 500}), a), 500, 1);
+
+    using State = AirportFinder::State;
+    using Ask = AirportFinder::Ask;
+    AirportFinder f;
+    CHECK(f.next(0) == Ask::Nothing);
+    CHECK(f.look(kSchiphol, 0) == State::Pending);
+    CHECK(f.next(0) == Ask::List);
+    CHECK(f.next(0.1) == Ask::Nothing);  // asked once
+    // A helipad next to the aircraft, the big airport further out, and one out of reach.
+    f.listed("EHAM", kSchiphol.latitude + 0.03, kSchiphol.longitude);
+    f.listed("HELI", kSchiphol.latitude + 0.001, kSchiphol.longitude);
+    f.listed("EHLE", kSchiphol.latitude + 0.02, kSchiphol.longitude);
+    f.listed("EHRD", kSchiphol.latitude + 0.2, kSchiphol.longitude);
+    f.listEnd();
+    CHECK(f.look(kSchiphol, 0.2) == State::Pending);
+    CHECK(f.next(0.2) == Ask::Details && f.asked() == "HELI");
+    f.details("Helipad", 0);
+    f.detailsEnd();
+    CHECK(f.next(0.3) == Ask::Details && f.asked() == "EHLE");
+    f.details("Lelystad", 0);
+    f.runway(1, runwayAt(2200));
+    f.detailsEnd();
+    CHECK(f.next(0.4) == Ask::Details && f.asked() == "EHAM");
+    f.details("Schiphol", -3.7);
+    f.runway(10, runwayAt(900));
+    f.runway(11, runwayAt(4000));
+    f.runway(12, runwayAt(100, 0));  // no length: not a runway
+    // The thresholds name their runway, primary end first.
+    f.threshold(11, 450);
+    f.threshold(10, 0);
+    f.threshold(10, 300);
+    f.threshold(11, 5000);
+    f.threshold(99, 100);
+    f.detailsEnd();
+    CHECK(f.next(0.5) == Ask::Nothing);  // the search is over: EHRD is too far
+    CHECK(f.look(kSchiphol, 0.5) == State::Found);
+    // Its runway is the nearest, though its reference point isn't.
+    CHECK(f.airport().icao == "EHAM" && f.airport().name == "Schiphol");
+    CHECK(f.airport().runways.size() == 2);
+    CHECK_NEAR(f.airport().runways[0].primary.thresholdM, 0, 0);
+    CHECK_NEAR(f.airport().runways[0].secondary.thresholdM, 300, 0);
+    CHECK_NEAR(f.airport().runways[1].primary.thresholdM, 450, 0);
+    CHECK_NEAR(f.airport().runways[1].secondary.thresholdM, 1500, 0);  // never past the middle
+
+    // Good for a while and nearby; then it looks again.
+    CHECK(f.look(kSchiphol, 15) == State::Found);
+    const WorldPoint far{kSchiphol.latitude + 0.05, kSchiphol.longitude, 100};
+    CHECK(f.look(far, 15) == State::Pending);
+    CHECK(f.next(15) == Ask::List);
+    f.listEnd();  // nothing around, as at the main menu
+    CHECK(f.next(15.1) == Ask::Nothing);
+    CHECK(f.look(far, 15.1) == State::None);
+    CHECK(f.look(far, 17) == State::None);
+
+    // Late answers from a search that is over change nothing.
+    f.listed("EHAM", kSchiphol.latitude, kSchiphol.longitude);
+    f.runway(10, runwayAt(0));
+    f.detailsEnd();
+    CHECK(f.next(15.2) == Ask::Nothing && f.look(far, 15.2) == State::None);
+
+    // Nothing found is asked again after a moment.
+    CHECK(f.look(far, 19) == State::Pending);
+
+    // No list at all: a failure, asked again after a moment too.
+    f.clear();
+    CHECK(f.look(kSchiphol, 20) == State::Pending);
+    CHECK(f.next(20) == Ask::List);
+    CHECK(f.next(24) == Ask::Nothing && f.look(kSchiphol, 24) == State::Pending);
+    CHECK(f.next(26) == Ask::Nothing && f.look(kSchiphol, 26) == State::Failed);
+    CHECK(f.look(kSchiphol, 30) == State::Pending);
+
+    // An airport that never answers is left out.
+    CHECK(f.next(30) == Ask::List);
+    f.listed("LOST", kSchiphol.latitude, kSchiphol.longitude);
+    f.listed("EHAM", kSchiphol.latitude + 0.03, kSchiphol.longitude);
+    f.listEnd();
+    CHECK(f.next(30) == Ask::Details && f.asked() == "LOST");
+    CHECK(f.next(31) == Ask::Nothing);
+    CHECK(f.next(33) == Ask::Details && f.asked() == "EHAM");
+    f.runway(10, runwayAt(900));
+    f.detailsEnd();
+    CHECK(f.next(33.1) == Ask::Nothing && f.look(kSchiphol, 33.1) == State::Found);
+}
+
+void testGroundProbe() {
+    g_test = "ground probe";
+    GroundProbe g;
+    std::vector<GroundPoint> asked;
+    CHECK(!g.next(0, asked));
+    const std::vector<GroundPoint> points{{52.3, 4.7}, {52.4, 4.8}};
+    CHECK(!g.measure(points, 0));
+    CHECK(g.next(0, asked) && asked.size() == 2);
+    CHECK_NEAR(asked[1].latitude, 52.4, 0);
+    CHECK(!g.next(0.1, asked));  // handed out once
+    const int round = g.round();
+    g.height(round, 1, -3.7);
+    g.height(round, 1, 99);  // the first answer counts
+    g.height(round, 7, 1);
+    CHECK(!g.measure(points, 0.2));
+    g.height(round, 0, 2);
+    CHECK(!g.next(0.2, asked) && g.measure(points, 0.2));
+    CHECK_NEAR(g.heights()[0], 2, 0);
+    CHECK_NEAR(g.heights()[1], -3.7, 0);
+
+    // Other places: a new measurement, which a late answer to the last one doesn't touch.
+    const std::vector<GroundPoint> others{{52.3, 4.7}, {52.4, 4.9}};
+    CHECK(!g.measure(others, 0.3));
+    CHECK(g.next(0.3, asked));
+    g.height(round, 0, 50);
+    g.height(g.round(), 0, 3);
+    CHECK(!g.next(1, asked) && !g.measure(others, 1));
+    // One place never answers: given up on, and unknown.
+    CHECK(!g.next(2.5, asked) && g.measure(others, 2.5));
+    CHECK_NEAR(g.heights()[0], 3, 0);
+    CHECK(std::isnan(g.heights()[1]));
+    // Asked again later, it is measured again.
+    CHECK(!g.measure(others, 10) && g.next(10, asked));
+
+    const int before = g.round();
+    g.clear();
+    CHECK(!g.next(11, asked) && !g.measure(others, 11));
+    g.height(before, 0, 1);
+    CHECK(std::isnan(g.heights()[0]));
+}
+
+void testControllerSpots() {
+    g_test = "controller: airport and ground";
+    Director d;
+    Controller c(d);
+    Context ctx;
+    bool changed = false;
+    const auto send = [&](const std::string& json) { return c.handle(json.c_str(), json.size(), ctx, changed); };
+    const std::string ask = R"({"v":1,"id":1,"op":"airport"})";
+    CHECK(send(ask).find("Load a flight first.") != std::string::npos);
+    CHECK(send(R"({"v":1,"id":2,"op":"ground","points":[[1,2]]})").find("Load a flight first.") != std::string::npos);
+    ctx.simConnected = true;
+    ctx.aircraft.known = true;
+    ctx.aircraft.position = WorldPoint{52.316651234, 4.796381234, 3.2};
+    ctx.aircraft.heading = 266.8;
+
+    CHECK(send(ask) == R"({"id":1,"ok":true,"pending":true})" && !changed);
+    AirportFinder& f = c.airports();
+    CHECK(f.next(0) == AirportFinder::Ask::List);
+    f.listed("EHAM", 52.308, 4.764);
+    f.listEnd();
+    CHECK(f.next(0) == AirportFinder::Ask::Details);
+    f.details("Schiphol", -3.708);
+    Runway r = runwayAt(0);
+    r.latitude = 52.316651234;
+    f.runway(1, r);
+    f.threshold(1, 98);
+    f.detailsEnd();
+    CHECK(f.next(0) == AirportFinder::Ask::Nothing);
+    JsonValue reply = parse(send(ask));
+    const JsonValue* a = reply.get("airport");
+    CHECK(reply.get("ok")->asBool() && !reply.get("pending") && a && a->isObject());
+    CHECK(a->get("icao")->asString() == "EHAM" && a->get("name")->asString() == "Schiphol");
+    CHECK_NEAR(a->get("altitude")->asNumber(), -3.708, 1e-9);
+    const JsonValue& runway = a->get("runways")->items()[0];
+    // A place to a centimetre or so, not to the ten metres six digits give.
+    CHECK_NEAR(runway.get("latitude")->asNumber(), 52.316651234, 1e-7);
+    CHECK_NEAR(runway.get("lengthM")->asNumber(), 3000, 0);
+    CHECK(runway.get("primary")->get("name")->asString() == "09");
+    CHECK_NEAR(runway.get("primary")->get("thresholdM")->asNumber(), 98, 0);
+    CHECK_NEAR(runway.get("secondary")->get("thresholdM")->asNumber(), 0, 0);
+
+    // The status says where the aircraft is, as exactly.
+    const JsonValue status = parse(c.statusJson(ctx));
+    const JsonValue* position = status.get("aircraft")->get("position");
+    CHECK_NEAR(position->get("latitude")->asNumber(), 52.316651234, 1e-7);
+    CHECK_NEAR(position->get("longitude")->asNumber(), 4.796381234, 1e-7);
+    CHECK_NEAR(position->get("altitude")->asNumber(), 3.2, 1e-9);
+    CHECK_NEAR(status.get("aircraft")->get("headingDeg")->asNumber(), 266.8, 1e-9);
+
+    // No airport around.
+    ctx.wallSec = 60;
+    CHECK(send(ask).find("pending") != std::string::npos);
+    CHECK(f.next(60) == AirportFinder::Ask::List);
+    f.listEnd();
+    f.next(60);
+    CHECK(send(ask) == R"({"id":1,"ok":true,"airport":null})");
+
+    const std::string ground = R"({"v":1,"id":3,"op":"ground","points":[[52.3,4.7],[52.4,4.8]]})";
+    CHECK(send(ground) == R"({"id":3,"ok":true,"pending":true})");
+    std::vector<GroundPoint> asked;
+    CHECK(c.ground().next(60, asked) && asked.size() == 2);
+    c.ground().height(c.ground().round(), 0, -3.71);
+    CHECK(!c.ground().next(63, asked));
+    CHECK(send(ground) == R"({"id":3,"ok":true,"ground":[-3.71,null]})");
+    for (const char* bad : {R"([])", R"([[91,0]])", R"([[1]])", R"([["a",2]])", R"(7)"}) {
+        const std::string json = std::string(R"({"v":1,"id":4,"op":"ground","points":)") + bad + "}";
+        CHECK(send(json).find(R"("ok":false)") != std::string::npos);
+    }
+}
+
+void testMotion() {
+    g_test = "motion";
+    // Frames of uneven length; the simulator's step is the real time between two earlier frames.
+    const double real[] = {0.033, 0.026, 0.040, 0.031, 0.036, 0.027, 0.039, 0.033, 0.029, 0.038};
+    // An aircraft flying north-east at 40 m/s, climbing, and turning through north and the date line.
+    const auto at = [](double sec) {
+        Pose p;
+        p.latitude = 10 + sec * 40 / 111195;
+        p.longitude = wrap180(179.9996 + sec * 40 / 111195);
+        p.altitude = 100 + 3 * sec;
+        p.altitudeAboveGround = 90 + 3 * sec;
+        p.heading = std::fmod(350 + 6 * sec, 360);
+        p.pitch = 5 + 2 * sec;
+        p.bank = -10 * sec;
+        return p;
+    };
+    for (const double speed : {1.0, 2.0, 0.5}) {
+        Motion m;
+        std::vector<double> clock{7};
+        for (int i = 0; i < 60; ++i) clock.push_back(clock.back() + real[i % 10]);
+        const auto sim = [&](int i) { return speed * (clock[static_cast<size_t>(i)] - 7); };  // two frames late
+        CHECK_NEAR(m.next().latitude, 0, 0);
+        double worst = 0;
+        double worstUsual = 0;
+        for (int i = 2; i < 58; ++i) {
+            const double now = sim(i - 2);
+            m.add(now, clock[static_cast<size_t>(i)], at(now));
+            if (i == 2) CHECK_NEAR(m.next().latitude, at(now).latitude, 0);  // nothing to go by yet
+            if (i < 20) continue;
+            const double then = sim(i - 1);
+            CHECK_NEAR(m.nextStepSec(), then - now, 1e-9);
+            const Pose p = m.next();
+            const Pose e = at(then);
+            worst = std::fmax(worst, distanceBetween(WorldPoint{p.latitude, p.longitude, p.altitude},
+                                                     WorldPoint{e.latitude, e.longitude, e.altitude}));
+            worstUsual = std::fmax(worstUsual, std::fabs(then - now - speed * 0.0332) * 40);
+            CHECK_NEAR(wrap180(p.heading - e.heading), 0, 1e-6);
+            CHECK(p.heading >= 0 && p.heading < 360);
+            CHECK_NEAR(p.pitch, e.pitch, 1e-6);
+            CHECK_NEAR(p.bank, e.bank, 1e-6);
+            CHECK_NEAR(p.altitudeAboveGround, e.altitudeAboveGround, 1e-6);
+        }
+        CHECK(worst < 0.001);
+        CHECK(worstUsual > 0.1);  // what the usual step would have missed by
+
+        // A frame sent twice (found live) changes nothing.
+        const double last = sim(55);
+        const double ahead = m.next().latitude;
+        CHECK(ahead > at(last).latitude);
+        m.add(last, clock[57] + 0.001, at(last));
+        CHECK_NEAR(m.next().latitude, ahead, 0);
+        // Paused: the frames repeat, and the aircraft stays where it is.
+        m.add(last, clock[57] + 0.2, at(last));
+        CHECK_NEAR(m.next().latitude, at(last).latitude, 0);
+        // Moved away: where it was says nothing.
+        Pose far = at(last);
+        far.latitude += 1;
+        m.add(last + 0.03, clock[57] + 0.23, far);
+        CHECK_NEAR(m.next().latitude, far.latitude, 0);
+        CHECK_NEAR(m.nextStepSec(), 0, 0);
+    }
+    // A clock that jumps: the usual step, not a wild one.
+    Motion m;
+    for (int i = 0; i < 12; ++i) m.add(i * 0.03, i * 0.03 + (i == 10 ? 0.4 : 0), at(i * 0.03));
+    CHECK_NEAR(m.nextStepSec(), 0.03, 1e-6);
+}
 
 int main() {
     testGolden();
@@ -1156,6 +1580,9 @@ int main() {
     testDirectorNotShown();
     testDirectorOutOfRing();
     testDirectorTooClose();
+    testFixedAttitude();
+    testLevelCamera();
+    testWorldCamera();
     testDirectorViews();
     testDirectorModeChange();
     testDirectorReplace();
@@ -1163,6 +1590,10 @@ int main() {
     testFiles();
     testFitProfiles();
     testControllerFit();
+    testAirportFinder();
+    testGroundProbe();
+    testControllerSpots();
+    testMotion();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

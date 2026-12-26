@@ -66,6 +66,8 @@ public:
     JsonWriter& value(const std::string& v);
     JsonWriter& value(const char* v);
     JsonWriter& value(double v);
+    /** For latitudes and longitudes: ten digits, about a centimetre (`value` keeps six, about 10 m). */
+    JsonWriter& coordinate(double v);
     JsonWriter& value(int v);
     JsonWriter& value(bool v);
     JsonWriter& null();
@@ -76,6 +78,7 @@ public:
     }
 
 private:
+    JsonWriter& number(double v, int digits);
     void comma();
     std::string& out_;
     std::vector<bool> first_;  // per open container: no item written yet

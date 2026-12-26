@@ -1,4 +1,4 @@
-// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 5): the
+// A take, as the runtime plays it. Mirrors packages/take-format/src/schema.ts (version 6): the
 // panel validates files with that schema first; parseTake re-checks the limits that matter for
 // safety and refuses anything else it cannot play.
 #pragma once
@@ -16,8 +16,15 @@ struct Vec3 {
     double z = 0.0;
 };
 
+/** A place in the world. */
+struct WorldPoint {
+    double latitude = 0;
+    double longitude = 0;
+    double altitude = 0;  // metres above mean sea level
+};
+
 enum class Ease { Linear, InOut, In, Out };
-enum class ShotKind { Orbit, Path, Fixed, View };
+enum class ShotKind { Orbit, Path, Fixed, World, View };
 enum class LookKind { Target, Direction };
 
 /** `CAMERA VIEW TYPE AND INDEX:0` values (MSFS camera variables). */
@@ -30,7 +37,7 @@ struct Look {
     Vec3 point;          // target, aircraft frame
     double leadSec = 0;  // target
     double pitch = 0;    // direction
-    double heading = 0;  // direction
+    double heading = 0;  // direction: from the aircraft's heading, or true for a world shot
 };
 
 struct Anchor {
@@ -63,6 +70,7 @@ struct Shot {
     double durationSec = 0;
     Ease ease = Ease::InOut;
     Look look;
+    bool level = false;  // orbit and path (version 6): a straight horizon, instead of riding along
     // orbit
     double radius = 0, height = 0, fromDeg = 0, toDeg = 0;
     // path
@@ -71,6 +79,9 @@ struct Shot {
     int near = -1;  // a point of interest (kPointNames), or -1
     // fixed
     Anchor anchor;
+    // world (version 6)
+    WorldPoint at;
+    double rangeM = 0;
     // view
     ViewType viewType = ViewType::Pilot;
     int viewIndex = 0;
@@ -107,14 +118,17 @@ struct Take {
     std::vector<Shot> shots;
 };
 
-/** Reads a take (format `shot-director/take`, versions 1 to 5). On failure, `error` says why. */
+/** Reads a take (format `shot-director/take`, versions 1 to 6). On failure, `error` says why. */
 bool parseTake(const JsonValue& value, Take& out, std::string& error);
 
-/** Why the take does not fit what the aircraft is doing, or empty when it does. */
 /** An aircraft type code from ATC MODEL, translated (`A20N`) or not (`TT:ATCCOM.AC_MODEL_A20N.0.text`). */
 std::string aircraftModel(const std::string& raw);
 
-/** Why a take does not fit this aircraft or what it is doing now (empty when it does). */
-std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model);
+/**
+ * Why a take does not fit this aircraft or what it is doing now (empty when it does). `position` is
+ * where the aircraft is, or null when unknown.
+ */
+std::string takeMismatch(const Take& take, bool onGround, double groundSpeedKt, const std::string& model,
+                         const WorldPoint* position = nullptr);
 
 }  // namespace sd

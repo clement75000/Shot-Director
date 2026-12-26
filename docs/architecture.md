@@ -103,11 +103,21 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   rewrites and stop timeouts.
 - **Camera writes.** `SimConnect_CameraSetRelative6DOF` places the camera relative to the pilot's
   eyepoint, the one `EYEPOINT POSITION` gives (until it is read, the A32NX's). `CAMERA STATE` and `CAMERA VIEW TYPE AND INDEX:0/1` select views.
+- **The next frame.** A camera sent now is drawn one frame later, on an aircraft that has moved on. So
+  `core/motion` works out where the aircraft will be then, and the director places the camera for that
+  (ADR-0010).
 - **View counts.** `CAMERA VIEW TYPE AND INDEX MAX:1…5`, read every second in a definition of
   their own (a simulator without them leaves the shape whole), say how many views of each type the
   aircraft has; the status gives them, and the camera now, for Views' Scan and "Name the view on
   screen". The panel resolves a view's role (`packages/take-format/src/views.ts`) before `play`:
   the module plays the type and index it is given.
+- **Airport spots.** For the panel's Airport spots, the module asks SimConnect for the airports around,
+  then for the runways of the nearest few (`RequestFacilityData`), and keeps the airport whose runway is
+  the nearest: a helipad has none, and a big airport's reference point can be 5 km from its runway. The
+  runways' own altitudes can't be trusted, so it measures the ground at each spot with an object that
+  can't be seen, for a tenth of a second (ADR-0009). `core/airport` keeps track of both, as the
+  answers come later, over several messages. `packages/take-format/src/spots.ts` works out where the
+  spots are and makes their takes.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -121,15 +131,25 @@ live (its ADR-0024):
 - When the player picks a view, the take ends and that view is kept (`viewPicked`). In MSFS 2020
   the view keys do nothing while a take plays (spike S7), so this guards against anything else
   that changes the camera; Stop is the player's way back.
-- A fixed camera is laid out within 90% of the LOD ring: one placed farther comes closer along the
-  aircraft's axis, keeping its distance to the side (with a 45 m ring, Strip side and Taxi
-  roadside started past it on the A32NX and ended at once).
-- When the aircraft has gone past a fixed camera and out to the LOD ring, the shot is over: the
+- A fixed camera stays where its take puts it. Its range is the LOD ring, or more when it starts
+  farther out (it starts within 90% of its range): the ring says how detailed the aircraft looks, and
+  does not stop a take. With a 30 m ring, a roadside camera made on a single started 46 m to the side
+  of the A32NX and used to end at once.
+- The simulator reads the camera's position and angles in the aircraft's own axes, pitch and bank
+  included (spike S13). Orbits and paths ride with the aircraft unless the take asks for `level`.
+  Level, fixed, world and walk-around cameras are worked out level, then turned into those axes every
+  frame, so they keep a straight horizon and stay where they were put behind a nose-up aircraft
+  (ADR-0008). The simulator's bank is positive to the left, so the module sends the evaluator's
+  negated.
+- A world camera plays while the aircraft is within its own range. When the aircraft leaves it, the
+  take ends as `finished`; when it starts outside, `outOfRange`. A take whose first shot is out of
+  range is refused before the camera moves.
+- When the aircraft has gone past a fixed camera and out of its range, the shot is over: the
   take ends as `finished` and the view comes back. A roadside pass at taxi speed often ends this
   way before its time.
-- When a fixed camera loses the aircraft at the LOD ring otherwise (it starts out there, or the
-  aircraft turns away before reaching it), the take ends and the view comes back (`outOfRing`).
-- When the aircraft comes up to a fixed camera (within 1 m of its fuselage, wings or tailplane,
+- When the aircraft leaves a fixed camera's range otherwise (it turns away before reaching it), the
+  take ends and the view comes back (`outOfRing`).
+- When the aircraft comes up to a fixed or world camera (within 1 m of its fuselage, wings or tailplane,
   as boxes), the take ends and the view comes back (`tooClose`). Found live on the A32NX in MSFS
   2020: turning while taxiing brought the roadside camera under the engine.
 - After a camera mode change, the view is written again 300 ms and 900 ms later. It is also
@@ -162,6 +182,8 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 15, "op": "fit", "profiles": [{ "model": "A20N", "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
 { "v": 1, "id": 16, "op": "fit", "forget": true, "model": "C172", "eyepoint": [0, 0.9, -0.3] }
 { "v": 1, "id": 17, "op": "profiles" }
+{ "v": 1, "id": 18, "op": "airport" }
+{ "v": 1, "id": 19, "op": "ground", "points": [[52.31811, 4.79673], [52.31834, 4.7915]] }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -175,6 +197,13 @@ Reply (`SD_REPLY`; CommBus only):
 { "id": 15, "ok": true, "fitsNow": true }
 { "id": 17, "ok": true, "profiles": [{ "model": "A20N", "title": "FlyByWire A320neo",
                                        "eyepoint": [0, 1.33, 15.83], "lengthM": 38, "noseM": 13.6 }] }
+{ "id": 18, "ok": true, "pending": true }
+{ "id": 18, "ok": true, "airport": { "icao": "EHAM", "name": "Schiphol", "altitude": -3.708,
+    "runways": [{ "latitude": 52.317521, "longitude": 4.771579, "heading": 86.797,
+                  "lengthM": 3460.11, "widthM": 45,
+                  "primary": { "name": "09", "thresholdM": 98.07 },
+                  "secondary": { "name": "27", "thresholdM": 0 } }] } }   // null: none within 10 km
+{ "id": 19, "ok": true, "ground": [-3.71, null] }   // null: the simulator gave none
 ```
 
 `export` takes a lowercase file name (`[a-z0-9][a-z0-9-]*`, at most 64, then `.sdtake`,
@@ -191,13 +220,22 @@ it. `forget` with a `model` or `title` and an `eyepoint` drops another aircraft'
 `profiles` lists what is kept, in the same shape, oldest first. `play` with `"measure": true` lets the camera down to 0.2 m above the ground while
 parked (instead of 1.5 m), so the measuring camera reaches a propeller's spinner.
 
+`airport` gives the airport whose runway is the nearest, within 10 km: each runway by its centre, its true
+heading from the primary end to the secondary one, and how far in each landing threshold is. `ground`
+gives the ground's height, in metres above sea level, at 1 to 128 places (latitude, longitude). The
+simulator answers both later: until then the reply is `pending`, and the panel sends the same command
+again.
+
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 
 ```jsonc
 {
   "v": 1, "module": "0.1.0",
   "sim": { "connected": true },
-  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0, "wingspanM": 35.8,
+  "aircraft": { "title": "…", "onGround": true, "groundSpeedKt": 0,
+                "position": { "latitude": 52.3184, "longitude": 4.796, "altitude": -0.6 },
+                "headingDeg": 266.8,   // true
+                "wingspanM": 35.8,
                 "lengthM": 37.59, "noseM": 15.83, "fit": "measured|estimated",
                 "eyeHeightM": 1.33, "engines": [[-5.75, -1.5, 3], [5.75, -1.5, 3]],
                 "gear": { "nose": [0, -2.83, 8.26], "left": [-4.27, -2.92, -3.96],
@@ -207,7 +245,7 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
               "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose|outOfRange" } | null
 }
 ```
 

@@ -837,6 +837,74 @@
           }
         }
       ]
+    },
+    {
+      "format": "shot-director/take",
+      "version": 4,
+      "id": "wheel-to-horizon",
+      "title": "Wheel to horizon",
+      "description": "From low beside the left main wheel, under the wing, the camera curves round the nose and climbs to show the whole aircraft against the horizon.",
+      "author": "clement75000",
+      "license": "CC0-1.0",
+      "tags": [],
+      "when": {
+        "onGround": true,
+        "maxGroundSpeedKt": 1
+      },
+      "fit": {
+        "wingspanM": 11,
+        "lengthM": 8.3,
+        "noseM": 2.4,
+        "scaleBy": "wingspan"
+      },
+      "shots": [
+        {
+          "kind": "path",
+          "durationSec": 13,
+          "fromGround": true,
+          "keys": [
+            [
+              -3.6,
+              0.5,
+              -0.4
+            ],
+            [
+              -5.2,
+              0.7,
+              3.2
+            ],
+            [
+              -3.6,
+              1.3,
+              7.6
+            ],
+            [
+              2,
+              2.4,
+              11
+            ],
+            [
+              9.5,
+              4.2,
+              13
+            ],
+            [
+              17,
+              6.5,
+              14
+            ]
+          ],
+          "look": {
+            "kind": "target",
+            "point": [
+              0,
+              1.6,
+              0
+            ]
+          },
+          "ease": "inOut"
+        }
+      ]
     }
   ]
 }
