@@ -76,7 +76,8 @@ void Director::play(const Take& take, const RunOptions& options, const CameraRea
         end(EndReason::Replaced, false, wallSec, nullptr);
         restore_ = keep;
     } else {
-        restore_ = isOwnCameraState(camera.state) ? camera : kCockpitPilot;
+        // Right after a take, its view is still on its way back (a cue can start then): keep that one.
+        if (pending_.empty()) restore_ = isOwnCameraState(camera.state) ? camera : kCockpitPilot;
         pending_.clear();
     }
     run_ = new Run(take, options);

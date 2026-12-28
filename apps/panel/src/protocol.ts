@@ -16,6 +16,25 @@ export const EVENTS = {
   status: 'SD_STATUS',
 } as const;
 
+/** What a cue can wait for (wasm/src/core/triggers.h). */
+export const TRIGGERS = [
+  'taxi',
+  'takeoffRoll',
+  'rotation',
+  'liftoff',
+  'gearUp',
+  'gearDown',
+  'climb',
+  'descend',
+  'touchdown',
+  'runwayVacated',
+  'parkingBrake',
+] as const;
+export type TriggerId = (typeof TRIGGERS)[number];
+/** `due`: its trigger fired, and its take can't play yet. */
+export const CUE_STATES = ['waiting', 'due', 'fired', 'skipped'] as const;
+export type CueState = (typeof CUE_STATES)[number];
+
 export type Command =
   | { readonly op: 'status' }
   | {
@@ -29,6 +48,19 @@ export type Command =
       readonly measure?: boolean;
     }
   | { readonly op: 'stop' }
+  /** Arms cues, replacing those armed: each starts its take, once, when its trigger fires. */
+  | {
+      readonly op: 'arm';
+      readonly cues: readonly {
+        readonly on: TriggerId;
+        /** `climb` and `descend`: feet above the ground, 100 to 10000. */
+        readonly heightFt?: number;
+        readonly take: Take;
+      }[];
+      readonly holdSec?: number;
+      readonly maxDistanceM?: number;
+    }
+  | { readonly op: 'disarm' }
   /** Writes `text` to the work folder's Exports as `file` (a take id + `.sdtake`/`.sdpack`). */
   | { readonly op: 'export'; readonly file: string; readonly text: string }
   /** Reads the take files in the work folder's Inbox (the panel parses them). */
@@ -210,6 +242,34 @@ export const statusSchema = z.object({
       takeId: z.string(),
       reason: z.enum(END_REASONS),
       message: z.optional(z.string()),
+    }),
+  ),
+  /** The cues armed. Absent with a module from before them. */
+  director: z.optional(
+    z.object({
+      armed: z.boolean(),
+      /** Why the last arming ended: every cue done, stopped by the player, or the flight over. */
+      ended: z.optional(z.enum(['done', 'stopped', 'flightEnded'])),
+      /** Empty unless armed. */
+      cues: z.array(
+        z.object({
+          on: z.enum(TRIGGERS),
+          heightFt: z.optional(z.number()),
+          title: z.string(),
+          state: z.enum(CUE_STATES),
+        }),
+      ),
+      /** The last cue that started its take (`ok`) or was skipped, counted like `last` above. */
+      last: z.nullable(
+        z.object({
+          seq: z.number(),
+          on: z.enum(TRIGGERS),
+          heightFt: z.optional(z.number()),
+          title: z.string(),
+          ok: z.boolean(),
+          error: z.optional(z.string()),
+        }),
+      ),
     }),
   ),
 });

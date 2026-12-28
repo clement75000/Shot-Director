@@ -231,6 +231,27 @@ predicted ones.
 
 **Fallback.** Leave it as it is.
 
+## S18: what the triggers read
+
+**Question.** Do `GEAR HANDLE POSITION`, `BRAKE PARKING POSITION` and `ON ANY RUNWAY` follow the aircraft,
+third-party ones included (the A32NX), and does opening the pause menu send `SimStop`, which disarms?
+
+**Status.** Run on 2026-12-28 in MSFS 2020 at Orlando. With the A32NX:
+
+- `BRAKE PARKING POSITION` stays off. `L:A32NX_PARK_BRAKE_LEVER_POS` follows the brake.
+- `GEAR HANDLE POSITION` follows the gear, not the lever: a Gear up cue fired 12 s late.
+  `L:A32NX_GEAR_HANDLE_POSITION` follows within half a second.
+- `ON ANY RUNWAY` read 1 when the flight loaded on the runway. After a flight and a move back to the same
+  place, it read 0 there and further along the runway. The module works it out from the runways instead.
+
+With the A32NX's own variables, the Parking brake cue fires, and Gear up and Gear down fire 0.6 s after
+the lever is moved. After a landing, Runway vacated fired 3 s after the aircraft crossed the edge, worked out
+from the runways. The pause menu leaves the cues armed. Quitting, a crash, or moving the aircraft over SimConnect
+disarms them.
+
+The TBM 930, a stock aircraft, uses the simulator's own variables: the Parking brake cue fires, and the gear
+cues fire 0.2 s after the lever.
+
 ## Results
 
 | Spike                    | 2020                     | 2024           | Notes                                                                         |
@@ -252,6 +273,7 @@ predicted ones.
 | S15 airport data         | ✓ 2026-12-24             |                | The module loads and reads runways; towers are missing or at ground level     |
 | S16 ground height        | ✓ 2026-12-24             |                | Runway altitudes are wrong by up to 52 m; an unseen object reads it. ADR-0009 |
 | S17 ground shaking       | ✓ 2026-12-24 (NXCub)     |                | One frame late; the next step can be known. About half the shaking. ADR-0010  |
+| S18 trigger readings     | ✓ 2026-12-28             |                | A32NX, TBM 930. The A32NX needs its own variables; the runway is worked out   |
 
 **S13 in MSFS 2020, 2026-12-24 (XCub at Amsterdam, frozen 10° nose up in a 25° right bank).** Judged
 on screenshots:

@@ -22,6 +22,7 @@ import {
   type SequenceRecipe,
   type ShapeRecipe,
 } from '../model/library.ts';
+import { armCommand, cueMessage, savedCues, type Cue } from '../model/cues.ts';
 import { WORK_FOLDER, exportFileName, inboxMessage, readInbox } from '../model/files.ts';
 import {
   closerTake,
@@ -54,6 +55,7 @@ import {
   viewTake,
 } from '../model/views.ts';
 import type { KeyValueStore } from '../storage.ts';
+import { DirectorView } from './DirectorView.tsx';
 import { ExchangeView } from './ExchangeView.tsx';
 import { LibraryBar } from './LibraryBar.tsx';
 import { MeasureView, type MeasureResult } from './MeasureView.tsx';
@@ -97,6 +99,7 @@ type Screen =
   | { readonly kind: 'sequence'; readonly editing: LibraryEntry | null }
   | { readonly kind: 'exchange' }
   | { readonly kind: 'spots' }
+  | { readonly kind: 'director' }
   | { readonly kind: 'pack' };
 
 export function App({ bridge, store, now = Date.now }: Props) {
@@ -107,6 +110,8 @@ export function App({ bridge, store, now = Date.now }: Props) {
   const [rings, setRings] = useState<Rings>({});
   const [keepDetailed, setKeepDetailed] = useState(true);
   const [fullDistance, setFullDistance] = useState<FullDistance>(new Set<string>());
+  const savedCueList = useMemo(() => savedCues(store), [store]);
+  const [cues, setCues] = useState<readonly Cue[]>([]);
   const [viewMaps, setViewMaps] = useState<readonly ViewMap[]>([]);
   const [entries, setEntries] = useState<readonly LibraryEntry[]>(BUILT_IN_ENTRIES);
   const [loaded, setLoaded] = useState(false);
@@ -147,9 +152,11 @@ export function App({ bridge, store, now = Date.now }: Props) {
         // Maps named before the store answered win over the stored ones.
         const storedViews = savedViews.load();
         setViewMaps((current) => mergeViewMaps(storedViews, current));
+        const storedCues = savedCueList.load();
+        setCues((current) => (current.length > 0 ? current : storedCues));
         setLoaded(true);
       }),
-    [store, saved, savedRingList, savedViews],
+    [store, saved, savedRingList, savedViews, savedCueList],
   );
   useEffect(() => {
     if (loaded) saved.save(entries);
@@ -160,6 +167,9 @@ export function App({ bridge, store, now = Date.now }: Props) {
   useEffect(() => {
     if (loaded) savedViews.save(viewMaps);
   }, [savedViews, viewMaps, loaded]);
+  useEffect(() => {
+    if (loaded) savedCueList.save(cues);
+  }, [savedCueList, cues, loaded]);
 
   // The LOD ring of the aircraft flown now: Shape warns past it, fixed cameras let go there, and
   // takes that go past it play closer in.
@@ -177,6 +187,23 @@ export function App({ bridge, store, now = Date.now }: Props) {
     setSeenEnd(last.seq);
     const text = endMessage(last.reason, last.message);
     setNotice(text === null ? null : { text, tone: 'bad' });
+  }
+
+  // Say which cue started or was skipped, once, and not what happened before the panel opened.
+  const director = status?.director;
+  const cueSeq = director ? (director.last?.seq ?? 0) : null;
+  const [seenCue, setSeenCue] = useState<number | null>(cueSeq);
+  if (cueSeq !== null && cueSeq !== seenCue) {
+    setSeenCue(cueSeq);
+    if (seenCue !== null && director?.last)
+      setNotice({ text: cueMessage(director.last), tone: director.last.ok ? 'ok' : 'bad' });
+  }
+  const armed = director?.armed === true;
+  const [wasArmed, setWasArmed] = useState(armed);
+  if (director && armed !== wasArmed) {
+    setWasArmed(armed);
+    if (!armed && director.ended === 'flightEnded')
+      setNotice({ text: 'Disarmed: the flight ended.', tone: 'ok' });
   }
 
   // The built-in takes are recipes: built for the aircraft flown now (its size and engines).
@@ -240,6 +267,27 @@ export function App({ bridge, store, now = Date.now }: Props) {
   };
   const stop = (): void => {
     void bridge.send({ op: 'stop' });
+  };
+  /** The take as its row plays it: closer in when it goes past the ring, unless told otherwise. */
+  const listedTake = (e: LibraryEntry): Take =>
+    (atFullDistance(e) ? undefined : closer.get(e.key)) ?? e.take;
+  const arm = (): void => {
+    setNotice(null);
+    const command = armCommand(
+      cues,
+      entriesForAircraft(listedEntries, status),
+      (e) => takeForPlay(listedTake(e), status, viewMaps),
+      { holdSec, maxDistanceM: ringM },
+    );
+    void bridge.send(command).then((reply) => {
+      if (!reply.ok)
+        setNotice({ text: reply.error ?? 'The cues could not be armed.', tone: 'bad' });
+    });
+  };
+  const disarm = (): void => {
+    void bridge.send({ op: 'disarm' }).then((reply) => {
+      if (!reply.ok) setNotice({ text: reply.error ?? 'Still armed: try again.', tone: 'bad' });
+    });
   };
   const showMeasure = (take: Take): void => {
     setNotice(null);
@@ -407,7 +455,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
 
   return (
     <div class="sd-root">
-      <StatusHeader status={status} silent={silent} />
+      <StatusHeader status={status} silent={silent} onDisarm={disarm} />
       {screen.kind === 'exchange' ? (
         <ExchangeView
           onImport={imported}
@@ -432,6 +480,18 @@ export function App({ bridge, store, now = Date.now }: Props) {
           ringM={ringM}
           startingId={startingId}
           onPlay={playTake}
+          onClose={() => {
+            goTo({ kind: 'library' });
+          }}
+        />
+      ) : screen.kind === 'director' ? (
+        <DirectorView
+          status={silent ? null : status}
+          entries={entriesForAircraft(listedEntries, status)}
+          cues={cues}
+          holdSec={holdSec}
+          onCues={setCues}
+          onArm={arm}
           onClose={() => {
             goTo({ kind: 'library' });
           }}
@@ -553,19 +613,30 @@ export function App({ bridge, store, now = Date.now }: Props) {
             onOnlyPlayable={setOnlyPlayable}
             onHold={setHoldSec}
           />
-          <button
-            type="button"
-            class="sd-btn sd-btn--secondary sd-spots-open"
-            aria-label="Airport spots"
-            onClick={() => {
-              goTo({ kind: 'spots' });
-            }}
-          >
-            <ActionIcon kind="runway" />
-            <span class="sd-spots-open-text">Airport spots</span>
-            <span class="sd-card-summary">Cameras beside the runways</span>
-            <span class="sd-chevron" aria-hidden="true" />
-          </button>
+          <div class="sd-library-tools">
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              title="Cameras beside the runways"
+              onClick={() => {
+                goTo({ kind: 'spots' });
+              }}
+            >
+              <ActionIcon kind="runway" />
+              Airport spots
+            </button>
+            <button
+              type="button"
+              class="sd-btn sd-btn--secondary"
+              title="Takes that start by themselves"
+              onClick={() => {
+                goTo({ kind: 'director' });
+              }}
+            >
+              <ActionIcon kind="director" />
+              Director
+            </button>
+          </div>
           <TakeList
             entries={listedEntries}
             status={status}
@@ -583,7 +654,7 @@ export function App({ bridge, store, now = Date.now }: Props) {
               setSharingKey(e ? e.key : null);
             }}
             onPlay={(e) => {
-              playTake((atFullDistance(e) ? undefined : closer.get(e.key)) ?? e.take);
+              playTake(listedTake(e));
             }}
             onEdit={(e) => {
               goTo(e.sequence ? { kind: 'sequence', editing: e } : { kind: 'shape', editing: e });

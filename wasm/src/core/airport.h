@@ -48,6 +48,9 @@ std::string runwayName(int number, int designator);
 /** Metres from a place to the nearest point of an airport's runways, along the ground. */
 double distanceToRunways(const WorldPoint& from, const Airport& airport);
 
+/** Whether a place is on one of an airport's runways. */
+bool isOnRunway(const WorldPoint& at, const Airport& airport);
+
 /**
  * Finds the airport whose runways are the nearest. The simulator lists the airports around by their
  * reference points, helipads included: the nearest few are read one by one, and the nearest runway wins.
@@ -60,6 +63,7 @@ public:
 
     /** The answer for an aircraft at `at`, or Pending while a search runs (started here if needed). */
     State look(const WorldPoint& at, double wallSec);
+    /** The last one found: it stays while another search runs, or finds nothing. */
     const Airport& airport() const { return found_; }
 
     /** Call every tick: each question is handed out once. Also gives up on answers that never came. */
