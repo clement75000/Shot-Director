@@ -3,7 +3,13 @@
 The market analysis puts making and sharing moves first. The first public release is therefore
 Play + Shape + Share, not Play alone.
 
-_Status as of 2026-12-21._ ✅ done · 🟡 in progress or partly done · ⬜ not started
+_Status as of 2026-12-28._ ✅ done · 🟡 in progress or partly done · ⬜ not started
+
+MSFS 2020 and MSFS 2024 are checked separately, in the **2020** and **2024** columns of each phase:
+✅ checked live · 🟡 partly · ❌ doesn't work there · ⬜ not checked yet · – doesn't apply. A phase's
+status is about the work itself. ⬜ under 2024 means that nobody has recorded that check, not that it
+fails: the package as a whole was confirmed to work there on 2026-12-20 (S11). What came after that
+date, including the module's new calls for airport data, has not been run in 2024.
 
 ## Overview
 
@@ -33,8 +39,9 @@ The code is in place; what is left is running the spikes in the simulators and w
 - ✅ Minimal panel: library (Fits now / All, with reasons), play/stop, hold time, share-code
   import, module and aircraft status; runs in Coherent GT.
 - ✅ Toolbar `.spb` built and packaged (S10).
-- 🟡 Spikes: 10 of 12 recorded for MSFS 2020 in [spikes.md](spikes.md); in MSFS 2024 the same
-  package runs (S11, 2026-12-20), the Camera API spikes are still to run.
+- 🟡 Spikes, recorded in [spikes.md](spikes.md):
+  - MSFS 2020: S1 to S10 are recorded; S12 is postponed.
+  - MSFS 2024: S1 to S3 and S9 to S11 are recorded; S4 to S8 are still to run, S12 is postponed.
 
 | Spike                    | What it checks                                                      | 2020 | 2024 | Note                                                         |
 | ------------------------ | ------------------------------------------------------------------- | ---- | ---- | ------------------------------------------------------------ |
@@ -63,56 +70,75 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 | Picking a view during a take     | ❌     | By hand: End, Insert, F10, Ctrl+1, keypad 8 and the hat do nothing (S7)          |
 | Takes play with the panel closed | ✅     | All of the above ran without the panel open (part of S3)                         |
 
-**Next:** MSFS 2024: S5 and S6 with its Camera API, S7 with its input events. S12
-(ChasePlane or CineCam) is postponed.
+**Next in MSFS 2020:** nothing, apart from S12 (ChasePlane or CineCam), which is postponed.
+
+**Next in MSFS 2024:** S4 and S8 as in 2020, S5 and S6 with its Camera API, S7 with its input
+events. S12 is postponed there too.
 
 ## Phase 1: Play + Shape — 🟡 in progress
 
 - ✅ **Fit.** Takes fit any aircraft axis by axis (wingspan across, length along with the noses
   lined up); the module reads the eyepoint, engines and wingspan and estimates length and nose.
-  Takes can be bound to aircraft types (`when.aircraft`). **Measure** (Settings) finds the nose
-  and tail with Shot Director's own camera and keeps them per aircraft type in the work folder,
-  because the estimate can be metres off (the A32NX's eyepoint sits at its nose, S4). **Points of
-  interest** (format v3): shots can be placed near an engine and find it on any aircraft, with
-  the Engine template in Shape. **Measurements are shared** as `.sdfit` files and `SD1.` codes
-  (Settings → Measured aircraft → Share), and import from a pasted code or the Inbox (checked live
-  in MSFS 2020, 2026-12-14: an imported A20N measurement applied at once to the parked A320neo). **The gear
-  is a point of interest too** (format v5, 2026-12-21): MSFS 2020 returns zeros for contact points, so the
-  wheels of its own aircraft come from their files (28 types, told by wingspan and first engine) and
-  others are estimated. Shape has a Gear template, and Nose gear and Main gear follow the wheels. Checked live in MSFS 2020 the same day, parked, with still cameras aimed at each wheel: exact on the FlyByWire A32NX, the NXCub and the XCub (told apart by its tail wheel); estimated on iniBuilds' A310 and A320neo, within about a metre, with the wheels in frame in every shot. Checked in flight on the A32NX (2026-12-21, autopilot on, 220 kt): exact, and the wheels stay in frame while the gear retracts. Not yet tried in MSFS 2024. Measure was checked
-  live in MSFS 2020, 2026-12-14, on the A32NX (nose 13.6 m, length 38.0 m) and the C172 (spinner
-  tip at 2.8 m; slim tips pass beside the camera, which runs 0.1–0.2 m right of the centreline, so
-  the player stops where the tip is level with it). Measured again on 2026-12-15 (747-8i, CJ4,
-  TBM 930): the nose sits at 0.42 of the length without a propeller in it, so the estimate uses
-  that instead of the eyepoint (it was 7.5 m off on the 747 and 10.6 m on the CJ4). Checked on the
-  787-8, measured afterwards: 1.2 m off, where the eyepoint put it 30.2 m off.
+  Takes can be bound to aircraft types (`when.aircraft`).
+  - **Measure** (Settings) finds the nose and tail with Shot Director's own camera and keeps them
+    per aircraft type in the work folder, because the estimate can be metres off (the A32NX's
+    eyepoint sits at its nose, S4). The estimate puts the nose at 0.42 of the length, without a
+    propeller in it, from the aircraft measured on 2026-12-15 (747-8i, CJ4, TBM 930); the eyepoint
+    was 7.5 m off on the 747 and 10.6 m on the CJ4.
+  - **Measurements are shared** as `.sdfit` files and `SD1.` codes (Settings → Measured aircraft →
+    Share), and import from a pasted code or the Inbox.
+  - **Points of interest** (format v3): shots can be placed near an engine and find it on any
+    aircraft, with the Engine template in Shape.
+  - **The gear is a point of interest too** (format v5, 2026-12-21): Shape has a Gear template, and
+    Nose gear and Main gear follow the wheels. MSFS 2020 returns zeros for contact points, so the
+    wheels of its own aircraft come from their files (28 types, told by wingspan and first engine)
+    and others are estimated.
 - 🟡 **Views by role** (format v4). A view shot can say what it shows (`role`: captain, first
   officer, left/right window, wing and engine, tail, belly) and plays the flown aircraft's own view
-  of it, from a view map, or a still camera standing in. Maps are built in for the aircraft that
-  come with MSFS 2020 (from their `cameras.cfg`: fixed views are numbered in the order of the
-  `FixedOnPlane` cameras, seats in the order of the `Pilot` ones, found live on the A310,
-  2026-12-15), and players name views themselves in **Views** (Settings), by hand or with **Scan**
-  (`CAMERA VIEW TYPE AND INDEX MAX` counts them), and share them as `.sdviews` files and codes.
-  Seats & windows and Exterior cams now play on any aircraft. The simulator gives the type
-  translated when it can (`ATC MODEL` is "Caravan" for the C208), so the built-in maps carry those
-  names too. Checked live in MSFS 2020 on the A310 and the C208 (2026-12-15): the presets play
-  each aircraft's own views, Scan skips the seats the aircraft lacks (the simulator reports one for
-  a frame before showing another, so a view must hold for a second), and stand-ins sit clear of
-  nacelles and wing struts. Not yet tried in MSFS 2024.
+  of it, from a view map, or a still camera standing in. Seats & windows and Exterior cams now play
+  on any aircraft.
+  - Maps are built in for the aircraft that come with MSFS 2020 (from their `cameras.cfg`: fixed
+    views are numbered in the order of the `FixedOnPlane` cameras, seats in the order of the
+    `Pilot` ones). The simulator gives the type translated when it can (`ATC MODEL` is "Caravan"
+    for the C208), so the maps carry those names too.
+  - Players name views themselves in **Views** (Settings), by hand or with **Scan** (`CAMERA VIEW
+TYPE AND INDEX MAX` counts them), and share them as `.sdviews` files and codes.
 - ✅ **Presets for any aircraft.** Walk-around, Engine and Wing view were drawn for the A320 family
-  and rebuilt elsewhere (checked live on the A310 and the C208, 2026-12-15). Since 2026-12-18 every
-  built-in take is a recipe for any aircraft (Phase 2, "Built-in takes for the aircraft flown").
+  and rebuilt elsewhere. Since 2026-12-18 every built-in take is a recipe for any aircraft (Phase 2,
+  "Built-in takes for the aircraft flown").
 - ✅ **Guards.** The Shape preview flags a path past the LOD ring, through the fuselage, or a
   fixed camera that loses the aircraft early. Ground floor applied by the evaluator. The LOD ring
   is set per aircraft type in Shape (from its wingspan until set), and every take plays with it.
 - ✅ **Shape templates.** Orbit, Flyby, Chase, Reveal, Roadside, Walk-around and Fixed cuts, with
   3–4 sliders, top and side vector previews, a live preview in the simulator, Save, Edit, and
-  Remove with Undo. Takes are kept between sessions (DataStorage). Walk-around and Fixed cuts
-  checked live on the A32NX in MSFS 2020, 2026-12-13.
-- 🟡 **Kill switch.** Spike S7 found that no key reaches a take in MSFS 2020: neither a key
-  mapped through SimConnect nor the player's own view keys. Until 2024's input events are tried,
-  the way back is the panel's big Stop (the toolbar button reopens the panel), and Stop through
-  the client data API.
+  Remove with Undo. Takes are kept between sessions (DataStorage).
+- 🟡 **Kill switch.** No key reaches a take in MSFS 2020 (S7): neither a key mapped through
+  SimConnect nor the player's own view keys. The way back there is the panel's big Stop (the
+  toolbar button reopens the panel), and Stop through the client data API. MSFS 2024's input events
+  are still to be tried.
+
+| Check                            | 2020 | 2024 | Note                                                                                      |
+| -------------------------------- | ---- | ---- | ----------------------------------------------------------------------------------------- |
+| Measure                          | ✅   | ⬜   | 2026-12-14: A32NX (nose 13.6 m, length 38.0 m), C172 (spinner tip at 2.8 m)               |
+| Estimated nose                   | ✅   | ⬜   | 787-8, measured afterwards: 1.2 m off, where the eyepoint put it 30.2 m off               |
+| Shared measurements              | ✅   | ⬜   | 2026-12-14: an imported A20N measurement applied at once to the parked A320neo            |
+| Gear, exact wheels, parked       | ✅   | ⬜   | 2026-12-21: FlyByWire A32NX, NXCub, XCub (told apart by its tail wheel)                   |
+| Gear, estimated wheels, parked   | ✅   | ⬜   | 2026-12-21: iniBuilds' A310 and A320neo, within about a metre, wheels in frame every time |
+| Gear in flight                   | ✅   | ⬜   | 2026-12-21: A32NX at 220 kt; the wheels stay in frame while the gear retracts             |
+| Views by role, Scan, stand-ins   | ✅   | ⬜   | 2026-12-15: A310 and C208                                                                 |
+| Built-in view maps               | 🟡   | ⬜   | 2020's own aircraft; numbering found on the A310. None made from 2024's aircraft          |
+| Presets rebuilt for the aircraft | ✅   | ⬜   | 2026-12-15: A310 and C208                                                                 |
+| Automatic LOD ring               | ✅   | ⬜   | Filmed on the CJ4, C172, A310-300 and 747-8; at least 45 m                                |
+| Walk-around and Fixed cuts       | ✅   | ⬜   | 2026-12-13: A32NX                                                                         |
+| A key that stops a take          | ❌   | ⬜   | S7; 2024's input events are the open route                                                |
+
+Found in MSFS 2020 along the way:
+
+- **Measure**: slim tips pass beside the camera, which runs 0.1–0.2 m right of the centreline, so
+  the player stops where the tip is level with it.
+- **Scan** skips the seats the aircraft lacks: the simulator reports one for a frame before showing
+  another, so a view must hold for a second.
+- **Stand-ins** sit clear of nacelles and wing struts.
 
 ## Phase 2: Share → v1.0 — ✅ done
 
@@ -120,9 +146,9 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 - ✅ Format spec written in [take-format.md](take-format.md).
 - ✅ Release workflow publishes the package and notifies the App-Installer repo.
 - ✅ Share-code export in the panel: **Share** on the player's and imported takes shows the code,
-  and **Copy** puts it on the clipboard (checked live in MSFS 2020, 2026-12-13).
+  and **Copy** puts it on the clipboard.
 - ✅ File import/export in the work folder: **Save file** writes a take to `Exports`, **Import
-  Inbox files** reads `Inbox` (checked live in MSFS 2020, 2026-12-13).
+  Inbox files** reads `Inbox`.
 - ✅ **Make a pack** in the panel: the player's and imported takes, with a title, author and
   licence, shared as a code or saved as an `.sdpack`.
 - ✅ A Settings page in the panel: the work folder's path with Copy, what waits in the Inbox, and
@@ -133,20 +159,19 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   another). Nothing in the add-on depends on npm. The steps are in CONTRIBUTING.md, "Releasing".
 - ✅ App-Installer folder tools: on Shot Director's page, **Import file…** copies `.sdtake` /
   `.sdpack` files into the work folder's `Inbox`, and **Open takes folder** opens it
-  (App-Installer#44, checked on MSFS 2020 Steam, 2026-12-13).
+  (App-Installer#44).
 - ✅ **More built-in takes** (42 in all, instead of launch packs: a pack only helps to share, and
   every player already has these): 14 takes made with the Shape templates and a sequence, for the
   departure, light aircraft and air to air (`SHAPED_PRESETS` in take-format). Tests keep every
-  take inside the LOD ring and clear of the fuselage on a Cessna and an A320. All 40 have now
-  played live on the A32NX in MSFS 2020 (2026-12-18): the taxi, takeoff and flight takes on a
-  departure from Athens to FL270, each started by the aircraft's state through the client data
-  API. Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera
-  the aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out. A fixed camera
-  also starts inside the player's LOD ring now, and a pass-by that reaches the ring ends as
-  finished, without a message. All checked live the same day. Strip side was the same shot as
-  Runway edge once fitted, so it became a pull-back (Chase with a negative push-in, which the
-  template now allows), with two more in flight, Pull away and Wide pull-back: zoom-outs made by
-  distance (ADR-0006), also checked live.
+  take inside the LOD ring and clear of the fuselage on a Cessna and an A320. Playing them live in
+  MSFS 2020 (2026-12-18) changed a few:
+  - Taxi roadside went under the engine when the aircraft turned towards it, so a fixed camera the
+    aircraft reaches now ends the take (`tooClose`), and Roadside stands 24 m out.
+  - A fixed camera starts inside the player's LOD ring, and a pass-by that reaches the ring ends as
+    finished, without a message.
+  - Strip side was the same shot as Runway edge once fitted, so it became a pull-back (Chase with a
+    negative push-in, which the template now allows), with two more in flight, Pull away and Wide
+    pull-back: zoom-outs made by distance (ADR-0006).
 - ✅ **Built-in takes for the aircraft flown.** Every built-in take is a recipe, built in the panel
   for the aircraft flown now from its size and engines, and recorded with that size as its fit, so
   it plays as built: no fit clamp (4×) between a Cessna and a 747, and no take bound to the A320
@@ -155,11 +180,7 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
   the wingspan and along the length; Walk-around and Engine come from their templates everywhere,
   finding the aircraft's engines; Wing view keeps clear of the fuselage side and above the near
   nacelle. On the A320 the 26 drawn takes build exactly as drawn (golden vectors unchanged for
-  them). Checked live on the DA62 in flight (2026-12-18): Wing view, Main gear, Fuselage dolly,
-  Gear and belly, Head-on, Tail chase, Wide pull-back, Wingman and Fixed cuts all finished, framed
-  on the twin. Walk-around and Engine, now from their templates on the A32NX too, played live
-  parked at the gate the same day: Engine from the fan back to the wing, Walk-around round the
-  tail and up the other side to the nose gear, both finished.
+  them).
 - ✅ **Page**: the flightsim.to copy (kept with the launch media, outside the repo) covers Shape,
   Measure, views, sequences, sharing and the known limits, with the trailer and the screenshots
   (done 2026-12-20).
@@ -173,6 +194,17 @@ client data API, as Remote Cockpit will drive them, with the panel closed.
 - ✅ **Public release**: 0.1.1 on GitHub, flightsim.to and App-Installer's Stable channel
   (2026-12-20).
 
+| Check                            | 2020 | 2024 | Note                                                                                             |
+| -------------------------------- | ---- | ---- | ------------------------------------------------------------------------------------------------ |
+| Share and Copy a code            | ✅   | ⬜   | 2026-12-13                                                                                       |
+| Save file, Import Inbox files    | ✅   | ⬜   | 2026-12-13                                                                                       |
+| App-Installer folder tools       | ✅   | ⬜   | 2026-12-13, on the Steam edition                                                                 |
+| Built-in takes, parked to cruise | ✅   | ⬜   | 2026-12-18: 40 takes on the A32NX, on a departure from Athens to FL270, started over client data |
+| Fixed-camera endings, pull-backs | ✅   | ⬜   | 2026-12-18                                                                                       |
+| Takes built for a light twin     | ✅   | ⬜   | 2026-12-18, DA62 in flight: 9 takes finished, framed on the twin                                 |
+| Walk-around, Engine by template  | ✅   | ⬜   | 2026-12-18, A32NX at the gate: both finished                                                     |
+| The package loads and plays      | ✅   | ✅   | 2024 confirmed by the user, 2026-12-20 (S11)                                                     |
+
 ## Phase 3: Compose — ⬜
 
 Keyframe editor, timeline, scrub, live record, undo/redo, drafts. Spike S6 found that the free
@@ -182,17 +214,31 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
 ## Phase 4: Direct — 🟡 started
 
 - ✅ **Sequences** (Shape a take → Sequence…): the aircraft's views by role and library takes, in
-  order, cut or glided, saved as one take that fits any aircraft. Previewed live on the A310
-  (views, a stand-in and a take, with a glide), 2026-12-15. A saved sequence opens again in
+  order, cut or glided, saved as one take that fits any aircraft. A saved sequence opens again in
   Sequence with **Edit**, step by step (2026-12-18); imported ones carry only their shots.
 - ✅ **Anchors**: cameras ride with the aircraft, as they always did, or stay level (Shape's Camera choice);
-  a `world` shot stands at a place in the world (format v6, ADR-0008). Checked live in MSFS 2020 on
-  the X Cub and the 747-8, 2026-12-24.
+  a `world` shot stands at a place in the world (format v6, ADR-0008).
 - ✅ **Airport spots**: cameras beside the runways of the airport around, found and measured by themselves
-  (ADR-0009). Checked live in MSFS 2020 on the 747-8 at Schiphol, Madrid and Aspen, 2026-12-24.
+  (ADR-0009).
 - ⬜ Triggers.
+
+| Check                          | 2020 | 2024 | Note                                                                    |
+| ------------------------------ | ---- | ---- | ----------------------------------------------------------------------- |
+| Sequences                      | ✅   | ⬜   | 2026-12-15, A310: views, a stand-in and a take, with a glide            |
+| Level and world cameras        | ✅   | ⬜   | 2026-12-24: X Cub and 747-8                                             |
+| Airport spots                  | ✅   | ⬜   | 2026-12-24, 747-8 at Schiphol, Madrid and Aspen                         |
+| S13 camera angles in a bank    | ✅   | ⬜   | XCub, 2026-12-24                                                        |
+| S14 far cameras                | 🟡   | ⬜   | Holds to 2 km, but a light aircraft is a dot by 500 m                   |
+| S15 airport data in the module | ✅   | ⬜   | Runways are read; towers are no use as cameras                          |
+| S16 ground height at a runway  | ✅   | ⬜   | Read from an unseen object (ADR-0009)                                   |
+| S17 ground shaking             | ✅   | ⬜   | About half the shaking (ADR-0010); 2024 may time its frames differently |
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
 
 - ✅ The module's client data API (`ShotDirector.Command` and `ShotDirector.Status`).
 - ⬜ Import and playback on the Remote Cockpit side.
+
+| Check           | 2020 | 2024 | Note                                                                 |
+| --------------- | ---- | ---- | -------------------------------------------------------------------- |
+| Client data API | ✅   | ⬜   | 2026-12-13: Play, Stop, replace and a refusal, with the panel closed |
+| Remote Cockpit  | ⬜   | ⬜   | Import and playback are not built yet                                |
