@@ -191,8 +191,8 @@ Found in MSFS 2020 along the way:
     showcase** (one flight from the gate to the cruise) and a **quick showcase**.
   - YouTube Shorts, 9:16: a **showcase** and a **tutorial** ("a cinematic camera in 3 clicks").
   - Each comes with thumbnails, a title, a description, tags and subtitles (all done 2026-12-20).
-- ✅ **Public release**: 0.1.1 on GitHub, flightsim.to and App-Installer's Stable channel
-  (2026-12-20).
+- ✅ **Public releases** on GitHub, flightsim.to and App-Installer's Stable channel: 0.1.1
+  (2026-12-20) and 0.2.0 (2026-12-28), with the airport spots and the Director.
 
 | Check                            | 2020 | 2024 | Note                                                                                             |
 | -------------------------------- | ---- | ---- | ------------------------------------------------------------------------------------------------ |
