@@ -218,7 +218,8 @@ export type ActionIconKind =
   | 'reset'
   | 'edit'
   | 'minus'
-  | 'runway';
+  | 'runway'
+  | 'director';
 
 function actionStrokes(kind: ActionIconKind): JSX.Element {
   switch (kind) {
@@ -398,6 +399,16 @@ function actionStrokes(kind: ActionIconKind): JSX.Element {
           <line x1={10} y1={4} x2={10} y2={6} />
           <line x1={10} y1={9} x2={10} y2={11.5} />
           <line x1={10} y1={14.5} x2={10} y2={17} />
+        </>
+      );
+    case 'director':
+      // A clapperboard.
+      return (
+        <>
+          <rect x={2.5} y={8.5} width={15} height={8.5} rx={1} />
+          <polyline points="2.5,8.5 2,5.5 16.5,2.5 17,5.5 2.5,8.5" />
+          <line x1={7} y1={4.5} x2={8.5} y2={7.2} />
+          <line x1={11.5} y1={3.6} x2={13} y2={6.3} />
         </>
       );
     case 'forget':

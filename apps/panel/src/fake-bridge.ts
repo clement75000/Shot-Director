@@ -1,7 +1,21 @@
-import { createRun, fitProfileKey, type Airport, type Take } from '@shot-director/take-format';
+import {
+  createRun,
+  fitProfileKey,
+  takeMismatch,
+  type Airport,
+  type Take,
+} from '@shot-director/take-format';
 import type { Bridge } from './bridge.ts';
 import { aircraftPoints } from './model/shape.ts';
-import type { Command, EndReason, KeptProfile, Reply, Status } from './protocol.ts';
+import type {
+  Command,
+  CueState,
+  EndReason,
+  KeptProfile,
+  Reply,
+  Status,
+  TriggerId,
+} from './protocol.ts';
 
 /**
  * A stand-in for the WASM module, for the browser preview (`pnpm --filter @shot-director/panel
@@ -13,6 +27,8 @@ export interface FakeBridge extends Bridge {
   setConnected(connected: boolean): void;
   /** As if the player picked another view in the simulator. */
   pickView(): void;
+  /** As if the aircraft did what this trigger waits for (at every height, for a climb). */
+  trigger(on: TriggerId): void;
   readonly sent: readonly Command[];
   /** The work folder: `Exports/…` and `Inbox/…` file texts. */
   readonly files: Map<string, string>;
@@ -123,6 +139,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
     camera: COCKPIT,
     playing: null,
     last: null,
+    director: { armed: false, cues: [], last: null },
   };
   /**
    * The camera a take's first frame shows: an aircraft view (an index past the aircraft's last
@@ -223,6 +240,54 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
     publish();
   };
 
+  const play = (command: Pick<Extract<Command, { op: 'play' }>, 'take' | 'holdSec'>): void => {
+    const aircraft = status.aircraft;
+    if (!aircraft) return;
+    if (playing) end('replaced');
+    const run = createRun(command.take, {
+      ...(command.holdSec === undefined ? {} : { holdSec: command.holdSec }),
+      aircraft: {
+        wingspanM: aircraft.wingspanM,
+        ...(aircraft.lengthM ? { lengthM: aircraft.lengthM } : {}),
+        ...(aircraft.noseM === undefined ? {} : { noseM: aircraft.noseM }),
+        points: aircraftPoints(aircraft),
+      },
+    });
+    playing = {
+      take: command.take,
+      startedAt: now(),
+      durationSec: run.durationSec,
+      scale: run.scale,
+    };
+    status = { ...status, camera: cameraFor(command.take, true) };
+    nextCamera = cameraFor(command.take);
+    publish();
+  };
+
+  // The cues armed. A cue that can't play is skipped at once: the real module waits 5 s for it.
+  let armed: Extract<Command, { op: 'arm' }> | null = null;
+  let states: CueState[] = [];
+  let lastCue: NonNullable<Status['director']>['last'] = null;
+  /** Whether a cue started the take playing: Stop then disarms too. */
+  let cueTake = false;
+  const direct = (ended?: 'done' | 'stopped' | 'flightEnded'): void => {
+    if (ended) armed = null;
+    status = {
+      ...status,
+      director: {
+        armed: armed !== null,
+        ...(ended ? { ended } : {}),
+        cues: (armed?.cues ?? []).map((c, i) => ({
+          on: c.on,
+          ...(c.heightFt === undefined ? {} : { heightFt: c.heightFt }),
+          title: c.take.title,
+          state: states[i] ?? 'waiting',
+        })),
+        last: lastCue,
+      },
+    };
+  };
+
   const timer = setInterval(publish, 250);
 
   const reply = (ok: boolean, error?: string): Reply => ({
@@ -245,30 +310,26 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
           if (!status.sim.connected || !status.aircraft) {
             return Promise.resolve(reply(false, 'No aircraft.'));
           }
-          if (playing) end('replaced');
-          const run = createRun(command.take, {
-            ...(command.holdSec === undefined ? {} : { holdSec: command.holdSec }),
-            aircraft: {
-              wingspanM: status.aircraft.wingspanM,
-              ...(status.aircraft.lengthM ? { lengthM: status.aircraft.lengthM } : {}),
-              ...(status.aircraft.noseM === undefined ? {} : { noseM: status.aircraft.noseM }),
-              points: aircraftPoints(status.aircraft),
-            },
-          });
-          playing = {
-            take: command.take,
-            startedAt: now(),
-            durationSec: run.durationSec,
-            scale: run.scale,
-          };
-          status = { ...status, camera: cameraFor(command.take, true) };
-          nextCamera = cameraFor(command.take);
-          publish();
+          cueTake = false;
+          play(command);
           return Promise.resolve(reply(true));
         }
         case 'stop':
-          if (!playing) return Promise.resolve(reply(false, 'Nothing is playing.'));
-          end('stopped');
+          if (!playing && !armed) return Promise.resolve(reply(false, 'Nothing is playing.'));
+          if (armed && (!playing || cueTake)) direct('stopped');
+          if (playing) end('stopped');
+          else publish();
+          return Promise.resolve(reply(true));
+        case 'arm':
+          if (!status.aircraft) return Promise.resolve(reply(false, 'Load a flight first.'));
+          armed = command;
+          states = command.cues.map(() => 'waiting');
+          direct();
+          publish();
+          return Promise.resolve(reply(true));
+        case 'disarm':
+          if (armed) direct('stopped');
+          publish();
           return Promise.resolve(reply(true));
         case 'export': {
           const file = `Exports/${command.file}`;
@@ -360,6 +421,7 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
     },
     setAircraft(aircraft) {
       estimated = aircraft;
+      if (!aircraft && armed) direct('flightEnded');
       status = { ...status, aircraft };
       refit();
       publish();
@@ -372,6 +434,28 @@ export function createFakeBridge(now: () => number = () => Date.now()): FakeBrid
     setAirport(next) {
       airport = next;
       asked.clear();
+    },
+    trigger(on) {
+      const { aircraft } = status;
+      const at = armed?.cues.findIndex((c, i) => c.on === on && states[i] === 'waiting') ?? -1;
+      const cue = armed?.cues[at];
+      if (!armed || !cue || !aircraft) return;
+      const error = takeMismatch(cue.take, aircraft);
+      states[at] = error === null ? 'fired' : 'skipped';
+      lastCue = {
+        seq: (lastCue?.seq ?? 0) + 1,
+        on,
+        ...(cue.heightFt === undefined ? {} : { heightFt: cue.heightFt }),
+        title: cue.take.title,
+        ok: error === null,
+        ...(error === null ? {} : { error }),
+      };
+      const { holdSec } = armed;
+      direct(states.includes('waiting') ? undefined : 'done');
+      if (error === null) {
+        cueTake = true;
+        play({ take: cue.take, ...(holdSec === undefined ? {} : { holdSec }) });
+      } else publish();
     },
     pickView() {
       end('viewPicked');

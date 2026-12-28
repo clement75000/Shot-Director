@@ -636,17 +636,57 @@ input:focus-visible {
   display: inline-flex;
 }
 
-/* ---- airport spots */
-.sd-spots-open {
+/* ---- the library's other ways to film: Airport spots, Director */
+.sd-library-tools {
+  display: flex;
   flex: 0 0 auto;
-  width: 100%;
   margin-bottom: var(--sd-space-2);
-  text-align: left;
 }
-.sd-spots-open-text {
-  flex: 1 1 auto;
+.sd-library-tools .sd-btn {
+  flex: 1 1 0px;
+  min-width: 0;
   white-space: nowrap;
 }
+.sd-library-tools .sd-btn + .sd-btn {
+  margin-left: var(--sd-space-2);
+}
+
+/* ---- director */
+.sd-armed {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+  padding-left: var(--sd-space-2);
+}
+.sd-armed-pill {
+  height: 24px;
+  margin-right: var(--sd-space-2);
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--sd-stop);
+  color: var(--sd-stop-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.sd-director-note {
+  margin: 0 0 var(--sd-space-3);
+}
+/* Always in sight, under the list that scrolls. */
+.sd-director-arm {
+  flex: 0 0 auto;
+  margin-top: var(--sd-space-2);
+}
+.sd-director-arm .sd-take-reason {
+  margin: 0 0 var(--sd-space-1);
+}
+.sd-director-arm .sd-btn {
+  width: 100%;
+}
+
+/* ---- airport spots */
 .sd-spots-airport {
   display: flex;
   align-items: center;
