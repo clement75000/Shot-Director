@@ -85,6 +85,18 @@ function Controls() {
         bridge.setAirport(FAKE_AIRPORT);
       },
     ],
+    [
+      'Cue: gear up',
+      () => {
+        bridge.trigger('gearUp');
+      },
+    ],
+    [
+      'Cue: 1,000 ft',
+      () => {
+        bridge.trigger('climb');
+      },
+    ],
     // The work folder (Settings, Import Inbox files): what a player would drop in Inbox.
     [
       'Inbox: add a take',

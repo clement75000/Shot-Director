@@ -28,10 +28,11 @@ nothing should need a manual.
   set the zoom (spike S5, ADR-0006).
 - **Sequence** (Phase 4): takes and views in order, joined by cuts or blends, each with a hold
   time.
-- **Director** (Phase 4): a sequence armed on flight events such as rotation, gear up, passing an
-  AGL height, touchdown, vacating the runway or parking brake set. Off by default, and one kill
-  key always gives the view back. Unlike Remote Cockpit, which is used while flying, here the
-  player is filming, so armed triggers are an opt-in feature.
+- **Director** (Phase 4): a list of cues, each a take or sequence started by a flight event: rolling,
+  rotation, lift-off, gear up or down, a height above the ground, touchdown, vacating the runway or the
+  parking brake set. Off by default, and Stop always gives the view back and disarms. Unlike Remote
+  Cockpit, which is used while flying, here the player is filming, so armed cues are an opt-in feature
+  (ADR-0011).
 - **Aircraft fit**: each take records the size of the aircraft it was made on and where its nose
   is. On another aircraft it fits axis by axis: across by wingspan, along by length with the
   noses lined up (0.1–4×). The module estimates the flown aircraft's shape from SimVars. The player can measure the nose and tail

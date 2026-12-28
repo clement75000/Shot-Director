@@ -22,6 +22,7 @@ add_library(sd_core STATIC
   src/core/files.cpp
   src/core/motion.cpp
   src/core/fit_profiles.cpp
+  src/core/triggers.cpp
 )
 target_include_directories(sd_core PUBLIC src/core)
 

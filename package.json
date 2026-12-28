@@ -1,6 +1,6 @@
 {
   "name": "shot-director",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "GPL-3.0-only",
   "private": true,
   "description": "Create, play and share camera moves in Microsoft Flight Simulator 2020 and 2024, from the in-game toolbar.",
@@ -35,13 +35,13 @@
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
     "fflate": "0.8.4",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "husky": "9.1.7",
-    "lint-staged": "17.7.0",
+    "lint-staged": "17.7.1",
     "prettier": "3.10.3",
-    "turbo": "2.11.15",
+    "turbo": "2.11.17",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0",
+    "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
   },
   "lint-staged": {

@@ -118,6 +118,12 @@ Any change to the evaluator therefore has to land in both places, or CI fails. (
   can't be seen, for a tenth of a second (ADR-0009). `core/airport` keeps track of both, as the
   answers come later, over several messages. `packages/take-format/src/spots.ts` works out where the
   spots are and makes their takes.
+- **Cues.** While cues are armed, the frame is read on every simulator frame, with the gear handle and the
+  parking brake in a definition of their own. FlyByWire's A32NX has its own variables for these two, which
+  are read instead once they have moved. Whether the aircraft is on a runway comes from its place on the
+  nearest airport's runways (`core/airport`), looked up only for a Runway vacated cue (spike S18).
+  `core/triggers` turns the readings into events, and the controller starts the cue's take (ADR-0011).
+  With no take playing, the status then goes out every 250 ms at most.
 - **Commands.** Commands come in on the CommBus (`SD_CMD`) or through the client data area
   `ShotDirector.Command`. Replies go out on `SD_REPLY`. Status goes out on `SD_STATUS` and in
   `ShotDirector.Status`: every 250 ms while playing, every second otherwise, and at once on a
@@ -184,6 +190,10 @@ Commands (`SD_CMD`, or written to `ShotDirector.Command`):
 { "v": 1, "id": 17, "op": "profiles" }
 { "v": 1, "id": 18, "op": "airport" }
 { "v": 1, "id": 19, "op": "ground", "points": [[52.31811, 4.79673], [52.31834, 4.7915]] }
+{ "v": 1, "id": 20, "op": "arm", "holdSec": 6, "maxDistanceM": 70,
+  "cues": [{ "on": "gearUp", "take": { /* a take */ } },
+           { "on": "climb", "heightFt": 1000, "take": { /* a take */ } }] }
+{ "v": 1, "id": 21, "op": "disarm" }
 ```
 
 Reply (`SD_REPLY`; CommBus only):
@@ -226,6 +236,25 @@ gives the ground's height, in metres above sea level, at 1 to 128 places (latitu
 simulator answers both later: until then the reply is `pending`, and the panel sends the same command
 again.
 
+`arm` takes 1 to 16 cues and replaces those armed. Each starts its take once, cutting in on the one that
+plays. A first reading only says where things stand: a gear already up is not an event.
+
+| `on`                 | Fires when                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `taxi`               | on the ground, the speed rises through 5 kt                                                  |
+| `takeoffRoll`        | on the ground, the speed rises through 40 kt                                                 |
+| `rotation`           | above 40 kt on the ground, the pitch is 3° over its lowest in the roll; or at lift-off       |
+| `liftoff`            | airborne for 0.3 s                                                                           |
+| `gearUp`, `gearDown` | the gear handle moves, in flight                                                             |
+| `climb`, `descend`   | the height above the ground goes through `heightFt` (100 to 10000), up or down               |
+| `touchdown`          | on the ground after 2 s or more in the air                                                   |
+| `runwayVacated`      | off the runway for 2 s, on the ground, after landing on it or rolling at 40 kt or more there |
+| `parkingBrake`       | the parking brake is set, on the ground                                                      |
+
+A cue whose take can't play yet is `due`, for up to 5 s, then `skipped`. When two fire on one frame, the
+first listed plays and the other is skipped. The cues are disarmed by `disarm`, by `stop` (unless the take
+playing was started with `play`), at the end of the flight, and once none is left.
+
 Status (`SD_STATUS`, and `ShotDirector.Status`):
 
 ```jsonc
@@ -245,7 +274,11 @@ Status (`SD_STATUS`, and `ShotDirector.Status`):
   "camera": { "state": 2, "view": "pilot|instrument|quickview|externalQuickview|fixed" | null,
               "index": 1 },   // view: null for our camera or the drone
   "playing": { "takeId": "…", "title": "…", "elapsedSec": 3.2, "durationSec": 20, "scale": 1 } | null,
-  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose|outOfRange" } | null
+  "last": { "seq": 3, "takeId": "…", "reason": "finished|stopped|viewPicked|notShown|replaced|error|outOfRing|tooClose|outOfRange" } | null,
+  "director": { "armed": true, "ended": "done|stopped|flightEnded",   // ended: once disarmed
+                "cues": [{ "on": "climb", "heightFt": 1000, "title": "…",
+                           "state": "waiting|due|fired|skipped" }],   // empty unless armed
+                "last": { "seq": 2, "on": "gearUp", "title": "…", "ok": false, "error": "…" } | null }
 }
 ```
 

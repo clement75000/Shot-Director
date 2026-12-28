@@ -474,6 +474,54 @@ async function run(cdp: Cdp): Promise<void> {
     await sleep(300);
   }
 
+  // Director: the starter list, armed, a cue that plays, and Disarm. In the simulator only opened:
+  // arming there is a test of its own, in flight.
+  check((await cdp.eval(js.click('Director'))) === true, 'Director opens');
+  await sleep(300);
+  if (target === 'browser') {
+    const narrow = (px: string) =>
+      `(function(){var w=document.querySelector('.preview-window');if(w)w.style.width='${px}';return true})()`;
+    await cdp.eval(js.click('Start from Departure'));
+    await sleep(300);
+    const cues = Number(await cdp.eval(js.count('[aria-label="Cues of the list"] .sd-row')));
+    check(cues === 4, 'the Departure list has its cues', String(cues));
+    await screenshot(cdp, '11-director');
+    await cdp.eval(js.click('Climbing through'));
+    await cdp.eval(narrow('340px'));
+    await cdp.eval(
+      `(function(){var e=document.querySelector('.sd-triggers');if(e)e.scrollIntoView();return true})()`,
+    );
+    await sleep(300);
+    await screenshot(cdp, '11-director-add-narrow');
+    const directorOver = Number(
+      await cdp.eval(
+        `(function(){var b=document.querySelector('.sd-director .sd-shape-body');` +
+          `return b?b.scrollWidth-b.clientWidth:-1})()`,
+      ),
+    );
+    check(directorOver === 0, 'at 340 px Director fits across', `${String(directorOver)} px over`);
+    check((await cdp.eval(js.click('Arm'))) === true, 'the list arms');
+    await cdp.eval(js.click('Flying'));
+    await sleep(300);
+    await cdp.eval(js.click('Cue: gear up'));
+    await sleep(400);
+    check(
+      text(await cdp.eval(js.text('.sd-armed-pill'))) === 'Armed · 3 left',
+      'the header says how many cues are left',
+    );
+    await screenshot(cdp, '11-director-armed-narrow');
+    await cdp.eval(narrow(''));
+    await sleep(200);
+    await screenshot(cdp, '11-director-armed');
+    check((await cdp.eval(js.click('Disarm'))) === true, 'Disarm is in the header');
+    await sleep(300);
+    check(Number(await cdp.eval(js.count('.sd-armed-pill'))) === 0, 'the cues are disarmed');
+    await cdp.eval(js.click('Stop'));
+    await cdp.eval(js.click('Parked'));
+  }
+  check((await cdp.eval(js.click('Back to takes'))) === true, 'Back to takes from Director');
+  await sleep(300);
+
   // Airport spots: in the simulator, of whatever airport is around (or none).
   check((await cdp.eval(js.click('Airport spots'))) === true, 'Airport spots opens');
   if (target === 'browser') {

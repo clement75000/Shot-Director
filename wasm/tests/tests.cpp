@@ -19,6 +19,7 @@
 #include "../src/core/json.h"
 #include "../src/core/motion.h"
 #include "../src/core/take.h"
+#include "../src/core/triggers.h"
 
 #ifndef SD_GOLDEN_PATH
 #define SD_GOLDEN_PATH "wasm/tests/golden/vectors.json"
@@ -1306,6 +1307,11 @@ void testAirportFinder() {
     const Pose here{kSchiphol.latitude, kSchiphol.longitude, 0, 0, 0, 0, 0, 0};
     CHECK_NEAR(distanceToRunways(toWorld(here, Vec3{2000, 0, 500}), a), 500, 1);
 
+    // On it: along its length, across its width.
+    CHECK(!isOnRunway(kSchiphol, a) && !isOnRunway(kSchiphol, Airport{}));
+    CHECK(isOnRunway(toWorld(here, Vec3{1490, 0, 520}), a) && !isOnRunway(toWorld(here, Vec3{1510, 0, 500}), a));
+    CHECK(!isOnRunway(toWorld(here, Vec3{0, 0, 525}), a));
+
     using State = AirportFinder::State;
     using Ask = AirportFinder::Ask;
     AirportFinder f;
@@ -1567,6 +1573,408 @@ void testMotion() {
     CHECK_NEAR(m.nextStepSec(), 0.03, 1e-6);
 }
 
+// Cues ------------------------------------------------------------------------------------------
+
+/** Feeds readings to a TriggerWatch, 20 a second, and counts what fires. */
+struct Flight {
+    TriggerWatch watch;
+    double t = 0;
+    FlightSignals s;
+    int count[kTriggerCount] = {};
+    int climbs = 0;
+    int descents = 0;
+
+    Flight() { s.hasSystems = true; }
+    void run(double seconds) {
+        const int frames = static_cast<int>(seconds * 20 + 0.5);
+        for (int i = 0; i < frames; ++i) {
+            watch.update(t, s);
+            t += 0.05;
+            for (int k = 0; k < kTriggerCount; ++k) count[k] += watch.fires(Trigger{static_cast<TriggerKind>(k), 0}) &&
+                                                               !triggerHasHeight(static_cast<TriggerKind>(k));
+            climbs += watch.fires(Trigger{TriggerKind::Climb, 1000});
+            descents += watch.fires(Trigger{TriggerKind::Descend, 1000});
+        }
+    }
+    int of(TriggerKind k) const { return count[static_cast<int>(k)]; }
+    int total() const {
+        int n = climbs + descents;
+        for (int c : count) n += c;
+        return n;
+    }
+};
+
+void testTriggers() {
+    g_test = "triggers: names";
+    for (int i = 0; i < kTriggerCount; ++i) {
+        TriggerKind kind = TriggerKind::Taxi;
+        CHECK(triggerFromName(triggerName(static_cast<TriggerKind>(i)), kind) && static_cast<int>(kind) == i);
+    }
+    TriggerKind none = TriggerKind::Taxi;
+    CHECK(!triggerFromName("nope", none));
+
+    g_test = "triggers: an aircraft's own lever wins over the simulator's, once it is used";
+    {
+        Lever plain;
+        CHECK(plain.read(0, true) && !plain.read(0, false));
+        Lever own;
+        CHECK(own.read(1, false));
+        CHECK(!own.read(0, true));  // the A32NX's gear, still coming up
+    }
+
+    g_test = "triggers: a whole flight";
+    Flight f;
+    f.s.parkingBrake = true;
+    f.run(2);
+    CHECK(f.total() == 0);  // where things stand
+    f.s.parkingBrake = false;
+    f.s.groundSpeedKt = 15;
+    f.run(5);
+    CHECK(f.of(TriggerKind::Taxi) == 1 && f.total() == 1);
+    // Crossing a runway is not leaving one.
+    f.s.onRunway = true;
+    f.run(5);
+    f.s.onRunway = false;
+    f.run(5);
+    CHECK(f.of(TriggerKind::RunwayVacated) == 0);
+    f.s.onRunway = true;
+    f.s.groundSpeedKt = 39;
+    f.run(1);
+    CHECK(f.of(TriggerKind::TakeoffRoll) == 0);
+    f.s.groundSpeedKt = 120;
+    f.run(5);
+    CHECK(f.of(TriggerKind::TakeoffRoll) == 1 && f.of(TriggerKind::Rotation) == 0);
+    f.s.pitchDeg = 4;
+    f.run(1);
+    CHECK(f.of(TriggerKind::Rotation) == 1 && f.of(TriggerKind::Liftoff) == 0);
+    f.s.onGround = false;
+    f.s.onRunway = false;
+    f.run(0.2);
+    CHECK(f.of(TriggerKind::Liftoff) == 0);
+    f.run(3);
+    CHECK(f.of(TriggerKind::Liftoff) == 1 && f.of(TriggerKind::Rotation) == 1);
+    f.s.gearDown = false;
+    f.run(1);
+    CHECK(f.of(TriggerKind::GearUp) == 1);
+    f.s.heightFt = 999;
+    f.run(1);
+    CHECK(f.climbs == 0);
+    f.s.heightFt = 1000;
+    f.run(1);
+    f.s.heightFt = 3000;
+    f.run(1);
+    CHECK(f.climbs == 1 && f.descents == 0);
+    f.s.heightFt = 500;
+    f.run(1);
+    f.s.gearDown = true;
+    f.run(1);
+    CHECK(f.descents == 1 && f.climbs == 1 && f.of(TriggerKind::GearDown) == 1);
+    // Touchdown, and a bounce that is neither a take-off nor another landing.
+    f.s.onGround = true;
+    f.s.onRunway = true;
+    f.run(0.5);
+    CHECK(f.of(TriggerKind::Touchdown) == 1);
+    f.s.onGround = false;
+    f.run(1);
+    f.s.onGround = true;
+    f.run(4);
+    CHECK(f.of(TriggerKind::Touchdown) == 1 && f.of(TriggerKind::Liftoff) == 1);
+    CHECK(f.of(TriggerKind::Rotation) == 1);
+    // Braking down through the roll's speed, with some noise, is no take-off roll.
+    f.s.groundSpeedKt = 39.9;
+    f.run(1);
+    f.s.groundSpeedKt = 40.1;
+    f.run(1);
+    CHECK(f.of(TriggerKind::TakeoffRoll) == 1);
+    f.s.groundSpeedKt = 15;
+    f.run(1);
+    f.s.onRunway = false;
+    f.run(1);
+    CHECK(f.of(TriggerKind::RunwayVacated) == 0);
+    f.run(2);
+    CHECK(f.of(TriggerKind::RunwayVacated) == 1);
+    // ...and another runway crossed on the way in.
+    f.s.onRunway = true;
+    f.run(3);
+    f.s.onRunway = false;
+    f.run(3);
+    CHECK(f.of(TriggerKind::RunwayVacated) == 1);
+    f.s.groundSpeedKt = 0;
+    f.run(1);
+    f.s.parkingBrake = true;
+    f.run(2);
+    CHECK(f.of(TriggerKind::ParkingBrake) == 1);
+
+    g_test = "triggers: a tail wheel rotates from its lowest pitch";
+    Flight tail;
+    tail.s.pitchDeg = 12;
+    tail.run(1);
+    tail.s.groundSpeedKt = 45;
+    tail.run(1);
+    tail.s.pitchDeg = 1;
+    tail.run(1);
+    CHECK(tail.of(TriggerKind::Rotation) == 0);
+    tail.s.pitchDeg = 5;
+    tail.run(1);
+    CHECK(tail.of(TriggerKind::Rotation) == 1);
+
+    g_test = "triggers: lifting off without a rotation, armed in the air, and a slow landing";
+    Flight slow;
+    slow.s.groundSpeedKt = 30;
+    slow.run(1);
+    slow.s.onGround = false;
+    slow.run(1);
+    CHECK(slow.of(TriggerKind::Rotation) == 1 && slow.of(TriggerKind::Liftoff) == 1);
+    Flight air;
+    air.s.onGround = false;
+    air.s.gearDown = false;
+    air.s.heightFt = 2000;
+    air.run(3);
+    CHECK(air.total() == 0);
+    air.s.onGround = true;
+    air.s.onRunway = true;
+    air.s.groundSpeedKt = 30;
+    air.run(3);
+    air.s.onRunway = false;
+    air.run(3);
+    CHECK(air.of(TriggerKind::Touchdown) == 1 && air.of(TriggerKind::RunwayVacated) == 1);
+
+    g_test = "triggers: the gear and brake wait for their own first reading, and the clock may go back";
+    Flight late;
+    late.s.hasSystems = false;
+    late.run(1);
+    late.s.hasSystems = true;
+    late.s.parkingBrake = true;
+    late.run(1);
+    CHECK(late.total() == 0);
+    late.t = 0;
+    late.s.groundSpeedKt = 100;
+    late.run(1);
+    CHECK(late.total() == 0);
+}
+
+constexpr const char* kAirTake =
+    R"({"format":"shot-director/take","version":1,"id":"air","title":"Air","when":{"onGround":false},)"
+    R"("fit":{"wingspanM":35.8,"lengthM":37.6,"scaleBy":"wingspan"},)"
+    R"("shots":[{"kind":"orbit","durationSec":60,"radius":30,"height":4,"fromDeg":0,"toDeg":90}]})";
+
+/** A module at work: the controller, its director and the simulator's clock. */
+struct Armed {
+    Director d;
+    Controller c{d};
+    Context ctx;
+    FlightSignals s;
+    std::vector<SimCommand> out;
+    double t = 0;
+
+    Armed() {
+        s.hasSystems = true;
+        ctx.simConnected = true;
+        ctx.aircraft.known = true;
+        ctx.aircraft.wingspanM = 35.8;
+        ctx.aircraft.hasEyepoint = true;
+        ctx.camera = CameraReading{2, 1, 3};
+    }
+    std::string send(const std::string& json) {
+        bool changed = false;
+        return c.handle(json.c_str(), json.size(), ctx, changed);
+    }
+    std::string arm(const std::string& cues) {
+        return send(R"({"v":1,"id":1,"op":"arm","holdSec":4,"maxDistanceM":80,"cues":[)" + cues + "]}");
+    }
+    static std::string cue(const char* on, const char* take, const char* more = "") {
+        return std::string(R"({"on":")") + on + "\"" + more + R"(,"take":)" + take + "}";
+    }
+    void run(double seconds) {
+        const int frames = static_cast<int>(seconds * 20 + 0.5);
+        for (int i = 0; i < frames; ++i) {
+            t += 0.05;
+            ctx.wallSec = t;
+            ctx.aircraft.onGround = s.onGround;
+            ctx.aircraft.groundSpeedKt = s.groundSpeedKt;
+            c.onSignals(t, s, ctx);
+            d.onFrame(t, t, kParked, ctx.camera, out);
+            // The simulator shows our camera while a take plays, and the view given back after it.
+            if (d.playing()) ctx.camera = kOurs;
+            for (const SimCommand& command : out) {
+                if (command.kind == SimCommand::Kind::WriteView) ctx.camera = command.view;
+            }
+            out.clear();
+            d.onTick(t, out);
+        }
+    }
+    std::string state(size_t i) {
+        const JsonValue status = parse(c.statusJson(ctx));
+        const std::vector<JsonValue>& cues = status.get("director")->get("cues")->items();
+        return i < cues.size() ? cues[i].get("state")->asString() : "";
+    }
+    std::string takeId() const { return d.run() ? d.run()->take().id : ""; }
+};
+
+void testCues() {
+    g_test = "cues: what arm refuses";
+    {
+        Armed a;
+        CHECK(a.arm("").find("Give 1 to 16 cues.") != std::string::npos);
+        CHECK(a.arm(Armed::cue("nope", kOrbitTake)).find("Cue 1: unknown trigger.") != std::string::npos);
+        CHECK(a.arm(Armed::cue("climb", kOrbitTake)).find("Cue 1: the height") != std::string::npos);
+        CHECK(a.arm(Armed::cue("climb", kOrbitTake, R"(,"heightFt":20000)")).find("the height") != std::string::npos);
+        CHECK(a.arm(Armed::cue("taxi", kOrbitTake) + "," + Armed::cue("taxi", "{}")).find("Cue 2: Invalid take") !=
+              std::string::npos);
+        std::string many = Armed::cue("taxi", kOrbitTake);
+        for (int i = 0; i < 16; ++i) many += "," + Armed::cue("taxi", kOrbitTake);
+        CHECK(a.arm(many).find("Give 1 to 16 cues.") != std::string::npos);
+        CHECK(!a.c.armed());
+        a.ctx.aircraft.known = false;
+        CHECK(a.arm(Armed::cue("taxi", kOrbitTake)).find("Load a flight first.") != std::string::npos);
+        const JsonValue status = parse(a.c.statusJson(a.ctx));
+        CHECK(!status.get("director")->get("armed")->asBool() && status.get("director")->get("last")->isNull());
+    }
+
+    g_test = "cues: one starts its take, gives the view back, and the last one disarms";
+    {
+        Armed a;
+        CHECK(a.arm(Armed::cue("taxi", kOrbitTake) + "," + Armed::cue("climb", kOrbitTake, R"(,"heightFt":1000)")) ==
+              R"({"id":1,"ok":true})");
+        a.run(1);
+        CHECK(a.c.armed() && !a.d.playing() && a.state(0) == "waiting");
+        a.s.groundSpeedKt = 10;
+        a.run(1);
+        CHECK(a.takeId() == "orbit" && a.state(0) == "fired" && a.state(1) == "waiting");
+        CHECK_NEAR(a.d.run()->options().maxDistanceM, 80, 1e-9);
+        CHECK(a.c.lastCue()->seq == 1 && a.c.lastCue()->error.empty());
+        a.run(3);
+        CHECK(!a.d.playing() && sameView(a.ctx.camera, CameraReading{2, 1, 3}));
+        a.s.heightFt = 1200;
+        a.run(0.1);
+        CHECK(a.d.playing() && !a.c.armed());
+        const JsonValue status = parse(a.c.statusJson(a.ctx));
+        CHECK(status.get("director")->get("ended")->asString() == "done");
+        CHECK(status.get("director")->get("last")->get("on")->asString() == "climb");
+        CHECK(status.get("director")->get("last")->get("heightFt")->asNumber() == 1000);
+        a.run(3);
+        CHECK(!a.d.playing());  // the last take plays out
+    }
+
+    g_test = "cues: a take for the air waits for lift-off, or is skipped";
+    {
+        Armed a;
+        a.arm(Armed::cue("takeoffRoll", kAirTake) + "," + Armed::cue("parkingBrake", kOrbitTake));
+        a.run(1);
+        a.s.groundSpeedKt = 60;
+        a.run(3);
+        CHECK(a.state(0) == "due" && !a.d.playing());
+        a.s.onGround = false;
+        a.run(0.1);
+        CHECK(a.takeId() == "air" && a.state(0) == "fired");
+        Armed b;
+        b.arm(Armed::cue("takeoffRoll", kAirTake) + "," + Armed::cue("parkingBrake", kOrbitTake));
+        b.run(1);
+        b.s.groundSpeedKt = 60;
+        b.run(6);
+        CHECK(b.state(0) == "skipped" && !b.d.playing() && b.c.armed());
+        CHECK(b.c.lastCue()->error == "Only in flight.");
+    }
+
+    g_test = "cues: the next one cuts in; two at once play the first listed";
+    {
+        Armed a;
+        a.arm(Armed::cue("liftoff", kAirTake) + "," + Armed::cue("gearUp", kViewTake) + "," +
+              Armed::cue("liftoff", kOrbitTake) + "," + Armed::cue("touchdown", kOrbitTake));
+        a.run(1);
+        a.s.onGround = false;
+        a.run(1);
+        CHECK(a.takeId() == "air" && a.state(0) == "fired" && a.state(2) == "skipped");
+        a.s.gearDown = false;
+        a.run(0.1);
+        CHECK(a.takeId() == "seats" && a.d.lastEnd()->reason == EndReason::Replaced);
+        CHECK(a.d.run()->options().holdSec == 4);
+    }
+
+    g_test = "cues: the runway comes from the airport around";
+    {
+        Armed a;
+        const Pose here{kSchiphol.latitude, kSchiphol.longitude, 0, 0, 0, 0, 0, 0};
+        a.arm(Armed::cue("gearUp", kOrbitTake));
+        a.run(0.1);
+        CHECK(a.c.airports().next(a.t) == AirportFinder::Ask::Nothing);  // no cue needs it
+        a.arm(Armed::cue("runwayVacated", kOrbitTake));
+        a.ctx.aircraft.position = toWorld(here, Vec3{0, 0, 500});
+        a.s.onGround = false;
+        a.s.heightFt = 5000;
+        a.run(3);
+        CHECK(a.c.airports().next(a.t) == AirportFinder::Ask::Nothing);  // too high
+        a.s.heightFt = 1000;
+        a.s.groundSpeedKt = 130;
+        a.run(0.1);
+        CHECK(a.c.airports().next(a.t) == AirportFinder::Ask::List);
+        a.c.airports().listed("EHAM", kSchiphol.latitude, kSchiphol.longitude);
+        a.c.airports().listEnd();
+        CHECK(a.c.airports().next(a.t) == AirportFinder::Ask::Details);
+        a.c.airports().runway(1, runwayAt(500));
+        a.c.airports().detailsEnd();
+        a.c.airports().next(a.t);
+        a.s.onGround = true;
+        a.s.heightFt = 0;
+        a.run(30);  // past the answer's age: it still holds while the next search runs
+        a.s.groundSpeedKt = 12;
+        a.run(1);
+        CHECK(a.state(0) == "waiting");
+        a.ctx.aircraft.position = toWorld(here, Vec3{0, 0, 560});
+        a.run(1);
+        CHECK(a.state(0) == "waiting");
+        a.run(1.5);
+        CHECK(a.takeId() == "orbit" && a.c.lastCue()->error.empty() && !a.c.armed());
+    }
+
+    g_test = "cues: Stop disarms, unless the take is the player's own";
+    const std::string stop = R"({"v":1,"id":2,"op":"stop"})";
+    {
+        Armed a;
+        a.arm(Armed::cue("taxi", kOrbitTake) + "," + Armed::cue("parkingBrake", kOrbitTake));
+        a.run(1);
+        a.send(playCommand(kAirTake, 3));  // refused on the ground
+        a.send(playCommand(kOrbitTake, 3));
+        a.run(0.5);
+        CHECK(a.send(stop).find("true") != std::string::npos && a.c.armed());
+        a.run(1);
+        a.s.groundSpeedKt = 10;
+        a.run(0.5);
+        CHECK(a.d.playing());
+        CHECK(a.send(stop).find("true") != std::string::npos && !a.c.armed());
+        a.run(0.5);
+        CHECK(!a.d.playing());
+        CHECK(a.send(stop).find("Nothing is playing.") != std::string::npos);
+        a.s.parkingBrake = true;
+        a.run(1);
+        CHECK(!a.d.playing());
+        // With nothing playing, Stop still disarms.
+        a.arm(Armed::cue("gearUp", kOrbitTake));
+        CHECK(a.send(stop).find("true") != std::string::npos && !a.c.armed());
+        a.arm(Armed::cue("gearUp", kOrbitTake));
+        CHECK(a.send(R"({"v":1,"id":4,"op":"disarm"})") == R"({"id":4,"ok":true})" && !a.c.armed());
+        a.arm(Armed::cue("gearUp", kOrbitTake));
+        a.c.flightEnded();
+        CHECK(!a.c.armed());
+        CHECK(parse(a.c.statusJson(a.ctx)).get("director")->get("ended")->asString() == "flightEnded");
+    }
+
+    g_test = "director: a take started while a view is on its way back keeps that view";
+    {
+        Director d;
+        std::vector<SimCommand> out;
+        d.play(takeOf(kOrbitTake), RunOptions{}, CameraReading{3, 4, 2}, 0);
+        d.onFrame(0, 0, kParked, kOurs, out);
+        d.onFrame(2.1, 2.1, kParked, kOurs, out);
+        CHECK(!d.playing());
+        d.play(takeOf(kOrbitTake), RunOptions{}, kOurs, 2.15);
+        d.onFrame(2.2, 2.2, kParked, kOurs, out);
+        out.clear();
+        d.onFrame(4.5, 4.5, kParked, kOurs, out);
+        CHECK(!d.playing() && !out.empty() && sameView(out.back().view, CameraReading{3, 4, 2}));
+    }
+}
+
 int main() {
     testGolden();
     testJson();
@@ -1594,6 +2002,8 @@ int main() {
     testGroundProbe();
     testControllerSpots();
     testMotion();
+    testTriggers();
+    testCues();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

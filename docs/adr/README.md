@@ -15,3 +15,4 @@ and its consequences. A spike that fails gets an ADR for the fallback it takes.
 | [0008](0008-rigid-by-default-level-by-choice.md) | Cameras ride with the aircraft unless a take asks for level; world cameras: own range   |
 | [0009](0009-spots-measure-the-ground.md)         | Airport spots measure the ground: the airport data's altitudes are wrong (spike S16)    |
 | [0010](0010-predict-the-next-frame.md)           | The camera is placed for where the aircraft will be on the next frame (spike S17)       |
+| [0011](0011-cues-in-the-module.md)               | Cues (a trigger and a take) are armed in the module, not written in takes               |
