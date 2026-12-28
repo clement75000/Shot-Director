@@ -10,6 +10,7 @@
 #include "director.h"
 #include "files.h"
 #include "fit_profiles.h"
+#include "triggers.h"
 
 #ifndef SD_VERSION
 #define SD_VERSION "0.0.0-dev"
@@ -18,6 +19,10 @@
 namespace sd {
 
 constexpr int kProtocolVersion = 1;
+/** Cues armed at once. */
+constexpr size_t kMaxCues = 16;
+/** How long a cue whose take can't play yet waits for it, in simulator seconds. */
+constexpr double kCueWaitSec = 5;
 
 /** The aircraft as the module last read it. */
 struct AircraftInfo {
@@ -56,6 +61,23 @@ struct Context {
     double wallSec = 0;
 };
 
+/** A take that starts by itself when the aircraft does something. */
+struct Cue {
+    // Due: its trigger fired, and its take can't play yet (an in-flight take at rotation).
+    enum class State { Waiting, Due, Fired, Skipped };
+    Trigger trigger;
+    Take take;
+    State state = State::Waiting;
+};
+
+/** What became of a cue, or of the arming, for the status. */
+struct CueRecord {
+    int seq = 0;
+    Trigger trigger;
+    std::string title;
+    std::string error;  // empty: its take started
+};
+
 class Controller {
 public:
     explicit Controller(Director& director) : director_(director) {}
@@ -80,6 +102,18 @@ public:
 
     const FitProfiles& profiles() const { return profiles_; }
 
+    /** Whether cues are armed: the module then feeds `onSignals` on every simulator frame. */
+    bool armed() const { return armed_; }
+    /**
+     * One simulator frame while armed: starts the take of a cue whose trigger fired. True when the
+     * status should be pushed now. Call before Director::onFrame.
+     */
+    bool onSignals(double simTimeSec, const FlightSignals& signals, const Context& context);
+    /** The flight is over: nothing stays armed. */
+    void flightEnded();
+    /** The last cue that started or was skipped. */
+    const CueRecord* lastCue() const { return lastCue_.seq > 0 ? &lastCue_ : nullptr; }
+
     /** What the `airport` and `ground` commands wait for: the module asks the simulator. */
     AirportFinder& airports() { return airports_; }
     GroundProbe& ground() { return ground_; }
@@ -94,11 +128,31 @@ private:
     std::string airport(int id, const Context& context);
     std::string groundHeights(int id, const JsonValue& cmd, const Context& context);
 
+    std::string arm(int id, const JsonValue& cmd, const Context& context);
+    void disarm(const char* why);
+    /** Why it can't start now; empty when it did. `options` carries the player's settings. */
+    std::string startTake(const Take& take, RunOptions options, const Context& context);
+    void settle(Cue& cue, Cue::State state, const std::string& error);
+    /** Whether the aircraft is on a runway: only looked up while a cue waits for it to leave one. */
+    bool onRunway(const FlightSignals& signals, const Context& context);
+    void writeDirector(JsonWriter& w) const;
+
     Director& director_;
     Folder* folder_ = nullptr;
     FitProfiles profiles_;
     AirportFinder airports_;
     GroundProbe ground_;
+
+    bool armed_ = false;
+    const char* ended_ = nullptr;  // why the last arming ended
+    std::vector<Cue> cues_;
+    RunOptions cueOptions_;
+    TriggerWatch watch_;
+    int due_ = -1;
+    double dueSince_ = 0;
+    /** The take playing (or the last one) was started by a cue: Stop then disarms too. */
+    bool cueTake_ = false;
+    CueRecord lastCue_;
 };
 
 }  // namespace sd

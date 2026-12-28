@@ -1,7 +1,7 @@
 // Shot Director standalone WASM module (MSFS 2020 SDK; runs in MSFS 2020 and 2024).
 //
 // - Reads the aircraft and the camera through SimConnect: once a second while idle, on every
-//   simulator frame while a take plays (no per-frame cost otherwise). The aircraft's eyepoint,
+//   simulator frame while a take plays or cues are armed (no per-frame cost otherwise). The aircraft's eyepoint,
 //   engine type and engine positions give its shape (core/aircraft.h), so takes fit any aircraft.
 // - Places the camera with SimConnect_CameraSetRelative6DOF on each frame of a 6DOF shot, and
 //   writes the simulator's views for view shots and to give the view back.
@@ -35,6 +35,7 @@
 #include "../core/director.h"
 #include "../core/files.h"
 #include "../core/motion.h"
+#include "../core/triggers.h"
 
 namespace {
 
@@ -66,6 +67,8 @@ enum DataDefinition : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_STANCE,
     DEF_AIRPORT,
     DEF_GROUND,
+    DEF_SYSTEMS,
+    DEF_OWN_LEVERS,
 };
 enum Request : SIMCONNECT_DATA_REQUEST_ID {
     REQ_FRAME = 1,
@@ -75,6 +78,8 @@ enum Request : SIMCONNECT_DATA_REQUEST_ID {
     REQ_VIEW_COUNTS,
     REQ_STANCE,
     REQ_AIRPORT_LIST,
+    REQ_SYSTEMS,
+    REQ_OWN_LEVERS,
     /** From here on, one number per airport read or ground height measured, never used twice. */
     REQ_FIRST_FREE = 1000,
 };
@@ -117,6 +122,16 @@ struct ViewCountData {
 struct StanceData {
     double tailDragger;
     double cgHeightFt;
+};
+/** What the Director's triggers read besides the frame (core/triggers.h). */
+struct SystemsData {
+    double gearHandle;
+    double parkingBrake;
+};
+/** FlyByWire's own levers (core/triggers.h, Lever); 0 on other aircraft. */
+struct OwnLeversData {
+    double gear;
+    double parkingBrake;
 };
 /** What DEF_AIRPORT asks for, in its order. */
 struct AirportRecord {
@@ -272,6 +287,14 @@ struct Module {
     std::string lastStatus;
     std::vector<SimCommand> commands;
     unsigned long frames = 0;
+    // The Director's triggers, read while armed.
+    bool readingSystems = false;
+    OwnLeversData ownLevers{};
+    Lever gearLever;
+    Lever brakeLever;
+    FlightSignals signals;
+    int loggedCue = 0;
+    bool loggedArmed = false;
     AircraftReadings readings;
     std::string loggedShape;
     std::string loggedGear;
@@ -377,6 +400,19 @@ struct Module {
         check(SimConnect_AddToDataDefinition(sim, DEF_STANCE, "STATIC CG TO GROUND", "feet",
                                              SIMCONNECT_DATATYPE_FLOAT64),
               "STATIC CG TO GROUND");
+        // Apart too: without them, the triggers on speed and height still work.
+        check(SimConnect_AddToDataDefinition(sim, DEF_SYSTEMS, "GEAR HANDLE POSITION", "bool",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "GEAR HANDLE POSITION");
+        check(SimConnect_AddToDataDefinition(sim, DEF_SYSTEMS, "BRAKE PARKING POSITION", "bool",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "BRAKE PARKING POSITION");
+        check(SimConnect_AddToDataDefinition(sim, DEF_OWN_LEVERS, "L:A32NX_GEAR_HANDLE_POSITION", "number",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "A32NX gear lever");
+        check(SimConnect_AddToDataDefinition(sim, DEF_OWN_LEVERS, "L:A32NX_PARK_BRAKE_LEVER_POS", "number",
+                                             SIMCONNECT_DATATYPE_FLOAT64),
+              "A32NX parking brake");
         // AirportRecord, RunwayRecord, then a runway's two displaced thresholds.
         static const char* const kAirportFields[] = {
             "OPEN AIRPORT", "ALTITUDE", "NAME64",
@@ -408,6 +444,7 @@ struct Module {
         check(SimConnect_RequestDataOnSimObject(sim, REQ_STANCE, DEF_STANCE, SIMCONNECT_OBJECT_ID_USER,
                                                 SIMCONNECT_PERIOD_SECOND),
               "request stance");
+        requestOwnLevers(false);
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_FRAME, "Frame"), "subscribe Frame");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_START, "SimStart"), "subscribe SimStart");
         check(SimConnect_SubscribeToSystemEvent(sim, EVT_SIM_STOP, "SimStop"), "subscribe SimStop");
@@ -430,13 +467,37 @@ struct Module {
         logLine("INFO", "SimConnect ready");
     }
 
-    /** Every simulator frame while a take plays; once a second otherwise. */
+    /** Every simulator frame while a take plays or cues are armed; once a second otherwise. */
     void requestFrames(bool everyFrame) {
         if (!sim || (everyFrame == perFrame && frames > 0)) return;
         perFrame = everyFrame;
         check(SimConnect_RequestDataOnSimObject(sim, REQ_FRAME, DEF_FRAME, SIMCONNECT_OBJECT_ID_USER,
                                                 everyFrame ? SIMCONNECT_PERIOD_SIM_FRAME : SIMCONNECT_PERIOD_SECOND),
               "request frame data");
+    }
+
+    /** What the triggers need besides the frame, on every simulator frame while armed. */
+    void requestSystems(bool on) {
+        if (!sim || on == readingSystems) return;
+        readingSystems = on;
+        signals.hasSystems = false;
+        check(SimConnect_RequestDataOnSimObject(sim, REQ_SYSTEMS, DEF_SYSTEMS, SIMCONNECT_OBJECT_ID_USER,
+                                                on ? SIMCONNECT_PERIOD_SIM_FRAME : SIMCONNECT_PERIOD_NEVER),
+              "request systems");
+        requestOwnLevers(on);
+    }
+
+    /** Once a second unless armed: whether the aircraft uses them is known before the cues are. */
+    void requestOwnLevers(bool everyFrame) {
+        check(SimConnect_RequestDataOnSimObject(sim, REQ_OWN_LEVERS, DEF_OWN_LEVERS, SIMCONNECT_OBJECT_ID_USER,
+                                                everyFrame ? SIMCONNECT_PERIOD_SIM_FRAME : SIMCONNECT_PERIOD_SECOND),
+              "request own levers");
+    }
+
+    /** How often the simulator is read, for what is going on now. */
+    void updateRates() {
+        requestFrames(director.playing() || director.settling() || controller.armed());
+        requestSystems(controller.armed());
     }
 
     void carryOut() {
@@ -457,12 +518,14 @@ struct Module {
             }
         }
         commands.clear();
-        requestFrames(director.playing() || director.settling());
+        updateRates();
     }
 
     void pushStatus(bool force) {
         const std::string status = controller.statusJson(context);
         const double every = director.playing() ? 0.25 : 1.0;
+        // Armed, the aircraft is read on every frame: its position alone would push every one of them.
+        if (!force && controller.armed() && !director.playing() && context.wallSec - lastStatusWall < 0.25) return;
         if (!force && status == lastStatus && context.wallSec - lastStatusWall < every) return;
         lastStatus = status;
         lastStatusWall = context.wallSec;
@@ -488,6 +551,7 @@ struct Module {
                           FsCommBusBroadcast_JS);
         }
         carryOut();
+        logCues();
         if (statusChanged) pushStatus(true);
     }
 
@@ -521,6 +585,12 @@ struct Module {
         }
         const Pose pose{d.latitude,        d.longitude,      d.altitude,  d.altitudeAboveGround,
                         d.heading,         d.groundSpeedKt,  -d.pitchDeg, -d.bankDeg};
+        signals.onGround = context.aircraft.onGround;
+        signals.groundSpeedKt = d.groundSpeedKt;
+        signals.pitchDeg = pose.pitch;
+        signals.heightFt = d.altitudeAboveGround / kFeetToMetres;
+        const bool cued = controller.onSignals(d.simTime, signals, context);
+        if (cued) logCues();
         const bool wasPlaying = director.playing();
         // The camera sent now is drawn on the next frame, on an aircraft that has moved on (ADR-0010).
         motion.add(d.simTime, readSec, pose);
@@ -530,7 +600,23 @@ struct Module {
             const EndRecord* end = director.lastEnd();
             logLine("INFO", "take ended: %s", end ? endReasonName(end->reason) : "?");
             pushStatus(true);
+        } else if (cued) {
+            pushStatus(true);
         }
+    }
+
+    /** Logs the arming, each cue that starts its take or is skipped, and the disarming. */
+    void logCues() {
+        const CueRecord* last = controller.lastCue();
+        if (last && last->seq != loggedCue) {
+            loggedCue = last->seq;
+            logLine("INFO", "cue %s at %.0f kt, %.0f ft: \"%s\" %s%s", triggerName(last->trigger.kind),
+                    signals.groundSpeedKt, signals.heightFt, last->title.c_str(),
+                    last->error.empty() ? "started" : "skipped: ", last->error.c_str());
+        }
+        if (controller.armed() == loggedArmed) return;
+        loggedArmed = controller.armed();
+        logLine("INFO", loggedArmed ? "cues armed" : "cues disarmed");
     }
 
     static Vec3 metres(const SIMCONNECT_DATA_XYZ& p) {
@@ -730,6 +816,23 @@ struct Module {
                                 static_cast<unsigned long>(data->dwSize - header),
                                 static_cast<unsigned long>(sizeof(ShapeData)));
                     }
+                } else if (obj->dwRequestID == REQ_SYSTEMS) {
+                    const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
+                                                              reinterpret_cast<const char*>(obj));
+                    if (readingSystems && data->dwSize >= header + sizeof(SystemsData)) {
+                        const auto* s = reinterpret_cast<const SystemsData*>(&obj->dwData);
+                        signals.hasSystems = true;
+                        signals.gearDown = gearLever.read(ownLevers.gear, s->gearHandle > 0.5);
+                        signals.parkingBrake = brakeLever.read(ownLevers.parkingBrake, s->parkingBrake > 0.5);
+                    }
+                } else if (obj->dwRequestID == REQ_OWN_LEVERS) {
+                    const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
+                                                              reinterpret_cast<const char*>(obj));
+                    if (data->dwSize >= header + sizeof(OwnLeversData)) {
+                        ownLevers = *reinterpret_cast<const OwnLeversData*>(&obj->dwData);
+                        gearLever.read(ownLevers.gear, false);
+                        brakeLever.read(ownLevers.parkingBrake, false);
+                    }
                 } else if (obj->dwRequestID == REQ_STANCE) {
                     const size_t header = static_cast<size_t>(reinterpret_cast<const char*>(&obj->dwData) -
                                                               reinterpret_cast<const char*>(obj));
@@ -791,10 +894,16 @@ struct Module {
             case SIMCONNECT_RECV_ID_EVENT: {
                 auto* e = reinterpret_cast<SIMCONNECT_RECV_EVENT*>(data);
                 if (e->uEventID == EVT_SIM_STOP) {
-                    // Back to the menus: no aircraft, and no take survives it.
+                    // Back to the menus: no aircraft, and no take or cue survives it.
                     director.stop(context.wallSec);
+                    controller.flightEnded();
+                    logCues();
+                    updateRates();
                     context.aircraft = AircraftInfo{};
                     readings = AircraftReadings{};
+                    ownLevers = OwnLeversData{};
+                    gearLever = Lever{};
+                    brakeLever = Lever{};
                     motion.clear();
                     controller.airports().clear();
                     controller.ground().clear();

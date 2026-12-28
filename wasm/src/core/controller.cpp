@@ -15,6 +15,8 @@ constexpr double kMaxMaxDistanceM = 500;
  * spinner, which sits about 1 m up on a light aircraft.
  */
 constexpr double kMeasureFloorM = 0.2;
+/** Below this height, the runways around are looked up for the cue that waits for one to be left. */
+constexpr double kNearRunwayFt = 2000;
 
 std::string reply(int id, bool ok, const std::string& error) {
     std::string out;
@@ -31,6 +33,32 @@ std::string pendingReply(int id) {
     JsonWriter w(out);
     w.beginObject().kv("id", id).kv("ok", true).kv("pending", true).endObject();
     return out;
+}
+
+/** The player's settings that come with `play` and `arm`. */
+void readPlayOptions(const JsonValue& cmd, RunOptions& options) {
+    if (const JsonValue* hold = cmd.get("holdSec")) {
+        options.hasHold = hold->isNumber();
+        options.holdSec = hold->asNumber();
+    }
+    if (const JsonValue* distance = cmd.get("maxDistanceM")) {
+        options.maxDistanceM = std::min(kMaxMaxDistanceM, std::max(kMinMaxDistanceM, distance->asNumber()));
+    }
+}
+
+const char* cueStateName(Cue::State state) {
+    switch (state) {
+        case Cue::State::Waiting: return "waiting";
+        case Cue::State::Due: return "due";
+        case Cue::State::Fired: return "fired";
+        case Cue::State::Skipped: return "skipped";
+    }
+    return "waiting";
+}
+
+void writeTrigger(JsonWriter& w, const Trigger& trigger) {
+    w.kv("on", triggerName(trigger.kind));
+    if (triggerHasHeight(trigger.kind)) w.kv("heightFt", trigger.heightFt);
 }
 
 constexpr const char* kNoFolder = "The Shot Director work folder can't be used.";
@@ -228,6 +256,173 @@ std::string Controller::groundHeights(int id, const JsonValue& cmd, const Contex
     return out;
 }
 
+std::string Controller::startTake(const Take& take, RunOptions options, const Context& context) {
+    const AircraftInfo& aircraft = context.aircraft;
+    const std::string mismatch =
+        takeMismatch(take, aircraft.onGround, aircraft.groundSpeedKt, aircraft.model, &aircraft.position);
+    if (!mismatch.empty()) return mismatch;
+    // Our camera is placed from the eyepoint: until this aircraft's is read, it would be the
+    // last aircraft's (or a guess), metres off along this one.
+    bool movesCamera = false;
+    for (const Shot& shot : take.shots) movesCamera = movesCamera || shot.kind != ShotKind::View;
+    if (movesCamera && !aircraft.hasEyepoint) return "The aircraft is still loading: try again in a moment.";
+    if (aircraft.wingspanM > 0) {
+        const AircraftShape shape = fittedShape(aircraft).shape;
+        options.hasAircraft = true;
+        options.aircraft.wingspanM = aircraft.wingspanM;
+        options.aircraft.lengthM = shape.lengthM;
+        options.aircraft.hasNose = shape.hasNose;
+        options.aircraft.noseM = shape.noseM;
+        Points& points = options.aircraft.points;
+        for (size_t i = 0; i < aircraft.engines.size() && i < static_cast<size_t>(kEngineCount); ++i) {
+            points.has[i] = true;
+            points.at[i] = aircraft.engines[i];
+        }
+        const AircraftGear& gear = aircraft.gear;
+        points.has[kGearNose] = gear.known && gear.hasNose;
+        points.at[kGearNose] = gear.nose;
+        points.has[kGearLeft] = points.has[kGearRight] = gear.known;
+        points.at[kGearLeft] = gear.left;
+        points.at[kGearRight] = gear.right;
+    }
+    director_.play(take, options, context.camera, context.wallSec);
+    return "";
+}
+
+// Cues --------------------------------------------------------------------------------------------
+
+std::string Controller::arm(int id, const JsonValue& cmd, const Context& context) {
+    if (!context.simConnected) return reply(id, false, "The simulator is not ready.");
+    if (!context.aircraft.known) return reply(id, false, "Load a flight first.");
+    const JsonValue* list = cmd.get("cues");
+    if (!list || !list->isArray() || list->items().empty() || list->items().size() > kMaxCues) {
+        return reply(id, false, "Give 1 to " + std::to_string(kMaxCues) + " cues.");
+    }
+    std::vector<Cue> cues;
+    for (const JsonValue& item : list->items()) {
+        const std::string which = "Cue " + std::to_string(cues.size() + 1) + ": ";
+        Cue cue;
+        const JsonValue* on = item.get("on");
+        if (!on || !on->isString() || !triggerFromName(on->asString(), cue.trigger.kind)) {
+            return reply(id, false, which + "unknown trigger.");
+        }
+        if (triggerHasHeight(cue.trigger.kind)) {
+            const JsonValue* height = item.get("heightFt");
+            cue.trigger.heightFt = height && height->isNumber() ? height->asNumber() : 0;
+            if (!(cue.trigger.heightFt >= kMinTriggerHeightFt && cue.trigger.heightFt <= kMaxTriggerHeightFt)) {
+                return reply(id, false, which + "the height must be 100 to 10000 ft.");
+            }
+        }
+        const JsonValue* take = item.get("take");
+        std::string error;
+        if (!take || !parseTake(*take, cue.take, error)) return reply(id, false, which + "Invalid take: " + error);
+        cues.push_back(cue);
+    }
+    cueOptions_ = RunOptions{};
+    readPlayOptions(cmd, cueOptions_);
+    cues_ = cues;
+    watch_.reset();
+    due_ = -1;
+    ended_ = nullptr;
+    armed_ = true;
+    return reply(id, true, "");
+}
+
+void Controller::disarm(const char* why) {
+    if (!armed_) return;
+    armed_ = false;
+    ended_ = why;
+    due_ = -1;
+    cues_.clear();
+}
+
+void Controller::flightEnded() { disarm("flightEnded"); }
+
+void Controller::settle(Cue& cue, Cue::State state, const std::string& error) {
+    cue.state = state;
+    lastCue_.seq += 1;
+    lastCue_.trigger = cue.trigger;
+    lastCue_.title = cue.take.title;
+    lastCue_.error = error;
+}
+
+bool Controller::onRunway(const FlightSignals& signals, const Context& context) {
+    const bool needed = std::any_of(cues_.begin(), cues_.end(), [](const Cue& cue) {
+        return cue.state == Cue::State::Waiting && cue.trigger.kind == TriggerKind::RunwayVacated;
+    });
+    if (!needed || signals.heightFt > kNearRunwayFt) return false;
+    // `ON ANY RUNWAY` can stay off on a runway (spike S18), so its place says it. The search takes
+    // seconds: it starts before the landing, and the last airport found answers meanwhile.
+    airports_.look(context.aircraft.position, context.wallSec);
+    return signals.onGround && isOnRunway(context.aircraft.position, airports_.airport());
+}
+
+bool Controller::onSignals(double simTimeSec, const FlightSignals& signals, const Context& context) {
+    if (!armed_) return false;
+    FlightSignals now = signals;
+    now.onRunway = onRunway(signals, context);
+    watch_.update(simTimeSec, now);
+    bool changed = false;
+    int fired = -1;
+    for (size_t i = 0; i < cues_.size(); ++i) {
+        Cue& cue = cues_[i];
+        if (cue.state != Cue::State::Waiting || !watch_.fires(cue.trigger)) continue;
+        changed = true;
+        // Two at once: the first listed plays.
+        if (fired >= 0) {
+            settle(cue, Cue::State::Skipped, "Another cue fired at the same moment.");
+            continue;
+        }
+        fired = static_cast<int>(i);
+        cue.state = Cue::State::Due;
+    }
+    if (fired >= 0) {
+        if (due_ >= 0) settle(cues_[static_cast<size_t>(due_)], Cue::State::Skipped, "The next cue came first.");
+        due_ = fired;
+        dueSince_ = simTimeSec;
+    }
+    if (due_ >= 0) {
+        Cue& cue = cues_[static_cast<size_t>(due_)];
+        const std::string error = startTake(cue.take, cueOptions_, context);
+        if (error.empty()) {
+            cueTake_ = true;
+            settle(cue, Cue::State::Fired, "");
+        } else if (simTimeSec - dueSince_ >= kCueWaitSec) {
+            settle(cue, Cue::State::Skipped, error);
+        }
+        if (cue.state != Cue::State::Due) {
+            due_ = -1;
+            changed = true;
+        }
+    }
+    bool left = false;
+    for (const Cue& cue : cues_) left = left || cue.state == Cue::State::Waiting || cue.state == Cue::State::Due;
+    if (!left) disarm("done");
+    return changed;
+}
+
+void Controller::writeDirector(JsonWriter& w) const {
+    w.key("director").beginObject().kv("armed", armed_);
+    if (!armed_ && ended_) w.kv("ended", ended_);
+    w.key("cues").beginArray();
+    for (const Cue& cue : cues_) {
+        w.beginObject();
+        writeTrigger(w, cue.trigger);
+        w.kv("title", cue.take.title).kv("state", cueStateName(cue.state)).endObject();
+    }
+    w.endArray().key("last");
+    if (const CueRecord* last = lastCue()) {
+        w.beginObject().kv("seq", last->seq);
+        writeTrigger(w, last->trigger);
+        w.kv("title", last->title).kv("ok", last->error.empty());
+        if (!last->error.empty()) w.kv("error", last->error);
+        w.endObject();
+    } else {
+        w.null();
+    }
+    w.endObject();
+}
+
 std::string Controller::handle(const char* json, size_t length, const Context& context, bool& statusChanged) {
     statusChanged = false;
     // CommBus payloads are C strings: stop at the first NUL.
@@ -250,7 +445,11 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         return reply(id, true, "");
     }
     if (op == "stop") {
-        if (!director_.stop(context.wallSec)) return reply(id, false, "Nothing is playing.");
+        // Stop is the one key that always gives the view back: it ends what the cues would start too,
+        // unless the take is one the player started themselves.
+        const bool playing = director_.stop(context.wallSec);
+        if (!playing && !armed_) return reply(id, false, "Nothing is playing.");
+        if (armed_ && (!playing || cueTake_)) disarm("stopped");
         statusChanged = true;
         return reply(id, true, "");
     }
@@ -260,48 +459,24 @@ std::string Controller::handle(const char* json, size_t length, const Context& c
         const JsonValue* takeValue = cmd.get("take");
         Take take;
         if (!takeValue || !parseTake(*takeValue, take, error)) return reply(id, false, "Invalid take: " + error);
-        const std::string mismatch =
-            takeMismatch(take, context.aircraft.onGround, context.aircraft.groundSpeedKt, context.aircraft.model,
-                         &context.aircraft.position);
-        if (!mismatch.empty()) return reply(id, false, mismatch);
-        // Our camera is placed from the eyepoint: until this aircraft's is read, it would be the
-        // last aircraft's (or a guess), metres off along this one.
-        bool movesCamera = false;
-        for (const Shot& shot : take.shots) movesCamera = movesCamera || shot.kind != ShotKind::View;
-        if (movesCamera && !context.aircraft.hasEyepoint) {
-            return reply(id, false, "The aircraft is still loading: try again in a moment.");
-        }
         RunOptions options;
-        if (const JsonValue* hold = cmd.get("holdSec")) {
-            options.hasHold = hold->isNumber();
-            options.holdSec = hold->asNumber();
-        }
-        if (const JsonValue* distance = cmd.get("maxDistanceM")) {
-            options.maxDistanceM = std::min(kMaxMaxDistanceM, std::max(kMinMaxDistanceM, distance->asNumber()));
-        }
+        readPlayOptions(cmd, options);
         if (const JsonValue* measure = cmd.get("measure")) {
             if (measure->asBool() && context.aircraft.onGround) options.minAboveGroundM = kMeasureFloorM;
         }
-        if (context.aircraft.wingspanM > 0) {
-            const AircraftShape shape = fittedShape(context.aircraft).shape;
-            options.hasAircraft = true;
-            options.aircraft.wingspanM = context.aircraft.wingspanM;
-            options.aircraft.lengthM = shape.lengthM;
-            options.aircraft.hasNose = shape.hasNose;
-            options.aircraft.noseM = shape.noseM;
-            for (size_t i = 0; i < context.aircraft.engines.size() && i < static_cast<size_t>(kEngineCount); ++i) {
-                options.aircraft.points.has[i] = true;
-                options.aircraft.points.at[i] = context.aircraft.engines[i];
-            }
-            const AircraftGear& gear = context.aircraft.gear;
-            Points& points = options.aircraft.points;
-            points.has[kGearNose] = gear.known && gear.hasNose;
-            points.at[kGearNose] = gear.nose;
-            points.has[kGearLeft] = points.has[kGearRight] = gear.known;
-            points.at[kGearLeft] = gear.left;
-            points.at[kGearRight] = gear.right;
-        }
-        director_.play(take, options, context.camera, context.wallSec);
+        error = startTake(take, options, context);
+        if (!error.empty()) return reply(id, false, error);
+        cueTake_ = false;
+        statusChanged = true;
+        return reply(id, true, "");
+    }
+    if (op == "arm") {
+        const std::string out = arm(id, cmd, context);
+        statusChanged = armed_;
+        return out;
+    }
+    if (op == "disarm") {
+        disarm("stopped");
         statusChanged = true;
         return reply(id, true, "");
     }
@@ -406,6 +581,7 @@ std::string Controller::statusJson(const Context& context) const {
     } else {
         w.null();
     }
+    writeDirector(w);
     w.endObject();
     return out;
 }

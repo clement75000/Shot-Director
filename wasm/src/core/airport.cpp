@@ -62,10 +62,26 @@ std::string runwayName(int number, int designator) {
     }
 }
 
+namespace {
+
+/** A place seen from a runway's centre: `x` across it, `z` along it, in metres. */
+Vec3 alongRunway(const WorldPoint& at, const Runway& r) {
+    return toAircraft(level(r.latitude, r.longitude, r.heading), WorldPoint{at.latitude, at.longitude, 0});
+}
+
+}  // namespace
+
+bool isOnRunway(const WorldPoint& at, const Airport& airport) {
+    return std::any_of(airport.runways.begin(), airport.runways.end(), [&at](const Runway& r) {
+        const Vec3 p = alongRunway(at, r);
+        return std::fabs(p.x) <= r.widthM / 2 && std::fabs(p.z) <= r.lengthM / 2;
+    });
+}
+
 double distanceToRunways(const WorldPoint& from, const Airport& airport) {
     double nearest = std::numeric_limits<double>::infinity();
     for (const Runway& r : airport.runways) {
-        const Vec3 p = toAircraft(level(r.latitude, r.longitude, r.heading), WorldPoint{from.latitude, from.longitude, 0});
+        const Vec3 p = alongRunway(from, r);
         const double beyond = std::max(0.0, std::fabs(p.z) - r.lengthM / 2);
         nearest = std::min(nearest, std::hypot(p.x, beyond));
     }
