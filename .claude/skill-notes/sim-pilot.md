@@ -10,7 +10,7 @@ Every take the skill makes in a session (never a built-in one) goes into a pack 
   fit its theme (`cinematic-flight` for flying footage), else start a new one and list it in
   `packs/README.md`.
 - Licence `CC0-1.0`, the pack and each take, like the built-in takes.
-- Write it at the **oldest released format version** that holds its takes (0.1.1 reads version 4),
+- Write it at the **oldest released format version** that holds its takes (0.1.1 reads version 4, 0.2.0 reads version 6),
   and check it with that release's own code: `git archive v<x.y.z> packages/take-format`.
 - Ids unique and never a built-in take's id.
 - `pnpm test` runs `scripts/packs.test.ts` over every pack. Then a branch from `origin/dev`, a
