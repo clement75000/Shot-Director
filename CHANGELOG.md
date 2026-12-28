@@ -7,6 +7,9 @@ workflow publishes the section whose heading matches the tag.
 
 ### Added
 
+- Director: cues that start takes by themselves as the flight goes, such as Rotation, Gear up or
+  climbing through 1,000 ft, even with the panel closed. Start from the Departure or Arrival list, or
+  make your own, then Arm. Stop gives your view back and disarms.
 - Take format v6: an orbit or a path can ask for `level`, a straight horizon while the aircraft
   pitches and banks, and a `world` shot puts a camera at a place in the world, with a range of its
   own. Version 5 files read as they are; takes saved or shared from this version need it to be read.

@@ -220,18 +220,21 @@ camera's pose can't be read in MSFS 2020, so keys are placed with Shot Director'
   a `world` shot stands at a place in the world (format v6, ADR-0008).
 - ✅ **Airport spots**: cameras beside the runways of the airport around, found and measured by themselves
   (ADR-0009).
-- ⬜ Triggers.
+- ✅ **Triggers** (Director page): cues that start a take on a flight event, armed as a list and watched
+  by the module (ADR-0011).
 
-| Check                          | 2020 | 2024 | Note                                                                    |
-| ------------------------------ | ---- | ---- | ----------------------------------------------------------------------- |
-| Sequences                      | ✅   | ⬜   | 2026-12-15, A310: views, a stand-in and a take, with a glide            |
-| Level and world cameras        | ✅   | ⬜   | 2026-12-24: X Cub and 747-8                                             |
-| Airport spots                  | ✅   | ⬜   | 2026-12-24, 747-8 at Schiphol, Madrid and Aspen                         |
-| S13 camera angles in a bank    | ✅   | ⬜   | XCub, 2026-12-24                                                        |
-| S14 far cameras                | 🟡   | ⬜   | Holds to 2 km, but a light aircraft is a dot by 500 m                   |
-| S15 airport data in the module | ✅   | ⬜   | Runways are read; towers are no use as cameras                          |
-| S16 ground height at a runway  | ✅   | ⬜   | Read from an unseen object (ADR-0009)                                   |
-| S17 ground shaking             | ✅   | ⬜   | About half the shaking (ADR-0010); 2024 may time its frames differently |
+| Check                          | 2020 | 2024 | Note                                                                     |
+| ------------------------------ | ---- | ---- | ------------------------------------------------------------------------ |
+| Sequences                      | ✅   | ⬜   | 2026-12-15, A310: views, a stand-in and a take, with a glide             |
+| Level and world cameras        | ✅   | ⬜   | 2026-12-24: X Cub and 747-8                                              |
+| Airport spots                  | ✅   | ⬜   | 2026-12-24, 747-8 at Schiphol, Madrid and Aspen                          |
+| S13 camera angles in a bank    | ✅   | ⬜   | XCub, 2026-12-24                                                         |
+| S14 far cameras                | 🟡   | ⬜   | Holds to 2 km, but a light aircraft is a dot by 500 m                    |
+| S15 airport data in the module | ✅   | ⬜   | Runways are read; towers are no use as cameras                           |
+| S16 ground height at a runway  | ✅   | ⬜   | Read from an unseen object (ADR-0009)                                    |
+| S17 ground shaking             | ✅   | ⬜   | About half the shaking (ADR-0010); 2024 may time its frames differently  |
+| S18 what the triggers read     | ✅   | ⬜   | A32NX and TBM 930; the A32NX needs its own variables                     |
+| Director, a whole departure    | ✅   | ⬜   | 2026-12-28, A32NX and TBM 930, flown by script; arrival whole on the TBM |
 
 ## Phase 5: Remote Cockpit — 🟡 groundwork
 

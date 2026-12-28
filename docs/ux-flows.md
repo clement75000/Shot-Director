@@ -365,7 +365,30 @@ tail. So a measurement can be shared like a take:
 5. When there is nothing to list, the page says why: no simulator, no flight, or no airport within 10 km.
    A spot whose ground could not be measured stays greyed, and is tried again every 10 s.
 
-## Direct (Phase 4)
+## Director
 
-A sequence's page has an **Arm** switch with the trigger list. While armed, the header shows a
-red "Armed" pill and the kill key. Firing shows a toast naming the trigger.
+```
+│ ● FlyByWire A3… (Armed · 3 left) [Disarm]│
+│ [←] Director                        │
+│ ┌ Cues ────────────────────────────┐│
+│ │ Take-off roll            (Played)││
+│ │ Take-off                         ││
+│ │ Rotation                (Waiting)││
+│ │ Wheels up                        ││
+│ │ Climbing through 1,000 ft (Waiting)│
+│ │ Full circle                      ││
+│ └──────────────────────────────────┘│
+```
+
+1. **Director**, beside Airport spots, opens the page. An empty list offers two to start from:
+   **Departure** and **Arrival**, made of built-in takes.
+2. **Add a cue**: when it starts (eleven triggers, in the order of a flight; climbing and descending
+   ask for a height above the ground), then the take. Only takes that can play at that moment are
+   offered. Cues can be moved and removed. One whose take was removed says so and is left out.
+3. **Arm** hands the list to the module, which starts each take by itself, once, with the panel open or
+   closed. The player's own view comes back in between. The list can't be changed while armed, and
+   each cue says Waiting, Starting, Played or Skipped.
+4. While armed, the header of every page has a red **Armed** pill with the cues left, and **Disarm**.
+   A notice names each cue as it starts ("Gear up: playing “Gear and belly”.") or why it was skipped.
+5. **Stop** on a take a cue started disarms the rest too. The end of the flight disarms as well, and
+   so does the last cue. The list is kept between sessions; being armed is not.
