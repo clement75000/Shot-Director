@@ -5,6 +5,8 @@ workflow publishes the section whose heading matches the tag.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 
 - Director: cues that start takes by themselves as the flight goes, such as Rotation, Gear up or
