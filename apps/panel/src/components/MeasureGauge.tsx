@@ -79,7 +79,7 @@ function Strip({ end, measurement, noseM, lengthM, w: W }: Drawn) {
 
 /** The end being measured, close up, with the camera and a ruler from where the end is now. */
 function Zoom({ end, measurement, noseM, lengthM, saved, start, w: W }: Drawn) {
-  const spot: CameraSpot = measurement[end];
+  const spot = measurement[end];
   // The end as the module knows it, level with where the camera started (the tip's height).
   const tipAlong = end === 'nose' ? noseM : noseM - lengthM;
   const tipUp = start[end].upM;
