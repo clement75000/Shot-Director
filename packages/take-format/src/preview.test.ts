@@ -179,7 +179,7 @@ describe('takeGuards', () => {
         },
       ],
     };
-    const trace: TakeTrace = traceTake(take, { aircraft: A320, groundSpeedKt: 10 });
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 10 });
     expect(trace.shots).toHaveLength(1);
     expect(trace.endsBecause).toBe('passed'); // it went by, just before the end
     expect(takeGuards(trace, A320)).toMatchObject([{ kind: 'beyondRing', ringM: 55 }]);
