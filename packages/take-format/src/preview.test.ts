@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { length3 } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
-import { guardMessage, takeGuards, traceTake, type TakeTrace } from './preview.ts';
+import { guardMessage, takeGuards, traceTake } from './preview.ts';
 import { BUILT_IN_TAKES } from './shaped-presets.ts';
 import type { Take } from './schema.ts';
 import { DEFAULT_SHAPE_SIZE, TEMPLATE_BY_ID, initialValues, shapeTake } from './templates.ts';
