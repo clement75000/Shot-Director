@@ -32,7 +32,7 @@ import {
  * place across the wingspan and along the length, noses lined up; and the engine shots find the
  * aircraft's own engines.
  */
-const A320: ShapeSize = DEFAULT_SHAPE_SIZE;
+const A320 = DEFAULT_SHAPE_SIZE;
 /** The A320's biggest dimension (its length) and its middle, along its length. */
 const A320_BIG = Math.max(A320.wingspanM, A320.lengthM);
 const A320_MIDDLE = A320.noseM - A320.lengthM / 2;

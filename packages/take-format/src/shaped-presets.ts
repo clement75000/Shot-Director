@@ -24,7 +24,7 @@ const AUTHOR = 'Shot Director';
 const LICENSE = 'CC0-1.0';
 
 /** The A320 of the presets. */
-const AIRLINER: ShapeSize = DEFAULT_SHAPE_SIZE;
+const AIRLINER = DEFAULT_SHAPE_SIZE;
 /** A Cessna 172, as measured live (spinner tip 2.8 m ahead), its engine in the nose. */
 const SINGLE: ShapeSize = {
   wingspanM: 11,

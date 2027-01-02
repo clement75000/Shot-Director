@@ -28,5 +28,4 @@ export function describeBuild(version: string, builtAt: string | undefined): str
 }
 
 /** When this panel was built, from build.ts; `undefined` in tests and the preview. */
-export const BUILT_AT: string | undefined =
-  typeof __SD_BUILT_AT__ === 'string' ? __SD_BUILT_AT__ : undefined;
+export const BUILT_AT = typeof __SD_BUILT_AT__ === 'string' ? __SD_BUILT_AT__ : undefined;

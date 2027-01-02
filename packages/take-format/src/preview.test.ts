@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { length3 } from './geometry.ts';
 import { PRESET_BY_ID } from './presets.ts';
-import { guardMessage, takeGuards, traceTake, type TakeTrace } from './preview.ts';
+import { guardMessage, takeGuards, traceTake } from './preview.ts';
 import { BUILT_IN_TAKES } from './shaped-presets.ts';
 import type { Take } from './schema.ts';
 import { DEFAULT_SHAPE_SIZE, TEMPLATE_BY_ID, initialValues, shapeTake } from './templates.ts';
@@ -179,7 +179,7 @@ describe('takeGuards', () => {
         },
       ],
     };
-    const trace: TakeTrace = traceTake(take, { aircraft: A320, groundSpeedKt: 10 });
+    const trace = traceTake(take, { aircraft: A320, groundSpeedKt: 10 });
     expect(trace.shots).toHaveLength(1);
     expect(trace.endsBecause).toBe('passed'); // it went by, just before the end
     expect(takeGuards(trace, A320)).toMatchObject([{ kind: 'beyondRing', ringM: 55 }]);
